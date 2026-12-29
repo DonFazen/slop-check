@@ -6,7 +6,7 @@ import { openBaseline, openRepoBaseline } from './baseline.js';
 import { checkCommit, checkFile, findUnusedIgnores, ignoredRulesForFile, markerContext, MAX_LINE_LENGTH } from './check.js';
 import { tracksMultilineStrings } from './comments.js';
 import { enabledRules, globMatches, isIgnored, loadConfig, warnRules } from './config.js';
-import { parseDiff } from './diff.js';
+import { parseDiffWithBinary } from './diff.js';
 import { hasGeneratedHeader, hasGoGeneratedHeader } from './generated.js';
 import { commitSha, defaultBaseRef, findBase, findBaseFromSha, findRepoRoot, getAllFiles, getBranchPaths, getCommentPrefix, getCommitFiles, getCommits, getDiffText, getStagedPaths, getUntrackedFiles, isOverSizeLimit, linguistIgnoredPaths, parseRange, readCommitMessage, readSourceLines, requireCommits, SlopCheckError } from './git.js';
 import { getExtension, getLanguage, getRuleExtension } from './languages.js';
@@ -145,6 +145,7 @@ export function runCheck(options) {
   const range = options.mode === 'branch' ? parseRange(options.ref) : null;
   let head = 'HEAD';
   const scanStats = { skippedLarge: 0 };
+  let binaryPaths = [];
 
   if (isStdin) {
     const diffText = options.diffText || '';
@@ -152,12 +153,15 @@ export function runCheck(options) {
     if (diffText.trim() !== '' && !/^(?:diff --git |@@ |Binary files .* differ$)/m.test(diffText)) {
       throw new SlopCheckError('--stdin input is not a unified diff');
     }
-    files = parseDiff(diffText).filter((file) => isChecked(file.path));
+    const parsed = parseDiffWithBinary(diffText);
+    files = parsed.files.filter((file) => isChecked(file.path));
+    binaryPaths = parsed.binaryPaths.filter((path) => isChecked(path));
   } else if (options.mode === 'all') {
     files = getAllFiles(root, isChecked, scanStats);
   } else if (options.mode === 'staged') {
-    files = parseDiff(getDiffText(root, { mode: 'staged' }))
-      .filter((file) => !isNotebook(file.path) && isChecked(file.path));
+    const parsed = parseDiffWithBinary(getDiffText(root, { mode: 'staged' }));
+    files = parsed.files.filter((file) => !isNotebook(file.path) && isChecked(file.path));
+    binaryPaths = parsed.binaryPaths.filter((path) => !isNotebook(path) && isChecked(path));
     if (readsNotebooks) {
       for (const path of getStagedPaths(root)) {
         if (!isNotebook(path) || !isChecked(path)) continue;
@@ -193,7 +197,9 @@ export function runCheck(options) {
       head: range ? head : undefined,
       committedOnly: options.committedOnly,
     });
-    files = parseDiff(diffText).filter((file) => !isNotebook(file.path) && isChecked(file.path));
+    const parsed = parseDiffWithBinary(diffText);
+    files = parsed.files.filter((file) => !isNotebook(file.path) && isChecked(file.path));
+    binaryPaths = parsed.binaryPaths.filter((path) => !isNotebook(path) && isChecked(path));
     if (readsNotebooks) {
       const baseSha = base ? base.sha : null;
       const revision = range ? head : options.committedOnly ? 'HEAD' : null;
@@ -234,6 +240,12 @@ export function runCheck(options) {
   } else if (options.committedOnly && options.mode === 'branch') {
     revision = 'HEAD';
   }
+  const checkedPaths = new Set(files.map((file) => file.path));
+  binaryPaths = binaryPaths.filter((path) => !checkedPaths.has(path));
+  const markedBinary = isStdin || binaryPaths.length === 0
+    ? new Set()
+    : linguistIgnoredPaths(root, binaryPaths, revision);
+  const skippedBinary = binaryPaths.filter((path) => !markedBinary.has(path)).length;
   const marked = isStdin ? new Set() : linguistIgnoredPaths(root, files.map(file => file.path), revision);
   files = files.filter(file => !marked.has(file.path));
   const sources = new Map();
@@ -349,6 +361,7 @@ export function runCheck(options) {
     mode: options.mode,
     files: checkedFiles.length,
     skippedLarge: scanStats.skippedLarge,
+    skippedBinary,
     ...(baseline && options.updateBaseline === undefined && { baselined: baseline.hidden }),
     ...(unusedIgnores && { unusedIgnores }),
     ignoredFiles,

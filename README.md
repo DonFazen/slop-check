@@ -345,6 +345,8 @@ the two are not merged. Its globs and its `baseline` path stay relative to the r
 usage error. `--list-rules --config <file>` shows which rules the file turns on. Needs v1.9.0 or later.
 
 Files over 1 MiB are skipped in `--all` and untracked scans, and the report names how many.
+Source files encoded as UTF-16 LE or BE with a byte order mark are decoded and checked in `--all` and untracked scans.
+In diff modes (`branch`, `--staged`, and `--stdin`), Git marks UTF-16 files as binary without text hunks, so they are not decoded there; the report names how many supported source files were skipped while genuine binary assets stay silent.
 Dependencies, build output, lockfiles, minified files and generated code (`*.pb.go`, `*_pb2.py`, `*_pb2_grpc.py`, `*.g.dart`, `*.freezed.dart`, `*.pb.dart`, `*.pbenum.dart`, `*.pbgrpc.dart`, `*.pbjson.dart`) are skipped already.
 Files that `.gitattributes` marks `linguist-generated` or `linguist-vendored` (bare or `=true`) are skipped as well. `=false` on a narrower pattern takes a file back out of that mark, but not out of the built-in list above. `--stdin` does not read `.gitattributes`. In the GitHub Action a pull request check needs Git 2.40 or later for this; with an older Git the marked files are still checked.
 A Go file whose header holds the [generated-code marker](https://go.dev/s/generatedcode) (`// Code generated ... DO NOT EDIT.`) is skipped too, whatever its name.
@@ -672,7 +674,7 @@ Exit codes: `0` done, `1` score above `--max-score` or a finding at or above `--
 Use `--exit-zero` to turn exit 1 into 0 for one run. The report still shows which
 limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 
-`--json` prints `{ score, label, maxScore, failOn, passed, base, mode, files, skippedLarge, addedLines, findings }`,
+`--json` prints `{ score, label, maxScore, failOn, passed, base, mode, files, skippedLarge, skippedBinary, addedLines, findings }`,
 `baselined`, the number of hidden findings, when a baseline is read, `unusedIgnores` with `--report-unused-ignores`, and `range` when you give one.
 `maxScore` is the active score limit (`number` or `null`), `failOn` is the active severity
 level (`"high"`, `"medium"`, `"low"` or `null`), and `passed` is `true` when the score does

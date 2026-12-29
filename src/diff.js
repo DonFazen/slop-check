@@ -79,8 +79,34 @@ function repoPath(newToken, oldToken, header) {
   return newPath.startsWith('b/') ? newPath.slice(2) : newPath;
 }
 
-export function parseDiff(text) {
+function parseBinaryTokens(body, header) {
+  if (body.startsWith('/dev/null and ')) {
+    return ['/dev/null', body.slice('/dev/null and '.length)];
+  }
+  if (body.endsWith(' and /dev/null')) {
+    return [body.slice(0, -' and /dev/null'.length), '/dev/null'];
+  }
+  // Match both sides when a file name itself contains " and ".
+  let index = body.indexOf(' and ');
+  while (index !== -1) {
+    const oldToken = body.slice(0, index);
+    const newToken = body.slice(index + ' and '.length);
+    if (header && header === `diff --git ${oldToken} ${newToken}`) {
+      return [oldToken, newToken];
+    }
+    if (unquote(oldToken) === unquote(newToken)
+      || withoutFirstFolder(unquote(oldToken)) === withoutFirstFolder(unquote(newToken))) {
+      return [oldToken, newToken];
+    }
+    index = body.indexOf(' and ', index + 1);
+  }
+  const fallback = body.indexOf(' and ');
+  return fallback === -1 ? null : [body.slice(0, fallback), body.slice(fallback + ' and '.length)];
+}
+
+function scanDiff(text) {
   const files = [];
+  const binaryPaths = new Set();
   let current = null;
   let skipFile = false;
   let header = '';
@@ -133,6 +159,11 @@ export function parseDiff(text) {
       if (current) {
         files.push(current);
       }
+    } else if (!skipFile && line.startsWith('Binary files ') && line.endsWith(' differ')) {
+      const tokens = parseBinaryTokens(line.slice('Binary files '.length, -' differ'.length), header);
+      if (tokens && tokens[1] !== '/dev/null') {
+        binaryPaths.add(renamedTo ?? repoPath(tokens[1], tokens[0], header));
+      }
     } else {
       const hunk = HUNK_HEADER.exec(line);
       if (hunk) {
@@ -143,5 +174,16 @@ export function parseDiff(text) {
     }
   }
 
-  return files.filter((file) => file.lines.length > 0);
+  return {
+    files: files.filter((file) => file.lines.length > 0),
+    binaryPaths: [...binaryPaths],
+  };
+}
+
+export function parseDiff(text) {
+  return scanDiff(text).files;
+}
+
+export function parseDiffWithBinary(text) {
+  return scanDiff(text);
 }

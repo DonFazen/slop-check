@@ -319,6 +319,23 @@ function isBinary(buffer) {
   return buffer.subarray(0, 8000).includes(0);
 }
 
+function decodeSourceBuffer(buffer) {
+  const isUtf32Le = buffer.length >= 4
+    && buffer[0] === 0xff && buffer[1] === 0xfe && buffer[2] === 0x00 && buffer[3] === 0x00;
+  if (!isUtf32Le && buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
+    const text = buffer.subarray(2).toString('utf16le');
+    return text.slice(0, 4000).includes('\0') ? null : text;
+  }
+  if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
+    const body = Buffer.from(buffer.subarray(2));
+    const evenLength = body.length - (body.length % 2);
+    body.subarray(0, evenLength).swap16();
+    const text = body.subarray(0, evenLength).toString('utf16le');
+    return text.slice(0, 4000).includes('\0') ? null : text;
+  }
+  return isBinary(buffer) ? null : buffer.toString('utf8');
+}
+
 // Reads a whole file, or null when there is nothing to read. With a revision (`HEAD`, or `:0`
 // for the staged copy) it reads that copy, not the one on disk. A file that exists but cannot
 // be read is an error, so `--all` never leaves it out of the score without a word.
@@ -346,11 +363,10 @@ export function readSourceLines(cwd, path, revision = null, maxBytes = MAX_FILE_
     if (!stats.isFile() || stats.size > maxBytes) {
       return null;
     }
-    const buffer = readFileSync(fullPath);
-    if (isBinary(buffer)) {
+    text = decodeSourceBuffer(readFileSync(fullPath));
+    if (text === null) {
       return null;
     }
-    text = buffer.toString('utf8');
   }
   return text.split('\n').map((line, index) => ({ number: index + 1, text: line.replace(/\r$/, '') }));
 }

@@ -167,6 +167,9 @@ export function formatText(result, options) {
     if (result.skippedLarge > 0) {
       out.push(`${result.skippedLarge} ${result.skippedLarge === 1 ? 'file' : 'files'} skipped: over 1 MiB.`);
     }
+    if (result.skippedBinary > 0) {
+      out.push(`${result.skippedBinary} ${result.skippedBinary === 1 ? 'file' : 'files'} skipped: binary or non-UTF-8 in diff.`);
+    }
     out.push(...formatUnusedIgnores(result));
     out.push('');
     return out.join('\n');
@@ -187,6 +190,9 @@ export function formatText(result, options) {
   out.push(...baselineNote(result));
   if (result.skippedLarge > 0) {
     out.push(`${result.skippedLarge} ${result.skippedLarge === 1 ? 'file' : 'files'} skipped: over 1 MiB.`);
+  }
+  if (result.skippedBinary > 0) {
+    out.push(`${result.skippedBinary} ${result.skippedBinary === 1 ? 'file' : 'files'} skipped: binary or non-UTF-8 in diff.`);
   }
   // `passed` is false for a --fail-on hit too, and that is not a score-limit
   // failure: the caller says which one bit.
@@ -405,6 +411,7 @@ export function formatJson(result, options = {}) {
     mode: result.mode,
     files: result.files,
     skippedLarge: result.skippedLarge ?? 0,
+    skippedBinary: result.skippedBinary ?? 0,
     baselined: result.baselined,
     unusedIgnores: result.unusedIgnores,
     addedLines: result.addedLines,
