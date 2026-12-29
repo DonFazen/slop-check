@@ -44,7 +44,8 @@ function unquoteGitPath(quoted) {
 // A path as the diff writes it, still in quotes when git quoted it. A tab ends the name, because
 // git quotes a name that has one. `diff -u` writes a date after it.
 function readToken(headerLine) {
-  return headerLine.slice(4).replace(/\t.*$/, '');
+  const tab = headerLine.indexOf('\t');
+  return headerLine.slice(4, tab === -1 ? undefined : tab);
 }
 
 function unquote(token) {
@@ -79,18 +80,12 @@ function repoPath(newToken, oldToken, header) {
   return newPath.startsWith('b/') ? newPath.slice(2) : newPath;
 }
 
-function parseBinaryTokens(body, header) {
-  if (body.startsWith('/dev/null and ')) {
-    return ['/dev/null', body.slice('/dev/null and '.length)];
-  }
-  if (body.endsWith(' and /dev/null')) {
-    return [body.slice(0, -' and /dev/null'.length), '/dev/null'];
-  }
-  // Match both sides when a file name itself contains " and ".
-  let index = body.indexOf(' and ');
+function splitPair(body, separator, header = '') {
+  // Match both sides when a file name itself contains the separator.
+  let index = body.indexOf(separator);
   while (index !== -1) {
     const oldToken = body.slice(0, index);
-    const newToken = body.slice(index + ' and '.length);
+    const newToken = body.slice(index + separator.length);
     if (header && header === `diff --git ${oldToken} ${newToken}`) {
       return [oldToken, newToken];
     }
@@ -98,10 +93,25 @@ function parseBinaryTokens(body, header) {
       || withoutFirstFolder(unquote(oldToken)) === withoutFirstFolder(unquote(newToken))) {
       return [oldToken, newToken];
     }
-    index = body.indexOf(' and ', index + 1);
+    index = body.indexOf(separator, index + 1);
   }
-  const fallback = body.indexOf(' and ');
-  return fallback === -1 ? null : [body.slice(0, fallback), body.slice(fallback + ' and '.length)];
+  const fallback = body.indexOf(separator);
+  return fallback === -1 ? null : [body.slice(0, fallback), body.slice(fallback + separator.length)];
+}
+
+function parseBinaryTokens(body, header) {
+  if (body.startsWith('/dev/null and ')) {
+    return ['/dev/null', body.slice('/dev/null and '.length)];
+  }
+  if (body.endsWith(' and /dev/null')) {
+    return [body.slice(0, -' and /dev/null'.length), '/dev/null'];
+  }
+  return splitPair(body, ' and ', header);
+}
+
+function parseHeaderTokens(header) {
+  if (!header.startsWith('diff --git ')) return null;
+  return splitPair(header.slice('diff --git '.length), ' ');
 }
 
 function scanDiff(text) {
@@ -109,6 +119,8 @@ function scanDiff(text) {
   const binaryPaths = new Set();
   let current = null;
   let skipFile = false;
+  let deletedFile = false;
+  let inBinaryPatch = false;
   let header = '';
   let oldToken = null;
   let renamedTo = null;
@@ -142,11 +154,18 @@ function scanDiff(text) {
     if (line.startsWith('diff --git ')) {
       current = null;
       skipFile = false;
+      deletedFile = false;
+      inBinaryPatch = false;
       header = line;
       oldToken = null;
       renamedTo = null;
-    } else if (line === 'new file mode 120000' || line === 'new mode 120000' || /^index \S+ 120000$/.test(line)) {
+    } else if (inBinaryPatch) {
+      continue;
+    } else if (/^(?:new file mode|new mode) (?:120000|160000)$/.test(line) || /^index \S+ (?:120000|160000)$/.test(line)) {
+      // A symlink target and a submodule pointer are not source lines, even when the path ends in .js.
       skipFile = true;
+    } else if (line.startsWith('deleted file mode ')) {
+      deletedFile = true;
     } else if (line.startsWith('--- ')) {
       oldToken = readToken(line);
     } else if (/^(?:rename|copy) to /.test(line)) {
@@ -163,6 +182,15 @@ function scanDiff(text) {
       const tokens = parseBinaryTokens(line.slice('Binary files '.length, -' differ'.length), header);
       if (tokens && tokens[1] !== '/dev/null') {
         binaryPaths.add(renamedTo ?? repoPath(tokens[1], tokens[0], header));
+      }
+    } else if (line === 'GIT binary patch') {
+      inBinaryPatch = true;
+      if (!skipFile && !deletedFile) {
+        const tokens = parseHeaderTokens(header);
+        const path = renamedTo ?? (tokens ? repoPath(tokens[1], tokens[0], header) : null);
+        if (path) {
+          binaryPaths.add(path);
+        }
       }
     } else {
       const hunk = HUNK_HEADER.exec(line);
