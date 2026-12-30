@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as api from '@tisankan/slop-check';
@@ -41,6 +41,23 @@ test('check() returns the fields of --json in each mode (#387)', (t) => {
   }
   assert.deepEqual(check({ cwd: dir, mode: 'stdin', diffText: DIFF }).findings.map((f) => f.rule), ['debug-leftover']);
   assert.equal(check({ cwd: makeTempDir(t, 'slop-check-api-'), mode: 'stdin', diffText: DIFF }).score > 0, true);
+});
+
+test('check() rejects an empty path without changing an empty list or a folder (#937)', (t) => {
+  const cwd = makeRepo(t);
+  mkdirSync(join(cwd, 'app'));
+  commitFile(cwd, 'app/main.js', 'debugger;\n');
+  const options = { cwd, mode: 'all' };
+  for (const paths of [[''], ['app', '']]) {
+    assert.throws(() => check({ ...options, paths }), (error) =>
+      error instanceof SlopCheckError && /each path needs a file or folder/.test(error.message));
+  }
+  const all = check(options);
+  assert.equal(all.files, 2);
+  assert.deepEqual(check({ ...options, paths: [] }), all);
+  const app = check({ ...options, paths: ['app'] });
+  assert.equal(app.files, 1);
+  assert.deepEqual(app.findings, all.findings);
 });
 
 test('check() reads the limits and the warnings of the config (#387)', (t) => {
