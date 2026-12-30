@@ -441,6 +441,63 @@ test('JSON Schema stays in sync with KNOWN_KEYS, ALLOWED_KEYS and RULES (#280)',
   assert.ok(pkg.files.includes('schema'));
 });
 
+function matchesRulesSchema(rulesSchema, value) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  for (const [key, entry] of Object.entries(value)) {
+    const validators = [];
+    if (Object.hasOwn(rulesSchema.properties, key)) {
+      validators.push(rulesSchema.properties[key]);
+    }
+    for (const [pattern, subschema] of Object.entries(rulesSchema.patternProperties || {})) {
+      if (new RegExp(pattern).test(key)) validators.push(subschema);
+    }
+    if (validators.length === 0) {
+      if (rulesSchema.additionalProperties === false) return false;
+      continue;
+    }
+    for (const validator of validators) {
+      if (validator.type === 'string' && typeof entry !== 'string') return false;
+      if (validator.enum && !validator.enum.includes(entry)) return false;
+    }
+  }
+  return true;
+}
+
+test('JSON Schema accepts custom rule ids under rules and overrides (#944)', () => {
+  const schema = JSON.parse(readFileSync(new URL('../schema/slopcheckrc.schema.json', import.meta.url), 'utf8'));
+  const idPattern = schema.properties.customRules.items.properties.id.pattern;
+  const rulesSchema = schema.$defs.rules;
+
+  assert.equal(schema.properties.rules.$ref, '#/$defs/rules');
+  assert.equal(schema.properties.overrides.items.properties.rules.$ref, '#/$defs/rules');
+  assert.equal(rulesSchema.additionalProperties, false);
+  assert.deepEqual(rulesSchema.patternProperties[idPattern], {
+    type: 'string',
+    enum: ['on', 'off', 'warn'],
+  });
+
+  const validateSection = (config) => {
+    if ('rules' in config && !matchesRulesSchema(rulesSchema, config.rules)) return false;
+    if ('overrides' in config) {
+      for (const override of config.overrides) {
+        if (!matchesRulesSchema(rulesSchema, override.rules)) return false;
+      }
+    }
+    return true;
+  };
+
+  assert.equal(validateSection({ rules: { 'my-custom-rule': 'on', 'other-2': 'warn', 'third': 'off' } }), true);
+  assert.equal(validateSection({ overrides: [{ files: ['src/**'], rules: { 'my-custom-rule': 'off' } }] }), true);
+  assert.equal(validateSection({ rules: { 'empty-catch': 'on', 'em-dash': 'warn' } }), true);
+  assert.equal(validateSection({ rules: { 'empty-catch': true } }), false);
+  assert.equal(validateSection({ rules: { 'my-custom-rule': true } }), false);
+  assert.equal(validateSection({ overrides: [{ files: ['src/**'], rules: { 'my-custom-rule': true } }] }), false);
+  assert.equal(validateSection({ rules: { 'my-custom-rule': 'maybe' } }), false);
+  assert.equal(validateSection({ rules: { 'My Rule': 'on' } }), false);
+  assert.equal(validateSection({ overrides: [{ files: ['src/**'], rules: { 'My Rule': 'off' } }] }), false);
+  assert.equal(validateSection({ rules: { 'Bad_Id': 'on' } }), false);
+});
+
 test('the GitLab recipe in the README compares with the merge request target branch (#482)', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const recipe = readme.slice(readme.indexOf('## GitLab Code Quality report'), readme.indexOf('## GitHub code scanning'));

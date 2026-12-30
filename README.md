@@ -364,7 +364,8 @@ Run `slop-check --init` to create a starter file in the repository root. It neve
 ```
 
 The `$schema` line is optional. It gives completion and typo warnings in editors that read JSON
-Schema, and it works from v1.6.0 on.
+Schema, and it works from v1.6.0 on. Rule ids no longer get a typo warning from the schema so
+custom rules work there, but slop-check still warns about unknown ids.
 
 `base` names the branch to compare with when no base or range is given on the command line, for a team
 that does not merge into `main`: `"base": "develop"`. When there is no local `develop`, `origin/develop`
