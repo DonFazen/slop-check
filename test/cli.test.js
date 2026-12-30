@@ -2080,6 +2080,16 @@ test('--rule rejects unknown rule ids and --update-baseline with exit 2 (#381)',
   assert.equal(run(dir, ['--all', '--report-unused-ignores', '--rule', 'empty-catch']).code, 2);
 });
 
+test('the same rule in --rule and --skip-rule exits 2 instead of checking nothing (#892)', (t) => {
+  const dir = makeDirtyBranch(t);
+  const same = run(dir, ['main', '--rule', 'em-dash', '--rule', 'empty-catch', '--skip-rule', 'empty-catch']);
+  assert.equal(same.code, 2);
+  assert.equal(same.stdout, '');
+  assert.equal(same.stderr, 'slop-check: rule "empty-catch" is in both --rule and --skip-rule\n');
+  const other = run(dir, ['main', '--json', '--rule', 'empty-catch', '--skip-rule', 'em-dash']);
+  assert.deepEqual(JSON.parse(other.stdout).findings.map((finding) => finding.rule), ['empty-catch']);
+});
+
 test('--skip-rule turns off named rules, overrides config and overrides, and rejects invalid uses (#664)', (t) => {
   const dir = makeRepo(t);
   writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({

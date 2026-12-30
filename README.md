@@ -850,7 +850,8 @@ Needs v1.10.0 or later.
 
 `--skip-rule <id>` turns off that rule for this run, even when `.slopcheckrc.json` or `overrides` turns it on. Repeat
 it to skip more than one. An unknown rule id exits `2`, and so does `--skip-rule` with `--update-baseline`,
-`--report-unused-ignores`, `--fail-on-unused-ignores`, `--list-rules`, `--explain` or `--init`. Needs v1.12.0 or later.
+`--report-unused-ignores`, `--fail-on-unused-ignores`, `--list-rules`, `--explain` or `--init`. Naming the same rule
+in `--rule` and `--skip-rule` also exits `2`. Needs v1.12.0 or later.
 
 `--print-config <path>` answers why a file is or is not checked. It prints the first reason that leaves the
 file out, such as the `ignore` pattern and the config file it is in, or every rule with its setting and the part
