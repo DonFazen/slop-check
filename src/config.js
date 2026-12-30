@@ -618,6 +618,23 @@ export function loadConfig(rootDir) {
   return existsSync(path) ? loadConfigFile(path, CONFIG_FILE, rootDir) : defaultConfig();
 }
 
+export function warnIgnoredSubfolderConfigs(rootDir, cwd, config) {
+  const root = realPathOf(rootDir);
+  const rel = relative(root, realPathOf(cwd)).split(sep).join('/');
+  if (!rel || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) {
+    return;
+  }
+  const used = new Set(config.files || []);
+  const parts = [];
+  for (const segment of rel.split('/')) {
+    parts.push(segment);
+    const relFile = [...parts, CONFIG_FILE].join('/');
+    if (!used.has(relFile) && existsSync(join(root, ...parts, CONFIG_FILE))) {
+      config.warnings.push(`${relFile} is not read. Only the file in the repository root is used. See --config.`);
+    }
+  }
+}
+
 // Outside a repository there is no config file at a root, but a diff or `--list-rules` still works.
 export function loadConfigIfInRepo(cwd) {
   try {

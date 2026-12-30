@@ -1785,6 +1785,31 @@ test('--init with --config exits 2 and writes nothing', (t) => {
   assert.equal(git(dir, 'status', '--porcelain'), '');
 });
 
+test('running from a subfolder warns once when a .slopcheckrc.json there is ignored (#954)', (t) => {
+  const dir = makeRepo(t);
+  mkdirSync(join(dir, 'packages', 'web'), { recursive: true });
+  writeFileSync(join(dir, 'packages', 'web', '.slopcheckrc.json'), JSON.stringify({ rules: { 'em-dash': 'on' } }));
+  writeFileSync(join(dir, 'packages', 'web', 'b.js'), 'try {\n  work();\n} catch (e) {}\n');
+
+  const warnMsg = 'slop-check: warning: packages/web/.slopcheckrc.json is not read. Only the file in the repository root is used. See --config.';
+  const fromSub = run(join(dir, 'packages', 'web'), []);
+  assert.equal(fromSub.code, 0);
+  assert.ok(fromSub.stderr.includes(warnMsg), fromSub.stderr);
+
+  const fromRoot = run(dir, []);
+  assert.equal(fromRoot.code, 0);
+  assert.doesNotMatch(fromRoot.stderr, /is not read\. Only the file in the repository root is used/);
+
+  const withConfig = run(join(dir, 'packages', 'web'), ['--config', '.slopcheckrc.json']);
+  assert.equal(withConfig.code, 0);
+  assert.doesNotMatch(withConfig.stderr, /is not read\. Only the file in the repository root is used/);
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ extends: './packages/web/.slopcheckrc.json' }));
+  const extended = run(join(dir, 'packages', 'web'), []);
+  assert.equal(extended.code, 0);
+  assert.doesNotMatch(extended.stderr, /is not read\. Only the file in the repository root is used/);
+});
+
 test('--report-unused-ignores lists the markers that hide nothing (#386)', (t) => {
   const dir = makeRepo(t);
   mkdirSync(join(dir, 'src'));

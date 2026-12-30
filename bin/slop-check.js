@@ -2,7 +2,7 @@
 import { constants, lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { allRules, CONFIG_FILE, enabledRules, loadConfig, loadConfigFile, loadConfigIfInRepo, warnRules } from '../src/config.js';
+import { allRules, CONFIG_FILE, enabledRules, loadConfig, loadConfigFile, loadConfigIfInRepo, warnIgnoredSubfolderConfigs, warnRules } from '../src/config.js';
 import { commitExists, findRepoRoot, parseRange, SlopCheckError } from '../src/git.js';
 import { checkLimits, SEVERITY_RANK } from '../src/limits.js';
 import { describeFile } from '../src/print-config.js';
@@ -496,13 +496,23 @@ function main() {
 
   const flagMaxScore = parseMaxScore(flags['max-score']);
   const flagFailOn = parseFailOn(flags['fail-on']);
+  let repoRoot = null;
   let config;
   if (namedConfig) {
     config = namedConfig;
   } else if (flags['commit-msg'] || flags.stdin || flags['stdin-filename'] !== undefined) {
-    config = loadConfigIfInRepo(process.cwd());
+    try {
+      repoRoot = findRepoRoot(process.cwd());
+    } catch {
+      repoRoot = null;
+    }
+    config = repoRoot ? loadConfig(repoRoot) : loadConfig(process.cwd());
   } else {
-    config = loadConfig(findRepoRoot(process.cwd()));
+    repoRoot = findRepoRoot(process.cwd());
+    config = loadConfig(repoRoot);
+  }
+  if (repoRoot) {
+    warnIgnoredSubfolderConfigs(repoRoot, process.cwd(), config);
   }
   printConfigProblems(config);
   if (config.errors.length > 0) {

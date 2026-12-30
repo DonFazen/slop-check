@@ -440,7 +440,8 @@ broken base file, a path outside the repository, a loop, or more than 100 base f
 
 To use other settings for one run, name another file: `slop-check --all --config ci/strict.json`. The path is
 read from the folder you run the command in. The file is read in place of the `.slopcheckrc.json` in the root, and
-the two are not merged. Its globs and its `baseline` path stay relative to the repository root. A missing file is a
+the two are not merged. A `.slopcheckrc.json` in a subfolder is ignored unless `--config` names it or the root config
+pulls it in with `extends`, and running from that folder warns on stderr about it. Its globs and its `baseline` path stay relative to the repository root. A missing file is a
 usage error. `--list-rules --config <file>` shows which rules the file turns on. Needs v1.9.0 or later. The Action's
 `config` input does the same, with relative paths read from `working-directory`.
 
