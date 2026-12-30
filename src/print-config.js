@@ -167,6 +167,10 @@ export function describeFile(root, path, config) {
     return notChecked('the notebook has no code or Markdown cells');
   }
   const languages = rulePaths.map((name) => getRuleExtension(name, firstLine) || 'dockerfile');
+  const settings = ['maxScore', 'failOn', 'baseline', 'base'].flatMap(key => {
+    const part = config.parts.findLast(item => item[key] !== undefined && item[key] !== null);
+    return part ? [`${key} ${part[key]} from ${part.name}`] : [];
+  });
   const heading = `${path} is checked as ${languages.join(', ')}${exists ? '' : ' (there is no such file, so only its path was read)'}`;
-  return `${[heading, ...ruleRows(path, rulePaths, config, ignored, firstLine)].join('\n')}\n`;
+  return `${[heading, ...settings, ...ruleRows(path, rulePaths, config, ignored, firstLine)].join('\n')}\n`;
 }

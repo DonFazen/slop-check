@@ -5,6 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+- Show inherited limits and base settings in print-config. [@binaryguru101](https://github.com/binaryguru101)
+
 ### Added
 
 - The Action shows the checked paths, the folder and the config file in its comment and in the job summary

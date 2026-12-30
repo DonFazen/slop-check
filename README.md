@@ -825,6 +825,8 @@ Needs v1.10.0 or later.
 it to skip more than one. An unknown rule id exits `2`, and so does `--skip-rule` with `--update-baseline`,
 `--report-unused-ignores`, `--list-rules`, `--explain` or `--init`. Needs v1.12.0 or later.
 
+The output shows effective score limits, severity gates, baseline and base with their source files when configured.
+
 `--print-config <path>` answers why a file is or is not checked. It prints the first reason that leaves the
 file out, such as the `ignore` pattern and the config file it is in, or every rule with its setting and the part
 of the config that sets it. No rule runs, and the exit code is `0`. Only `--config` and `--ignore` work with it.
