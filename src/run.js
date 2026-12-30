@@ -160,21 +160,10 @@ export function runCheck(options) {
   }
   const isStdin = options.mode === 'stdin';
   const isStdinFile = options.mode === 'stdin-file';
-  const root = isStdin || isStdinFile ? options.cwd : findRepoRoot(options.cwd);
-  const config = options.config || loadConfig(root);
-  // Only `--all` reads the baseline, but a report from any run would replace it (#720).
-  if (options.output !== undefined && config.baseline
-      && physicalPath(resolve(options.cwd, options.output)) === physicalPath(resolve(root, config.baseline))) {
-    throw new SlopCheckError('--output and the baseline must be two different files');
-  }
-  if (!baseline && options.mode === 'all' && config.baseline) {
-    baseline = openRepoBaseline(root, config.baseline);
-  }
-  const enabled = enabledRules(config);
   // A stdin diff names files relative to the repository root. Resolve `--path` from the
   // working folder against that same root, so running from a package subfolder still
   // selects its files; outside a repository the working folder is the best root we have.
-  let scopeRoot = root;
+  let scopeRoot = isStdin || isStdinFile ? options.cwd : findRepoRoot(options.cwd);
   let inRepo = true;
   if (isStdin || isStdinFile) {
     try {
@@ -183,6 +172,17 @@ export function runCheck(options) {
       inRepo = false;
     }
   }
+  const root = isStdin ? options.cwd : scopeRoot;
+  const config = options.config || loadConfig(root);
+  // A report from any mode could replace the configured baseline (#720).
+  if (options.output !== undefined && config.baseline
+      && physicalPath(resolve(options.cwd, options.output)) === physicalPath(resolve(root, config.baseline))) {
+    throw new SlopCheckError('--output and the baseline must be two different files');
+  }
+  if (!baseline && (options.mode === 'all' || isStdinFile) && config.baseline) {
+    baseline = openRepoBaseline(scopeRoot, config.baseline);
+  }
+  const enabled = enabledRules(config);
   const range = options.mode === 'branch' ? parseRange(options.ref) : null;
   let head = 'HEAD';
   let revision = null;
@@ -452,11 +452,11 @@ export function runCheck(options) {
   const readsBaseline = baseline && options.updateBaseline === undefined;
   if (readsBaseline) {
     const checkedPaths = new Set(checkedFiles.map((file) => file.path));
-    findings = baseline.hideRenamed(findings, (path) => checkedPaths.has(path) || existsSync(join(root, path)));
+    findings = baseline.hideRenamed(findings, (path) => checkedPaths.has(path) || existsSync(join(scopeRoot, path)));
   }
   // An entry for a file or a rule this run left out looks stale and is not.
-  const checksAll = !hasPaths && !options.extraIgnores && !config.onlyRules && !config.skipRules?.length && options.notebooks
-    && !scanStats.skippedLarge && !scanStats.missing && notebookWarnings.length === 0;
+  const checksAll = options.mode === 'all' && !hasPaths && !options.extraIgnores && !config.onlyRules
+    && !config.skipRules?.length && options.notebooks && !scanStats.skippedLarge && !scanStats.missing && notebookWarnings.length === 0;
   if (readsBaseline) {
     baseline.prune(checksAll);
   }
