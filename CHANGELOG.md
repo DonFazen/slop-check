@@ -166,6 +166,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- A `#` line inside a multi-line R string, or inside an R raw string such as `r"--(a " b)--"`, is read as text and
+  not as a comment ([#953](https://github.com/tisankanj/slop-check/issues/953), [@cxi09l](https://github.com/cxi09l)).
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
   ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).
