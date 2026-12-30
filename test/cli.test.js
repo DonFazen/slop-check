@@ -2256,3 +2256,14 @@ test('--list-rules and --print-config separate and align long custom rule ids (#
   assert.match(longConfig, /no-direct-database-access +customRules of \.slopcheckrc\.json/);
   assert.equal(shortConfig.indexOf('rules of .slopcheckrc.json'), longConfig.indexOf('customRules of .slopcheckrc.json'));
 });
+
+test('print-config explains inherited and overridden gate settings', t => {
+  const cwd = makeRepo(t);
+  writeFileSync(join(cwd, 'shared.json'), JSON.stringify({ maxScore: 80, failOn: 'high', base: 'main' }));
+  writeFileSync(join(cwd, '.slopcheckrc.json'), JSON.stringify({ extends: './shared.json', maxScore: 20 }));
+  const result = run(cwd, ['--print-config', 'a.js']);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /maxScore 20 from .*slopcheckrc.json/);
+  assert.match(result.stdout, /failOn high from .*shared.json/);
+  assert.match(result.stdout, /base main from .*shared.json/);
+});

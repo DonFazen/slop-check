@@ -600,6 +600,10 @@ function mergeConfigs(configs) {
     merged.files = merged.files.concat(part.files);
     // Which file a setting came from, for `--print-config`.
     merged.parts.push({
+      maxScore: part.maxScore,
+      failOn: part.failOn,
+      baseline: part.baseline,
+      base: part.base,
       name: part.files[0],
       rules: part.rules,
       ignore: part.ignore,
