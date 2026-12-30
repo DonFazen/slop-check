@@ -42,6 +42,7 @@ Options:
   --fail-on <level>        exit 1 if a finding is at or above high, medium or low
   --exit-zero              report failed limits but exit 0
   --config <file>          read this config file, not .slopcheckrc.json in the root
+  --strict-config          exit 2 when the config has any warning
   --ignore <glob>          skip paths matching glob (repeatable)
   --path <path>            check only this file or folder, or a glob (repeatable)
   --rule <id>              run only this rule, ignoring config and overrides (repeatable)
@@ -79,6 +80,7 @@ const OPTIONS = {
   'fail-on': { type: 'string' },
   'exit-zero': { type: 'boolean' },
   config: { type: 'string' },
+  'strict-config': { type: 'boolean' },
   ignore: { type: 'string', multiple: true },
   path: { type: 'string', multiple: true },
   rule: { type: 'string', multiple: true },
@@ -197,7 +199,7 @@ function printConfig(flags, positionals, namedConfig) {
   const root = findRepoRoot(process.cwd());
   const config = namedConfig || loadConfig(root);
   printConfigProblems(config);
-  if (config.errors.length > 0) {
+  if (config.errors.length > 0 || (flags['strict-config'] && config.warnings.length > 0)) {
     return 2;
   }
   config.ignore = [...config.ignore, ...(flags.ignore || [])];
@@ -392,7 +394,7 @@ function main() {
   if (flags['list-rules']) {
     if (namedConfig) {
       printConfigProblems(namedConfig);
-      if (namedConfig.errors.length > 0) {
+      if (namedConfig.errors.length > 0 || (flags['strict-config'] && namedConfig.warnings.length > 0)) {
         return 2;
       }
     }
@@ -505,7 +507,7 @@ function main() {
     config = loadConfig(findRepoRoot(process.cwd()));
   }
   printConfigProblems(config);
-  if (config.errors.length > 0) {
+  if (config.errors.length > 0 || (flags['strict-config'] && config.warnings.length > 0)) {
     return 2;
   }
   if (flags.ignore) {

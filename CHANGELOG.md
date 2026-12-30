@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- New `--strict-config` CLI flag and `strict-config` Action input fail the run with exit code 2 when the config produces any
+  warning ([#1006](https://github.com/tisankanj/slop-check/pull/1006), [@viditjain25](https://github.com/viditjain25)).
 - The Action shows the checked paths, the folder and the config file in its comment and in the job summary
   ([#871](https://github.com/tisankanj/slop-check/pull/871), [@aprasad-atlassian](https://github.com/aprasad-atlassian)).
 - The Action accepts `stats: true` to show the two tables of `--stats`, by rule and by file, in the log, the job

@@ -32,7 +32,7 @@ test('--version prints the package version', () => {
 test('--help lists every flag', () => {
   const { stdout, code } = run(tmpdir(), ['--help']);
   assert.equal(code, 0);
-  for (const flag of ['--staged', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--report-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
+  for (const flag of ['--staged', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--report-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--strict-config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
     assert.ok(stdout.includes(flag), flag);
   }
 });
@@ -520,6 +520,14 @@ test('config warnings go to stderr', (t) => {
   const { stderr, code } = run(dir, []);
   assert.equal(code, 0);
   assert.match(stderr, /slop-check: warning: unknown rule "nope"/);
+
+  const strict = run(dir, ['--strict-config']);
+  assert.equal(strict.code, 2);
+  assert.equal(strict.stdout, '');
+  assert.match(strict.stderr, /slop-check: warning: unknown rule "nope"/);
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "maxScore": 100 }');
+  assert.equal(run(dir, ['--strict-config']).code, 0);
 });
 
 test('a broken config stops the run with exit 2', (t) => {
