@@ -17,9 +17,16 @@ function worstSeverity(findings) {
   return worst;
 }
 
-export function checkLimits(result, { maxScore, failOn }) {
+export function checkLimits(result, { maxScore, failOn, failOnUnusedIgnores = false }) {
   const worst = worstSeverity(result.findings);
   const failOnHit = failOn !== null && worst !== null && SEVERITY_RANK[worst] >= SEVERITY_RANK[failOn];
   const scoreLimitHit = maxScore !== null && result.score > maxScore;
-  return { worst, failOnHit, scoreLimitHit, passed: !scoreLimitHit && !failOnHit };
+  const unusedIgnoresHit = failOnUnusedIgnores && (result.unusedIgnores?.length ?? 0) > 0;
+  return {
+    worst,
+    failOnHit,
+    scoreLimitHit,
+    unusedIgnoresHit,
+    passed: !scoreLimitHit && !failOnHit && !unusedIgnoresHit,
+  };
 }
