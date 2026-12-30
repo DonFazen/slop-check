@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `catch-rethrow` flags bare `catch` blocks that rethrow directly in C# (`throw;`), PowerShell (`throw` / `throw $_`), and
+  Swift (`throw error`) ([#1011](https://github.com/tisankanj/slop-check/pull/1011), [@viditjain25](https://github.com/viditjain25)).
 - The Action shows the checked paths, the folder and the config file in its comment and in the job summary
   ([#871](https://github.com/tisankanj/slop-check/pull/871), [@aprasad-atlassian](https://github.com/aprasad-atlassian)).
 - The Action accepts `stats: true` to show the two tables of `--stats`, by rule and by file, in the log, the job
