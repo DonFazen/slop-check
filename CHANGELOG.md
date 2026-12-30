@@ -103,7 +103,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
-- `--stdin-filename` now skips generated and vendored files marked in `.gitattributes`.
+- `--stdin-filename` now skips generated and vendored files marked in `.gitattributes`
+  ([#958](https://github.com/tisankanj/slop-check/pull/958), [@Enrilefty](https://github.com/Enrilefty)).
 - `empty-catch` allows an expected exception in a Java or PHP test: the variable is named `expected`, or the line above
   calls `fail()`
   ([#875](https://github.com/tisankanj/slop-check/pull/875), [@binaryguru101](https://github.com/binaryguru101)).
