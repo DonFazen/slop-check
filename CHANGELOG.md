@@ -167,6 +167,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Fixed
 
 - `--stdin-filename` with an `.ipynb` name checks the cells of the notebook instead of passing it unread
+  ([#1037](https://github.com/tisankanj/slop-check/pull/1037), [@IamWasee](https://github.com/IamWasee)).
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
   ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).
