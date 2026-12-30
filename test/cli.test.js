@@ -2211,6 +2211,38 @@ test('--print-config names the first reason a file is not checked (#385)', (t) =
   assert.equal(reasonFor('kept.log.js', '--ignore', 'kept*'), 'kept.log.js is not checked: "kept*" given with --ignore');
 });
 
+test('--print-config explains files outside a sparse checkout from the index (#911)', (t) => {
+  const dir = makeRepo(t);
+  mkdirSync(join(dir, 'more'));
+  for (const [name, content] of Object.entries({
+    'generated.js': '// @generated\n',
+    script: '#!/usr/bin/env node\n',
+    'binary.js': 'a\0b',
+    'large.js': 'x'.repeat(1024 * 1024 + 1),
+  })) {
+    writeFileSync(join(dir, 'more', name), content);
+  }
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-qm', 'add files');
+  git(dir, 'sparse-checkout', 'set', '--cone', 'keep');
+  assert.equal(existsSync(join(dir, 'more', 'generated.js')), false);
+  rmSync(join(dir, 'clean.js'));
+
+  const missing = 'is checked as js (there is no such file, so only its path was read)';
+  for (const [name, reason] of Object.entries({
+    'more/generated.js': 'is not checked: it has a generated-code header',
+    'more/script': 'is checked as js',
+    'more/binary.js': 'is not checked: it is a binary file',
+    'more/large.js': 'is not checked: it is over 1 MiB',
+    'clean.js': missing,
+    'new.js': missing,
+  })) {
+    const { code, stdout, stderr } = run(dir, ['--print-config', name]);
+    assert.equal(code, 0, stderr);
+    assert.equal(stdout.split('\n')[0], `${name} ${reason}`);
+  }
+});
+
 test('--print-config lists each rule with the setting that decides it (#385)', (t) => {
   const dir = makeRepo(t);
   mkdirSync(join(dir, 'sub'));
