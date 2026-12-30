@@ -166,6 +166,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- Files written by Rails (`db/schema.rb`), openapi-typescript, OpenAPI Generator and protoc for JavaScript and Swift are
+  skipped as generated
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
   ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).
