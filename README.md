@@ -139,6 +139,7 @@ on the [GitHub Marketplace](https://github.com/marketplace/actions/slop-check).
 | `fail-on` | empty | Fail the job when any finding is at or above this severity: `high`, `medium` or `low`, whatever the score. An empty input uses `failOn` from `.slopcheckrc.json` if set. Any other value fails the job. |
 | `working-directory` | empty | Folder inside the workspace that holds the repository to check, for a repository checked out with `actions/checkout` `path:`. It does not narrow the check to part of a repository: the whole repository that holds the folder is checked. A path outside the workspace fails the job. |
 | `config` | empty | Path inside the repository to a config file to read instead of `.slopcheckrc.json`, with the same meaning as `--config`. Relative paths are read from `working-directory`. A missing file or a path outside the repository fails the job. Needs v1.11.0 or later. |
+| `strict-config` | `false` | Fail the job when `.slopcheckrc.json` (or `config`) produces any warning, such as an unknown key or rule name. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.12.0 or later. |
 | `sarif-file` | empty | Write the results as a SARIF report to this path, for [code scanning](#github-code-scanning-sarif). The path is relative to the workspace, not to `working-directory`, and its folder must exist. A path outside the workspace fails the job. Notebook findings are not in the report. Needs v1.8.0 or later. |
 | `comment` | `true` | Post one PR comment and update it on every push. Use `on-findings` to skip creating a comment on clean PRs while updating earlier reports, or `false` to disable comments. Takes `true`, `false` or `on-findings`, in any case; any other value fails the job. |
 | `stats` | `false` | Show the `--stats` tables by rule and file in the log, job summary and PR comment instead of individual findings. Annotations, outputs and limits do not change. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.12.0 or later. |
@@ -347,6 +348,8 @@ also why AI credit lines in commits are off by default: many teams require them.
 
 Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `failOn` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning.
 
+With `--strict-config`, or `strict-config: true` in the Action, any config warning exits `2` too. Needs v1.12.0 or later.
+
 Run `slop-check --init` to create a starter file in the repository root. It never replaces an existing one.
 
 ```json
@@ -441,7 +444,8 @@ broken base file, a path outside the repository, a loop, or more than 100 base f
 
 To use other settings for one run, name another file: `slop-check --all --config ci/strict.json`. The path is
 read from the folder you run the command in. The file is read in place of the `.slopcheckrc.json` in the root, and
-the two are not merged. Its globs and its `baseline` path stay relative to the repository root. A missing file is a
+the two are not merged. A `.slopcheckrc.json` in a subfolder is ignored unless `--config` names it or the root config
+pulls it in with `extends`, and running from that folder warns on stderr about it. Its globs and its `baseline` path stay relative to the repository root. A missing file is a
 usage error. `--list-rules --config <file>` shows which rules the file turns on. Needs v1.9.0 or later. The Action's
 `config` input does the same, with relative paths read from `working-directory`.
 
@@ -473,9 +477,11 @@ Unused slop-check-ignore markers and rule ids:
 
 You can delete every marker on the list without a new finding. When two markers hide the same finding, neither is on it,
 and markers that share a line are on it only when all of them can go.
-The list does not change the score or the exit code, and `--json` has it in `unusedIgnores`. An id of a rule that is off is left
-out. A plain `slop-check-ignore` in the middle of a sentence is left out too, since it may be prose that names the marker. The
-flag needs `--all`: a diff shows only some of the lines, so it cannot tell. Needs v1.9.0 or later.
+The list does not change the score or the exit code with `--report-unused-ignores`, and `--json` has it in `unusedIgnores`.
+Pass `--fail-on-unused-ignores` to turn the report on and exit `1` when any unused marker or rule id is listed (`passed` is `false` in `--json`, and `--exit-zero` still exits `0`). Needs v1.12.0 or later.
+
+An id of a rule that is off is left out. A plain `slop-check-ignore` in the middle of a sentence is left out too, since it may be prose that names the marker.
+Both flags need `--all`: a diff shows only some of the lines, so it cannot tell. `--report-unused-ignores` needs v1.9.0 or later.
 
 ## Check only new findings in an existing codebase
 
@@ -753,6 +759,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --baseline <file>        with --all, hide findings recorded in a baseline
   --update-baseline <file> with --all, save the current findings as a baseline
   --report-unused-ignores  with --all, list slop-check-ignore markers that hide nothing
+  --fail-on-unused-ignores with --all, list unused markers and exit 1 when any are found
   --no-untracked           skip untracked files in branch mode
   --no-commits             skip commit messages in branch and range mode
   --stdin                  read a unified diff from standard input
@@ -767,6 +774,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --fail-on <level>        exit 1 if a finding is at or above high, medium or low
   --exit-zero              report failed limits but exit 0
   --config <file>          read this config file, not .slopcheckrc.json in the root
+  --strict-config          exit 2 when the config has any warning
   --ignore <glob>          skip paths matching glob (repeatable)
   --path <path>            check only this file or folder, or a glob (repeatable)
   --rule <id>              run only this rule, ignoring config and overrides (repeatable)
@@ -821,13 +829,13 @@ disk still include your local edits, and files you deleted locally stay out of t
 `--rule <id>` runs only that rule in branch, `--staged`, `--stdin`, `--all` and `--commit-msg` mode. Repeat it to
 run more than one. The rule runs even when it is off by default (such as `em-dash`) or turned off in
 `.slopcheckrc.json`, and `overrides` do not change that. The score counts only the rules that ran. An unknown
-rule id exits `2`, and so does `--rule` with `--update-baseline`, `--report-unused-ignores`, `--list-rules`,
+rule id exits `2`, and so does `--rule` with `--update-baseline`, `--report-unused-ignores`, `--fail-on-unused-ignores`, `--list-rules`,
 `--explain` or `--init`.
 Needs v1.10.0 or later.
 
 `--skip-rule <id>` turns off that rule for this run, even when `.slopcheckrc.json` or `overrides` turns it on. Repeat
 it to skip more than one. An unknown rule id exits `2`, and so does `--skip-rule` with `--update-baseline`,
-`--report-unused-ignores`, `--list-rules`, `--explain` or `--init`. Needs v1.12.0 or later.
+`--report-unused-ignores`, `--fail-on-unused-ignores`, `--list-rules`, `--explain` or `--init`. Needs v1.12.0 or later.
 
 `--print-config <path>` answers why a file is or is not checked. It prints the first reason that leaves the
 file out, such as the `ignore` pattern and the config file it is in, or every rule with its setting and the part
@@ -868,7 +876,7 @@ A range such as `main..feat` works without checking out `feat`. `main...feat` me
 the markers in them and `.gitattributes` (with Git 2.41 or later) are read from `feat`, but the config file is read from
 the working tree.
 
-Exit codes: `0` done, `1` score above `--max-score` or a finding at or above `--fail-on`, `2` usage, git error, or a broken config file.
+Exit codes: `0` done, `1` score above `--max-score`, a finding at or above `--fail-on`, or an unused ignore marker with `--fail-on-unused-ignores`, `2` usage, git error, or a broken config file.
 Use `--exit-zero` to turn exit 1 into 0 for one run. The report still shows which
 limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 

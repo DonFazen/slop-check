@@ -2,14 +2,14 @@
 import { constants, lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { allRules, CONFIG_FILE, enabledRules, loadConfig, loadConfigFile, loadConfigIfInRepo, suggestKey, warnRules } from '../src/config.js';
+import { allRules, CONFIG_FILE, enabledRules, loadConfig, loadConfigFile, loadConfigIfInRepo, suggestKey, warnIgnoredSubfolderConfigs, warnRules } from '../src/config.js';
 import { commitExists, findRepoRoot, parseRange, SlopCheckError } from '../src/git.js';
 import { checkLimits, SEVERITY_RANK } from '../src/limits.js';
 import { describeFile } from '../src/print-config.js';
 import { formatAnnotations, formatGitlab, formatJson, formatJunit, formatMarkdown, formatSarif, formatText, formatUnusedIgnores } from '../src/report.js';
 import { ruleSection } from '../src/rule-docs.js';
 import { RULES } from '../src/rules.js';
-import { repoPathOf, runCheck } from '../src/run.js';
+import { emptyRangeMessage, repoPathOf, runCheck } from '../src/run.js';
 import { badgeMarkdown } from '../src/score.js';
 
 const HELP = `Usage: slop-check [base] [options]
@@ -28,6 +28,7 @@ Options:
   --baseline <file>        with --all, hide findings recorded in a baseline
   --update-baseline <file> with --all, save the current findings as a baseline
   --report-unused-ignores  with --all, list slop-check-ignore markers that hide nothing
+  --fail-on-unused-ignores with --all, list unused markers and exit 1 when any are found
   --no-untracked           skip untracked files in branch mode
   --no-commits             skip commit messages in branch and range mode
   --stdin                  read a unified diff from standard input
@@ -42,6 +43,7 @@ Options:
   --fail-on <level>        exit 1 if a finding is at or above high, medium or low
   --exit-zero              report failed limits but exit 0
   --config <file>          read this config file, not .slopcheckrc.json in the root
+  --strict-config          exit 2 when the config has any warning
   --ignore <glob>          skip paths matching glob (repeatable)
   --path <path>            check only this file or folder, or a glob (repeatable)
   --rule <id>              run only this rule, ignoring config and overrides (repeatable)
@@ -65,6 +67,7 @@ const OPTIONS = {
   baseline: { type: 'string' },
   'update-baseline': { type: 'string' },
   'report-unused-ignores': { type: 'boolean' },
+  'fail-on-unused-ignores': { type: 'boolean' },
   'no-untracked': { type: 'boolean' },
   'no-commits': { type: 'boolean' },
   stdin: { type: 'boolean' },
@@ -79,6 +82,7 @@ const OPTIONS = {
   'fail-on': { type: 'string' },
   'exit-zero': { type: 'boolean' },
   config: { type: 'string' },
+  'strict-config': { type: 'boolean' },
   ignore: { type: 'string', multiple: true },
   path: { type: 'string', multiple: true },
   rule: { type: 'string', multiple: true },
@@ -400,13 +404,14 @@ function main() {
   }
   const namedConfig = flags.config === undefined ? null : loadNamedConfig(flags.config);
   if (flags['list-rules']) {
-    if (namedConfig) {
-      printConfigProblems(namedConfig);
-      if (namedConfig.errors.length > 0) {
+    const config = namedConfig || loadConfigIfInRepo(process.cwd());
+    if (namedConfig || flags['strict-config']) {
+      printConfigProblems(config);
+      if (config.errors.length > 0 || (flags['strict-config'] && config.warnings.length > 0)) {
         return 2;
       }
     }
-    process.stdout.write(listRules(flags.json, namedConfig || loadConfigIfInRepo(process.cwd())));
+    process.stdout.write(listRules(flags.json, config));
     return 0;
   }
   if (flags.explain !== undefined) {
@@ -450,14 +455,19 @@ function main() {
     throw new SlopCheckError('use only one of --staged, --all or --commit-msg');
   }
   // A diff shows only some of the lines, so a marker that hides nothing in it may still be needed.
-  if (flags.rule && flags['report-unused-ignores']) {
-    throw new SlopCheckError('--rule cannot be used with --report-unused-ignores, which needs every rule');
+  const unusedFlag = flags['report-unused-ignores']
+    ? '--report-unused-ignores'
+    : flags['fail-on-unused-ignores']
+      ? '--fail-on-unused-ignores'
+      : null;
+  if (flags.rule && unusedFlag) {
+    throw new SlopCheckError(`--rule cannot be used with ${unusedFlag}, which needs every rule`);
   }
-  if (flags['skip-rule'] && flags['report-unused-ignores']) {
-    throw new SlopCheckError('--skip-rule cannot be used with --report-unused-ignores, which needs every rule');
+  if (flags['skip-rule'] && unusedFlag) {
+    throw new SlopCheckError(`--skip-rule cannot be used with ${unusedFlag}, which needs every rule`);
   }
-  if (flags['report-unused-ignores'] && !flags.all) {
-    throw new SlopCheckError('--report-unused-ignores only works with --all');
+  if (unusedFlag && !flags.all) {
+    throw new SlopCheckError(`${unusedFlag} only works with --all`);
   }
   if (flags['no-commits'] && flags['commit-msg']) {
     throw new SlopCheckError('--no-commits cannot be used with --commit-msg');
@@ -506,16 +516,26 @@ function main() {
 
   const flagMaxScore = parseMaxScore(flags['max-score']);
   const flagFailOn = parseFailOn(flags['fail-on']);
+  let repoRoot = null;
   let config;
   if (namedConfig) {
     config = namedConfig;
   } else if (flags['commit-msg'] || flags.stdin || flags['stdin-filename'] !== undefined) {
-    config = loadConfigIfInRepo(process.cwd());
+    try {
+      repoRoot = findRepoRoot(process.cwd());
+    } catch {
+      repoRoot = null;
+    }
+    config = repoRoot ? loadConfig(repoRoot) : loadConfig(process.cwd());
   } else {
-    config = loadConfig(findRepoRoot(process.cwd()));
+    repoRoot = findRepoRoot(process.cwd());
+    config = loadConfig(repoRoot);
+  }
+  if (repoRoot) {
+    warnIgnoredSubfolderConfigs(repoRoot, process.cwd(), config);
   }
   printConfigProblems(config);
-  if (config.errors.length > 0) {
+  if (config.errors.length > 0 || (flags['strict-config'] && config.warnings.length > 0)) {
     return 2;
   }
   if (flags.ignore) {
@@ -553,7 +573,7 @@ function main() {
       baseline: flags.baseline, updateBaseline: flags['update-baseline'],
       cwd: process.cwd(), mode, ref: positionals[0], commitMsg: commitMsgFile, config, diffText, stdinText, stdinFilename: flags['stdin-filename'],
       ignoreWhitespace: flags['ignore-whitespace'],
-      reportUnusedIgnores: flags['report-unused-ignores'], paths: flags.path, extraIgnores: Boolean(flags.ignore), untracked: !flags['no-untracked'], commits: !flags['no-commits'], output: flags.output,
+      reportUnusedIgnores: Boolean(flags['report-unused-ignores'] || flags['fail-on-unused-ignores']), paths: flags.path, extraIgnores: Boolean(flags.ignore), untracked: !flags['no-untracked'], commits: !flags['no-commits'], output: flags.output,
       notebooks: flags.format !== 'gitlab' && flags.format !== 'github' && flags.format !== 'sarif',
     });
   } catch (error) {
@@ -570,15 +590,28 @@ function main() {
       'slop-check: no base branch found, checking uncommitted changes only. Pass a base, for example: slop-check trunk\n',
     );
   }
+  if (result.emptyRange) {
+    process.stderr.write(`slop-check: ${emptyRangeMessage(result.emptyRange)}\n`);
+  }
   // A typo in `--path` would otherwise give a green gate that checked nothing.
   if ((flags.path || []).length > 0 && result.files === 0) {
     process.stderr.write('slop-check: --path selected no files to check\n');
   }
   const maxScore = flagMaxScore === null ? config.maxScore : flagMaxScore;
   const failOn = flagFailOn === null ? config.failOn : flagFailOn;
-  const { worst, failOnHit, scoreLimitHit, passed } = checkLimits(result, { maxScore, failOn });
+  const { worst, failOnHit, scoreLimitHit, unusedIgnoresHit, passed } = checkLimits(result, {
+    maxScore,
+    failOn,
+    failOnUnusedIgnores: Boolean(flags['fail-on-unused-ignores']),
+  });
   if (failOnHit) {
     process.stderr.write(`slop-check: a ${worst} finding is at or above --fail-on ${failOn}\n`);
+  }
+  if (unusedIgnoresHit) {
+    const count = result.unusedIgnores.length;
+    process.stderr.write(
+      `slop-check: ${count} unused slop-check-ignore ${count === 1 ? 'marker' : 'markers'} found (--fail-on-unused-ignores)\n`,
+    );
   }
   // The text report already prints the reason. Every other output usually goes to a
   // file in CI, so without this line the job log shows a red step with no explanation.

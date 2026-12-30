@@ -32,7 +32,7 @@ test('--version prints the package version', () => {
 test('--help lists every flag', () => {
   const { stdout, code } = run(tmpdir(), ['--help']);
   assert.equal(code, 0);
-  for (const flag of ['--staged', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--report-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
+  for (const flag of ['--staged', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--report-unused-ignores', '--fail-on-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--strict-config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
     assert.ok(stdout.includes(flag), flag);
   }
 });
@@ -520,6 +520,14 @@ test('config warnings go to stderr', (t) => {
   const { stderr, code } = run(dir, []);
   assert.equal(code, 0);
   assert.match(stderr, /slop-check: warning: unknown rule "nope"/);
+
+  const strict = run(dir, ['--strict-config']);
+  assert.equal(strict.code, 2);
+  assert.equal(strict.stdout, '');
+  assert.match(strict.stderr, /slop-check: warning: unknown rule "nope"/);
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "maxScore": 100 }');
+  assert.equal(run(dir, ['--strict-config']).code, 0);
 });
 
 test('a broken config stops the run with exit 2', (t) => {
@@ -1656,6 +1664,12 @@ test('CLI supports A..B and A...B ranges and exits 2 on bad or incompatible rang
   }
   const withStdin = run(dir, ['--stdin', 'main..feat'], {}, 'diff --git a/a.js b/a.js\n');
   assert.equal(withStdin.code, 2);
+
+  const reversed = run(dir, ['feat..main', '--fail-on', 'high']);
+  assert.equal(reversed.code, 0);
+  assert.match(reversed.stderr, /"main" holds no commits that "feat" lacks\. Is the range in the right order\?/);
+  assert.doesNotMatch(run(dir, ['main..feat']).stderr, /Is the range in the right order\?/);
+  assert.doesNotMatch(run(dir, []).stderr, /Is the range in the right order\?/);
 });
 
 test('--init writes the config in the repo root and never replaces it', (t) => {
@@ -1785,6 +1799,31 @@ test('--init with --config exits 2 and writes nothing', (t) => {
   assert.equal(git(dir, 'status', '--porcelain'), '');
 });
 
+test('running from a subfolder warns once when a .slopcheckrc.json there is ignored (#954)', (t) => {
+  const dir = makeRepo(t);
+  mkdirSync(join(dir, 'packages', 'web'), { recursive: true });
+  writeFileSync(join(dir, 'packages', 'web', '.slopcheckrc.json'), JSON.stringify({ rules: { 'em-dash': 'on' } }));
+  writeFileSync(join(dir, 'packages', 'web', 'b.js'), 'try {\n  work();\n} catch (e) {}\n');
+
+  const warnMsg = 'slop-check: warning: packages/web/.slopcheckrc.json is not read. Only the file in the repository root is used. See --config.';
+  const fromSub = run(join(dir, 'packages', 'web'), []);
+  assert.equal(fromSub.code, 0);
+  assert.ok(fromSub.stderr.includes(warnMsg), fromSub.stderr);
+
+  const fromRoot = run(dir, []);
+  assert.equal(fromRoot.code, 0);
+  assert.doesNotMatch(fromRoot.stderr, /is not read\. Only the file in the repository root is used/);
+
+  const withConfig = run(join(dir, 'packages', 'web'), ['--config', '.slopcheckrc.json']);
+  assert.equal(withConfig.code, 0);
+  assert.doesNotMatch(withConfig.stderr, /is not read\. Only the file in the repository root is used/);
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ extends: './packages/web/.slopcheckrc.json' }));
+  const extended = run(join(dir, 'packages', 'web'), []);
+  assert.equal(extended.code, 0);
+  assert.doesNotMatch(extended.stderr, /is not read\. Only the file in the repository root is used/);
+});
+
 test('--report-unused-ignores lists the markers that hide nothing (#386)', (t) => {
   const dir = makeRepo(t);
   mkdirSync(join(dir, 'src'));
@@ -1825,6 +1864,44 @@ test('--report-unused-ignores needs --all (#386)', (t) => {
     assert.equal(code, 2);
     assert.match(stderr, /--report-unused-ignores only works with --all/);
   }
+});
+
+test('--fail-on-unused-ignores turns on the report and exits 1 when unused markers exist (#974)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'used.js', 'try { a(); } catch (e) {} // slop-check-ignore empty-catch\n');
+  commitFile(dir, 'b.js', 'save(); // slop-check-ignore\n');
+  const row = 'b.js:1  slop-check-ignore';
+
+  const fail = run(dir, ['--all', '--fail-on-unused-ignores']);
+  assert.equal(fail.code, 1);
+  assert.ok(fail.stdout.includes(row), fail.stdout);
+  assert.match(fail.stderr, /1 unused slop-check-ignore marker found \(--fail-on-unused-ignores\)/);
+
+  const json = run(dir, ['--all', '--json', '--fail-on-unused-ignores']);
+  assert.equal(json.code, 1);
+  const parsed = JSON.parse(json.stdout);
+  assert.equal(parsed.passed, false);
+  assert.deepEqual(parsed.unusedIgnores, [{ file: 'b.js', line: 1, marker: 'slop-check-ignore', rules: [] }]);
+
+  const exitZero = run(dir, ['--all', '--json', '--fail-on-unused-ignores', '--exit-zero']);
+  assert.equal(exitZero.code, 0);
+  assert.equal(JSON.parse(exitZero.stdout).passed, false);
+
+  const reportOnly = run(dir, ['--all', '--report-unused-ignores']);
+  assert.equal(reportOnly.code, 0);
+  assert.ok(reportOnly.stdout.includes(row));
+
+  const cleanUsed = run(dir, ['--all', '--fail-on-unused-ignores', '--path', 'used.js']);
+  assert.equal(cleanUsed.code, 0);
+  assert.match(cleanUsed.stdout, /No unused slop-check-ignore markers\./);
+
+  for (const bad of [[], ['--staged'], ['main']]) {
+    const res = run(dir, [...bad, '--fail-on-unused-ignores']);
+    assert.equal(res.code, 2);
+    assert.match(res.stderr, /--fail-on-unused-ignores only works with --all/);
+  }
+  assert.equal(run(dir, ['--all', '--fail-on-unused-ignores', '--rule', 'empty-catch']).code, 2);
+  assert.equal(run(dir, ['--all', '--fail-on-unused-ignores', '--skip-rule', 'empty-catch']).code, 2);
 });
 
 test('ignore markers report suppressed findings and skipped files without changing the exit code (#476)', (t) => {
@@ -2284,4 +2361,14 @@ test('unknown options suggest nearby names only', () => {
   }
   assert.doesNotMatch(run(process.cwd(), ['--xyz']).stderr, /Did you mean/);
   assert.doesNotMatch(run(process.cwd(), ['--max-score']).stderr, /Did you mean/);
+});
+
+test('--strict-config --list-rules stops on a warning in the root config (#956)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"maxscore":5}');
+  assert.equal(run(dir, ['--list-rules']).code, 0);
+  const strict = run(dir, ['--strict-config', '--list-rules']);
+  assert.equal(strict.code, 2);
+  assert.equal(strict.stdout, '');
+  assert.match(strict.stderr, /unknown key "maxscore"/);
 });

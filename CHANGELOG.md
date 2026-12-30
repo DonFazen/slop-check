@@ -7,6 +7,14 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- New option `--strict-config`, and `strict-config` in the Action: any config warning exits 2
+  ([#1006](https://github.com/tisankanj/slop-check/pull/1006), [@viditjain25](https://github.com/viditjain25)).
+- New option `--fail-on-unused-ignores` lists unused ignore markers with `--all` and exits 1 when there are any
+  ([#1004](https://github.com/tisankanj/slop-check/pull/1004), [@viditjain25](https://github.com/viditjain25)).
+- A run in a subfolder warns when a `.slopcheckrc.json` there is not read
+  ([#1005](https://github.com/tisankanj/slop-check/pull/1005), [@viditjain25](https://github.com/viditjain25)).
+- A range without commits, such as one in the wrong order, gives a warning. The exit code stays the same
+  ([#1003](https://github.com/tisankanj/slop-check/pull/1003), [@viditjain25](https://github.com/viditjain25)).
 - `--print-config` also shows `maxScore`, `failOn`, `base` and `baseline`, each with the config file that sets it
   ([#999](https://github.com/tisankanj/slop-check/pull/999), [@binaryguru101](https://github.com/binaryguru101)).
 - An unknown option gets a hint, such as `Did you mean --max-score?`
