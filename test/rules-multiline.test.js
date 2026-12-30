@@ -33,6 +33,11 @@ describe('secret-fallback', () => {
       assert.deepEqual(ruleIds('settings.py', lines('key = os.getenv(', arg, ')', 'other = "local"')), []);
     }
   });
+
+  test('does not read a comment inside a wrapped Python call as its default', () => {
+    assert.deepEqual(ruleIds('settings.py', lines('key = env(', '    "SECRET_KEY",', '    # not used, default="local"', ')')), []);
+    assert.deepEqual(ruleIds('settings.py', lines('key = env("SECRET_KEY",', '    # not used, default="local"', ')')), []);
+  });
 });
 
 describe('empty-catch', () => {

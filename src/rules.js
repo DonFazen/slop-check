@@ -1007,6 +1007,8 @@ function hasSecretFallback(ctx) {
   return (isJs && hasDestructuredSecretFallback(ctx.text, ctx.startsInString)) || isWrappedSecretFallback(ctx);
 }
 
+// True when a formatter put the fallback of a secret on a line below. The lines are read as one, so
+// the same patterns decide. Python can put the name and the default on two lines.
 function isWrappedSecretFallback(ctx) {
   if (!ctx.next) {
     return false;
@@ -1014,7 +1016,7 @@ function isWrappedSecretFallback(ctx) {
   const extension = ctx.blockExtension || ctx.file.extension;
   const isPy = extension === 'py';
   if (isPy) {
-    if (!/[(,]\s*$/.test(ctx.text)) {
+    if (!/[(,]\s*$/.test(ctx.text) || ctx.next.isCommentLine) {
       return false;
     }
   } else if (!JAVASCRIPT_EXTENSIONS.includes(extension)
@@ -1022,8 +1024,9 @@ function isWrappedSecretFallback(ctx) {
     return false;
   }
   const parts = [ctx.text, ctx.next.text];
-  if (isPy && /,\s*$/.test(ctx.next.text) && ctx.lookahead[1]) {
-    parts.push(ctx.lookahead[1].text);
+  const third = ctx.lookahead?.[1];
+  if (isPy && /,\s*$/.test(ctx.next.text) && third && !third.isCommentLine) {
+    parts.push(third.text);
   }
   const joined = parts.join(' ');
   const isCodeAt = createCodeReader(joined, isPy ? '#' : '//', ctx.startsInString);
