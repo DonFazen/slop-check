@@ -227,7 +227,7 @@ export function readHtmlComments(text, state = {}) {
   return { comments, markupText: markupText + ' '.repeat(text.length - markupText.length) };
 }
 
-function isRegexStart(text, index) {
+function isRegexStart(text, index, extension) {
   let previous = index - 1;
 
   while (previous >= 0 && /\s/.test(text[previous])) {
@@ -244,6 +244,9 @@ function isRegexStart(text, index) {
   );
 
   if (['&&', '||', '=>'].includes(previousTwo)) {
+    return true;
+  }
+  if ((extension === 'rb' || PERL_EXTENSIONS.has(extension)) && (previousTwo === '=~' || previousTwo === '!~')) {
     return true;
   }
 
@@ -283,6 +286,44 @@ export function newLineMemory(text) {
 function skipRegexLiteral(line, start) {
   line.regexEnds ??= readRegexEnds(line.text);
   return line.regexEnds[start + 1];
+}
+
+// A quantifier such as `{2}` inside `%r{...}` closes only its own braces.
+function skipRubyBracedRegex(text, open) {
+  let depth = 1;
+  for (let i = open + 1; i < text.length; i += 1) {
+    if (text[i] === '\\') {
+      i += 1;
+    } else if (text[i] === '{') {
+      depth += 1;
+    } else if (text[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return text.length;
+}
+
+function hashLiteralEnd(line, start, extension) {
+  const { text } = line;
+  if (extension === 'rb' && text.startsWith('%r{', start)) {
+    return skipRubyBracedRegex(text, start + 2);
+  }
+  if (extension === 'rb' && text[start] === '?' && QUOTES.includes(text[start + 1]) && isRegexStart(text, start)) {
+    return start + 1;
+  }
+  if (text[start] !== '/') return -1;
+  if (extension === 'ex' || extension === 'exs') {
+    return ['~r', '~R'].includes(text.slice(start - 2, start)) ? skipRegexLiteral(line, start) : -1;
+  }
+  const perl = PERL_EXTENSIONS.has(extension);
+  if (!perl && extension !== 'rb') return -1;
+  // In `s/from/to/` the second slash opens a replacement, but `$s/2` is division.
+  if (perl && text[start - 1] === 's' && !/[\w$@%]/.test(text[start - 2] || '')) {
+    const middle = skipRegexLiteral(line, start);
+    return middle === -1 ? -1 : skipQuote(text, middle) - 1;
+  }
+  return isRegexStart(text, start, extension) ? skipRegexLiteral(line, start) : -1;
 }
 
 // For each index, where a regex that is open there ends. A `/` inside `[...]` closes no regex.
@@ -878,14 +919,16 @@ function findInlineMarker(text, marker, extension, state, code) {
       continue;
     }
 
-    if ((marker === '//' || marker === '/*') && extension !== 'go' && extension !== 'rs' && char === '/' && isRegexStart(text, i)) {
-      const regexEnd = skipRegexLiteral(line, i);
-
-      if (regexEnd !== -1) {
-        code?.push('""');
-        i = regexEnd;
-        continue;
-      }
+    let literalEnd = -1;
+    if (marker === '#' && (char === '/' || char === '%' || char === '?')) {
+      literalEnd = hashLiteralEnd(line, i, extension);
+    } else if (char === '/' && (marker === '//' || marker === '/*') && extension !== 'go' && extension !== 'rs' && isRegexStart(text, i)) {
+      literalEnd = skipRegexLiteral(line, i);
+    }
+    if (literalEnd !== -1) {
+      code?.push('""');
+      i = literalEnd;
+      continue;
     }
     code?.push(char);
   }
