@@ -1111,7 +1111,14 @@ describe('disclaimer-comment', () => {
     assertFlags('disclaimer-comment', 'a.js', '// In a production app, you should hash this');
     assertFlags('disclaimer-comment', 'a.js', '// In a production environment, you would use a database');
     assertFlags('disclaimer-comment', 'a.js', '// In production, you would use a database');
+    assertFlags('disclaimer-comment', 'a.js', "// In production, you'd want to hash this");
+    assertFlags('disclaimer-comment', 'a.js', '// In production, you\u2019d want to hash this');
+    assertFlags('disclaimer-comment', 'a.js', "// In a production app you'll need Redis");
+    assertFlags('disclaimer-comment', 'a.js', '// In a production app you\u2019ll need Redis');
+    assertFlags('disclaimer-comment', 'a.js', '// In production, you will want a rate limit');
     assertClean('disclaimer-comment', 'a.js', '// Also set in a production environment');
+    assertClean('disclaimer-comment', 'a.js', '// Without this you would need to restart');
+    assertClean('disclaimer-comment', 'a.js', '// In production you can see these logs');
   });
   test('only reads mock and placeholder disclaimers at the start or after a label (#490)', () => {
     assertClean('disclaimer-comment', 'a.js', '// A null token means this is a mock tag');

@@ -597,7 +597,7 @@ const DISCLAIMERS = [
   /\bfor (?:demo|demonstration|illustration|illustrative|example) purposes\b/i,
   /\bthis is a (?:simplified|basic|simple|naive) (?:version(?! file\b)|implementation|example)\b/i,
   /\byou (?:may|might) want to (?:add|harden|replace)\b/i,
-  /\bin (?:a )?production(?: (?:app|application|environment))?,? you (?:would|should|might)\b/i,
+  /\bin (?:a )?production(?: (?:app|application|environment))?,? you(?:['\u2019](?:d|ll)| (?:would|should|might|will))\b/i,
 ];
 // A test file labels its fake with these words, which is why the rule skips them there.
 // In the middle of a sentence they can describe real behavior, e.g. "if this is a mock location".
