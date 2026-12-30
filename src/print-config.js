@@ -111,13 +111,21 @@ function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
 }
 
 // `path` is relative to the repository root. The rules do not run.
+// The settings that decide the exit code and the base. JSON keeps a value with a line break on one line.
+function settingRows(config) {
+  return ['maxScore', 'failOn', 'base', 'baseline'].map((key) => {
+    const part = config.parts.findLast((item) => (item[key] ?? null) !== null);
+    return part ? `${key} ${JSON.stringify(part[key])} from ${part.name}` : `${key} not set`;
+  });
+}
+
 export function describeFile(root, path, config) {
   const stats = statOf(root, path);
   const exists = stats !== undefined;
   if (stats?.isDirectory()) {
     throw new SlopCheckError(`--print-config "${path}" is a folder. Give it a file.`);
   }
-  const notChecked = (reason) => `${path} is not checked: ${reason}\n`;
+  const notChecked = (reason) => `${[`${path} is not checked: ${reason}`, ...settingRows(config)].join('\n')}\n`;
   const checkShebang = exists && isExtensionlessPath(path);
   let lines = null;
   let firstLine = '';
@@ -169,10 +177,6 @@ export function describeFile(root, path, config) {
     return notChecked('the notebook has no code or Markdown cells');
   }
   const languages = rulePaths.map((name) => getRuleExtension(name, firstLine) || 'dockerfile');
-  const settings = ['maxScore', 'failOn', 'baseline', 'base'].flatMap(key => {
-    const part = config.parts.findLast(item => item[key] !== undefined && item[key] !== null);
-    return part ? [`${key} ${part[key]} from ${part.name}`] : [];
-  });
   const heading = `${path} is checked as ${languages.join(', ')}${exists ? '' : ' (there is no such file, so only its path was read)'}`;
-  return `${[heading, ...settings, ...ruleRows(path, rulePaths, config, ignored, firstLine)].join('\n')}\n`;
+  return `${[heading, ...settingRows(config), ...ruleRows(path, rulePaths, config, ignored, firstLine)].join('\n')}\n`;
 }

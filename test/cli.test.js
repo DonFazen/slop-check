@@ -2078,7 +2078,8 @@ test('--print-config lists each rule with the setting that decides it (#385)', (
   const { stdout } = run(join(dir, 'sub'), ['--print-config', 'a.js']);
   const [heading, ...rows] = stdout.trimEnd().split('\n');
   assert.equal(heading, 'sub/a.js is checked as js');
-  assert.deepEqual(rows.map((row) => row.split(/\s+/)[1]), RULES.map((rule) => rule.id));
+  assert.deepEqual(rows.slice(0, 4), ['maxScore not set', 'failOn not set', 'base not set', 'baseline not set']);
+  assert.deepEqual(rows.slice(4).map((row) => row.split(/\s+/)[1]), RULES.map((rule) => rule.id));
   const row = (id) => rows.find((line) => line.split(/\s+/)[1] === id).replace(/ +/g, ' ');
   assert.equal(row('em-dash'), 'warn em-dash overrides for "sub/**" of .slopcheckrc.json');
   assert.equal(row('empty-catch'), 'off empty-catch overrides for "sub/**" of .slopcheckrc.json');
@@ -2264,8 +2265,15 @@ test('print-config explains inherited and overridden gate settings', t => {
   const result = run(cwd, ['--print-config', 'a.js']);
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /maxScore 20 from .*slopcheckrc.json/);
-  assert.match(result.stdout, /failOn high from .*shared.json/);
-  assert.match(result.stdout, /base main from .*shared.json/);
+  assert.match(result.stdout, /failOn "high" from .*shared.json/);
+  assert.match(result.stdout, /base "main" from .*shared.json/);
+  assert.match(result.stdout, /^baseline not set$/m);
+
+  writeFileSync(join(cwd, '.slopcheckrc.json'), JSON.stringify({ baseline: 'a\n::error::b' }));
+  const skipped = run(cwd, ['--print-config', 'photo.png']);
+  assert.equal(skipped.code, 0, skipped.stderr);
+  assert.match(skipped.stdout, /^photo\.png is not checked: .*\nmaxScore not set\n/);
+  assert.ok(skipped.stdout.includes('baseline "a\\n::error::b" from .slopcheckrc.json'), skipped.stdout);
 });
 
 test('unknown options suggest nearby names only', () => {

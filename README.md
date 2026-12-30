@@ -805,8 +805,8 @@ is a diff with no changes and passes, so let the pipeline fail when the command 
 editor plugin or an agent hook that checks text before it is saved. The name picks the language, `ignore`
 patterns and `overrides`; the file does not need to exist, but its path must be inside the repository. It works with `--json`, `--fail-on` and
 `--max-score`, and cannot be combined with `--stdin`, `--staged`, `--all`, `--commit-msg` or a base.
-In a Git repository it skips paths marked `linguist-generated` or `linguist-vendored` in `.gitattributes`.
-Needs v1.11.0 or later.
+Needs v1.11.0 or later. From v1.12.0 on it skips paths that `.gitattributes` marks `linguist-generated` or
+`linguist-vendored`, when it runs inside a repository.
 
 `--path` keeps only the files under the paths you give, in branch, `--staged` and `--all` mode. Paths are read
 from the folder you run the command in, and the report still shows repo-relative names. Repeat it for several
@@ -829,16 +829,19 @@ Needs v1.10.0 or later.
 it to skip more than one. An unknown rule id exits `2`, and so does `--skip-rule` with `--update-baseline`,
 `--report-unused-ignores`, `--list-rules`, `--explain` or `--init`. Needs v1.12.0 or later.
 
-The output shows effective score limits, severity gates, baseline and base with their source files when configured.
-
 `--print-config <path>` answers why a file is or is not checked. It prints the first reason that leaves the
 file out, such as the `ignore` pattern and the config file it is in, or every rule with its setting and the part
 of the config that sets it. No rule runs, and the exit code is `0`. Only `--config` and `--ignore` work with it.
 Needs v1.11.0 or later.
+From v1.12.0 on it also prints `maxScore`, `failOn`, `base` and `baseline`, each with the config file that sets it or `not set`.
 
 ```console
 $ slop-check --print-config dist/app.js
 dist/app.js is not checked: "**/dist/**" in the built-in ignore list
+maxScore 20 from .slopcheckrc.json
+failOn not set
+base not set
+baseline not set
 ```
 
 `--quiet` prints nothing when a run has no findings, for example in a Git hook. Findings print as usual, and
