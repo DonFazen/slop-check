@@ -295,3 +295,36 @@ test('pull request introductions in commits and descriptions', () => {
     assert.deepEqual(ruleIds(text, DEFAULT_RULES), []);
   }
 });
+
+test('buzzword ignores package names, repo names and URLs in commits and PR descriptions (#870)', () => {
+  assert.deepEqual(
+    ruleIds('chore(deps): bump @supercharge/promise-pool to 3.0.0\n\nSee https://github.com/supercharge/redis-github-action.', DEFAULT_RULES),
+    [],
+  );
+  assert.deepEqual(
+    ruleIds('feat: supercharge @supercharge/promise-pool usage', DEFAULT_RULES),
+    ['buzzword'],
+  );
+  assert.deepEqual(
+    checkPullRequestText(
+      'Bumps [@supercharge/promise-pool](https://github.com/supercharge/promise-pool) and supercharge/redis-github-action from 1.0 to 2.0.',
+      DEFAULT_RULES,
+      'pull request description',
+      null,
+      [],
+      { skipClosedDetails: true },
+    ),
+    [],
+  );
+  assert.equal(
+    checkPullRequestText(
+      'Bumps @supercharge/promise-pool to supercharge the queue.',
+      DEFAULT_RULES,
+      'pull request description',
+      null,
+      [],
+      { skipClosedDetails: true },
+    ).length,
+    1,
+  );
+});

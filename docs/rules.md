@@ -990,6 +990,11 @@ and "navigate the complexities".
 
 Why: plain words are clearer and do not read like a brochure.
 
+Words inside a web address or a slash-separated package or repository name such
+as `@supercharge/promise-pool` or `supercharge/redis-github-action` are ignored,
+while plain prose pairs such as `fast/seamless` and ordinary sentences remain
+checked.
+
 ```text
 Bad:  feat: supercharge user caching
 Good: feat: cache users for 5 minutes

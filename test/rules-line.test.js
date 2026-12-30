@@ -1452,6 +1452,18 @@ describe('buzzword', () => {
     assertClean('buzzword', 'a.js', ' * work seamlessly within Express.');
     assertClean('buzzword', 'README.md', '- [Delve](https://github.com/derekparker/delve)');
   });
+  test('ignores web addresses and slash-separated package or repo names while flagging prose (#870)', () => {
+    assertClean('buzzword', 'README.md', 'Install `@supercharge/promise-pool`.');
+    assertClean('buzzword', 'README.md', 'See [supercharge/redis-github-action](https://github.com/supercharge/redis-github-action).');
+    assertClean('buzzword', 'README.md', 'See [supercharge/core](https://github.com/supercharge/core).');
+    assertClean('buzzword', 'README.md', 'Check `supercharge/core` or https://example.com/delve-into/guide.');
+    assertClean('buzzword', 'pool.js', '// Uses @supercharge/promise-pool to limit requests.');
+    assertFlags('buzzword', 'pool.js', '// We supercharge the queue.');
+    assertFlags('buzzword', 'README.md', 'A fast/cutting-edge cache.');
+    assertFlags('buzzword', 'README.md', 'It offers fast/tapestry prose.');
+    assertFlags('buzzword', 'README.md', 'Use supercharge/redis-github-action to supercharge jobs.');
+    assertClean('buzzword', 'README.md', 'It offers fast/seamless syncing.');
+  });
 });
 
 describe('every line', () => {
