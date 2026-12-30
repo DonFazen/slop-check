@@ -32,7 +32,7 @@ test('--version prints the package version', () => {
 test('--help lists every flag', () => {
   const { stdout, code } = run(tmpdir(), ['--help']);
   assert.equal(code, 0);
-  for (const flag of ['--staged', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--report-unused-ignores', '--fail-on-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--strict-config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
+  for (const flag of ['--staged', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--prune-baseline', '--report-unused-ignores', '--fail-on-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--strict-config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
     assert.ok(stdout.includes(flag), flag);
   }
 });
@@ -1605,6 +1605,35 @@ test('--update-baseline saves the file even when the run is over the limit', (t)
   const file = '.slop-baseline.json';
   assert.equal(run(dir, ['--all', '--update-baseline', file, '--max-score', '0']).code, 1);
   assert.equal(run(dir, ['--all', '--baseline', file, '--max-score', '0']).code, 0);
+});
+
+test('--prune-baseline drops fixed entries, reports new findings, and rejects partial flags (#964)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'fixed.js', 'debugger;\n');
+  const base = 'base.json';
+  assert.equal(run(dir, ['--all', '--update-baseline', base]).code, 0);
+
+  commitFile(dir, 'fixed.js', 'const ok = 1;\n');
+  commitFile(dir, 'new.js', 'try { work(); } catch (e) {}\n');
+
+  const pruned = run(dir, ['--all', '--prune-baseline', base, '--fail-on', 'high']);
+  assert.equal(pruned.code, 1);
+  assert.match(pruned.stdout, /new\.js/);
+  assert.doesNotMatch(pruned.stdout, /no longer matches/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, base), 'utf8')).findings, []);
+
+  for (const bad of [
+    ['--prune-baseline', base],
+    ['--all', '--path', 'new.js', '--prune-baseline', base],
+    ['--all', '--ignore', '*.md', '--prune-baseline', base],
+    ['--all', '--rule', 'empty-catch', '--prune-baseline', base],
+    ['--all', '--skip-rule', 'empty-catch', '--prune-baseline', base],
+    ['--all', '--format', 'sarif', '--prune-baseline', base],
+    ['--all', '--format', 'github', '--prune-baseline', base],
+    ['--all', '--format', 'gitlab', '--prune-baseline', base],
+  ]) {
+    assert.equal(run(dir, bad).code, 2, bad.join(' '));
+  }
 });
 
 test('the baseline flags need --all and a run that checked something', (t) => {

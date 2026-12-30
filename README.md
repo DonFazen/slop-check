@@ -512,8 +512,13 @@ Both `--max-score` and `--fail-on` check the remaining findings.
 When a recorded finding is fixed, its entry stays in the file and would hide the
 same line if it came back. The report counts such entries (`1 baseline entry no
 longer matches.`), and `--json` has the number in `staleBaseline`. Run
-`--update-baseline` to remove them. The count does not change the score or the
-exit code. A run with `--path`, `--ignore`, `--rule` or `--skip-rule` does not show it.
+`--prune-baseline <file>` with `--all` to remove fixed entries without adding new
+findings (preserving renamed entries and keeping version 1 files in version 1), or
+`--update-baseline` to replace the list with all current findings. Both refuse
+`--path`, `--ignore`, `--rule`, `--skip-rule` for `--prune-baseline` (as well as
+`--format github`, `sarif`, or `gitlab`), and skipped large or missing files
+remove nothing. The count does not change the score or the exit code. A run
+with `--path`, `--ignore`, `--rule` or `--skip-rule` does not show it.
 
 Both flags need `--all`, since a diff cannot tell an old copy of a line from a
 new one. Use the same `--path` and `--ignore` values for both runs. Running
@@ -758,6 +763,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --all                    check every tracked file
   --baseline <file>        with --all, hide findings recorded in a baseline
   --update-baseline <file> with --all, save the current findings as a baseline
+  --prune-baseline <file>  with --all, drop fixed entries without adding new findings
   --report-unused-ignores  with --all, list slop-check-ignore markers that hide nothing
   --fail-on-unused-ignores with --all, list unused markers and exit 1 when any are found
   --no-untracked           skip untracked files in branch mode
