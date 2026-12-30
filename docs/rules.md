@@ -374,7 +374,7 @@ how many published Dart tests mark that a point was reached.
 
 Medium. On by default.
 
-Catches a catch block whose only statement throws the same error again.
+Catches a catch block whose only statement throws the same error again (including bare `catch` blocks that rethrow with `throw;` in C#, `throw` or `throw $_` in PowerShell, and `throw error` in Swift).
 
 Why: it does nothing except add noise and a stack frame.
 

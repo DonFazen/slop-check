@@ -1165,10 +1165,10 @@ const RUBY_RESCUE_OPENS = new RegExp(String.raw`^\s*${RUBY_BROAD_RESCUE}\s*$`);
 const RUBY_RESCUE_SAME_LINE = new RegExp(String.raw`(?:^|[\s;])${RUBY_BROAD_RESCUE}\s*;\s*end\b`);
 const RUBY_END_LINE = /^end\s*(?:#.*)?$/;
 
-const RETHROW_SAME_LINE = /\bcatch\s*\(([^)]*)\)\s*\{\s*throw\s+(\$?\w+)\s*;?\s*\}/;
+const RETHROW_SAME_LINE = /\bcatch\s*(?:\(([^)]*)\)\s*)?\{\s*(throw(?:\s+(?:\$_\b|\$?\w+))?\s*;?)\s*\}/;
 const RETHROW_BARE_SAME_LINE = /\bcatch\s*\([^)]*\)\s*\{\s*throw\s*;\s*\}/;
-const CATCH_NAME_OPENS = /\bcatch\s*\(([^)]*)\)\s*\{\s*$/;
-const CATCH_NAME_NO_BRACE = /\bcatch\s*\(([^)]*)\)\s*$/;
+const CATCH_NAME_OPENS = /\bcatch\s*(?:\(([^)]*)\)\s*)?\{\s*$/;
+const CATCH_NAME_NO_BRACE = /\bcatch\s*(?:\(([^)]*)\)\s*)?$/;
 const NEXT_CATCH_LINE = /^\}?\s*catch\b/;
 const NEXT_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*catch\b/;
 
@@ -1563,31 +1563,42 @@ function isCatchRethrow(ctx) {
 }
 
 function rethrowsTheSameError(ctx, code, nextLine) {
-  const sameLine = RETHROW_SAME_LINE.exec(code);
-  if (sameLine) {
-    // Java writes `Type name` with a space and no `:` or `$`. Leave that same-line form alone.
-    if (/\s/.test(sameLine[1].trim()) && !/[:$]/.test(sameLine[1])) {
-      return false;
-    }
-    return isRethrowOf(`throw ${sameLine[2]}`, sameLine[1]);
-  }
   if (RETHROW_BARE_SAME_LINE.test(code)) {
     return true;
   }
+  const ext = ctx.blockExtension || ctx.file.extension;
+  const sameLine = RETHROW_SAME_LINE.exec(code);
+  if (sameLine) {
+    // Java writes `Type name` with a space and no `:` or `$`. Leave that same-line form alone.
+    if (sameLine[1] !== undefined && /\s/.test(sameLine[1].trim()) && !/[:$]/.test(sameLine[1])) {
+      return false;
+    }
+    return isRethrowOf(sameLine[2].trim(), sameLine[1], ext);
+  }
   const opens = CATCH_NAME_OPENS.exec(code);
   if (opens !== null) {
-    return isRethrowOf(nextLine, opens[1]);
+    return isRethrowOf(nextLine, opens[1], ext);
   }
   const allman = CATCH_NAME_NO_BRACE.exec(code);
   const following = ctx.lookahead || [];
   if (allman !== null && nextLine === '{' && following[1]) {
-    return isRethrowOf(following[1].text.trim(), allman[1]);
+    return isRethrowOf(following[1].text.trim(), allman[1], ext);
   }
   return false;
 }
 
-// `params` is the text between the catch brackets. PHP writes the name as `$e` in both places.
-function isRethrowOf(line, params) {
+function isBareRethrow(ext, line) {
+  if (ext === 'cs' || ext === 'csx') return line === 'throw;';
+  if (ext === 'ps1' || ext === 'psm1' || ext === 'psd1') return line === 'throw' || line === 'throw $_';
+  if (ext === 'swift') return line === 'throw error';
+  return false;
+}
+
+// `params` is the text between the catch brackets (undefined for bare catch). PHP writes the name as `$e` in both places.
+function isRethrowOf(line, params, ext) {
+  if (params === undefined) {
+    return isBareRethrow(ext, line);
+  }
   if (line === 'throw;') {
     return true;
   }
