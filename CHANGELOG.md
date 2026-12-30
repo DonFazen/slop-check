@@ -5,7 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
-- Check emoji in Flutter, Apple and .NET log calls. [@binaryguru101](https://github.com/binaryguru101)
+- Check emoji in Flutter, Apple and .NET log calls.
+  ([#992](https://github.com/tisankanj/slop-check/pull/992), [@binaryguru101](https://github.com/binaryguru101)).
 
 ### Added
 
