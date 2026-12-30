@@ -7,6 +7,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `change-history-comment` also flags `Added` or `Removed` edit comments ending in `check`, `validation`, `guard`,
+  `try/catch` or `fallback` (with an optional modifier word or `for ...` clause), while leaving prose like
+  `// Added check digit is verified below` quiet
+  ([#995](https://github.com/tisankanj/slop-check/pull/995), [@viditjain25](https://github.com/viditjain25)).
 - The Action shows the checked paths, the folder and the config file in its comment and in the job summary
   ([#871](https://github.com/tisankanj/slop-check/pull/871), [@aprasad-atlassian](https://github.com/aprasad-atlassian)).
 - The Action accepts `stats: true` to show the two tables of `--stats`, by rule and by file, in the log, the job

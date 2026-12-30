@@ -562,6 +562,7 @@ const HISTORY_NEXT_WORDS = [
   'redundant', 'old',
 ];
 const HISTORY_ACTION_NOUNS = ['handling', 'logging', 'checking', 'caching', 'parsing', 'rendering', 'tracking', 'limiting', 'testing'];
+const HISTORY_ADDED_OR_REMOVED = /^(?:added|removed)\s+(?:[a-z]+\s+)?(?:checks?|validation|guards?|try\/catch|fallback)(?:\s*[.)!]?\s*$|\s+for\b)/i;
 
 // Pointer comments copied from a chat answer mark which line to edit (#746).
 // ASCII arrows require whitespace before the keyword so channel receives such as `<-updated` stay quiet.
@@ -1294,7 +1295,7 @@ function isHistoryComment(comment) {
   if (/^(?:modified|changed|replaced)\s+from:?\s+<?https?:\/\/[^\s/]\S*(?!\S)(?!\s+to\s+<?https?:)/i.test(comment)) {
     return false;
   }
-  if (/^new:/i.test(comment) || HISTORY_CHANGE.test(comment) || HISTORY_SWAP.test(comment)) {
+  if (/^new:/i.test(comment) || HISTORY_CHANGE.test(comment) || HISTORY_SWAP.test(comment) || HISTORY_ADDED_OR_REMOVED.test(comment)) {
     return true;
   }
   const match = HISTORY_VERB.exec(comment);

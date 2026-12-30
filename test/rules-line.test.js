@@ -982,6 +982,13 @@ describe('change-history-comment', () => {
     assertClean('change-history-comment', 'a.js', '// Fixed string length for the id column');
     assertFlags('change-history-comment', 'a.js', '// Added rate limiting');
     assertFlags('change-history-comment', 'a.js', '// Added unit testing');
+    assertFlags('change-history-comment', 'a.js', '// Added null check');
+    assertFlags('change-history-comment', 'a.js', '// Added validation');
+    assertFlags('change-history-comment', 'a.js', '// Added try/catch');
+    assertFlags('change-history-comment', 'a.js', '// Added input validation');
+    assertFlags('change-history-comment', 'a.js', '// Added fallback for timeouts');
+    assertFlags('change-history-comment', 'a.js', '// Removed guard');
+    assertClean('change-history-comment', 'a.js', '// Added check digit is verified below');
     assertClean('change-history-comment', 'a.js', '// Fixed width string');
     assertClean('change-history-comment', 'a.js', '// Fixed value referencing the table');
     assertClean('change-history-comment', 'a.js', '// Modified UTF-8 encoding');
