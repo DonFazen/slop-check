@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `chat-citation` flags more forms, so a score can go up:
+  `【4:0†source】`, `oai_citation` and `iturn0image0` <!-- slop-check-ignore chat-citation -->
 - `--stdin-filename` reads `--baseline` or the configured baseline so editors hide the same known findings as `--all`
   ([#1022](https://github.com/tisankanj/slop-check/pull/1022), [@Enrilefty](https://github.com/Enrilefty)).
 - New option `--all --prune-baseline <file>` removes fixed entries from a baseline and adds no new ones
