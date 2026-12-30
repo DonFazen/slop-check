@@ -535,7 +535,7 @@ const LINT_ESCAPE_EXTENSIONS = [
 ];
 const PHP_BLANKET_IGNORE = /^(?:phpcs:(?:disable|ignore)(?:\s+--.*)?$|phpcs:ignoreFile\b|@phpstan-ignore-(?:next-)?line\b)/;
 const ESLINT_BARE_DISABLE = /^eslint-disable(?:-(?:next-)?line)?(?:\s+--.*)?$/;
-const PYTHON_BARE_LINT_DISABLE = /^(?:noqa(?:\s*:)?\s*$|pylint:\s*disable\s*=\s*all(?:\s|$|,))/i;
+const PYTHON_BARE_LINT_DISABLE = /^(?:noqa(?:\s*:)?\s*$|pylint:\s*(?:disable(?:-next)?\s*=\s*all|skip-file)(?:\s|$|,))/i;
 const PYTHON_FILE_NOQA = /^\s*#\s*(?:flake8|ruff):\s*noqa\s*$/i;
 const MYPY_IGNORE_ERRORS = /^\s*#\s*mypy:\s*ignore-errors(?:\s*=\s*true)?\s*$/i;
 const RUBOCOP_DISABLE_ALL = /^rubocop\s*:\s*disable\s+all(?:\s+--.*)?$/;
@@ -545,7 +545,7 @@ const RUST_ALLOW_ALL = /^\s*#!?\s*\[\s*allow\s*\((?=(?:[^)]*,)?\s*(?:warnings|cl
 const PYTHON_DIRECTIVES = [
   /^type:\s*ignore(?:\s*\[[\w,\s-]+\])?$/,
   /^noqa(?:\s*:\s*(?:[a-z]+\d+(?:[,\s]+[a-z]+\d+)*)?)?$/i,
-  /^pylint:\s*disable\s*=\s*[\w-]+(?:\s*,\s*[\w-]+)*$/i,
+  /^pylint:\s*(?:disable(?:-next)?\s*=\s*[\w-]+(?:\s*,\s*[\w-]+)*|skip-file)$/i,
 ];
 const GO_BARE_NOLINT = /^nolint(?::all)?(?:\s*\/\/.*)?$/;
 const KOTLIN_SUPPRESS_ALL = /@(?:file:)?Suppress\s*\(\s*(?:"[^"]*"\s*,\s*)*"ALL"\s*[,)]/;

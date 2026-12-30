@@ -510,7 +510,7 @@ Ruby, Rust, PHP and Swift files only. Skips test files.
 
 Catches lint suppressions that name no rule: bare `// eslint-disable-next-line`,
 `// eslint-disable-line` and `/* eslint-disable */` in JavaScript and TypeScript,
-bare `# noqa` and `# pylint: disable=all` in Python, bare `//nolint` in Go,
+bare `# noqa`, `# pylint: disable=all`, `# pylint: disable-next=all` and `# pylint: skip-file` in Python, bare `//nolint` in Go,
 `@SuppressWarnings("all")` in Java and Kotlin, `@Suppress("ALL")` and
 `@file:Suppress("ALL")` in Kotlin (also as one item of a list), and bare
 `#pragma warning disable` in C#.

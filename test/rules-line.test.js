@@ -923,6 +923,8 @@ describe('lint-escape', () => {
     assertFlags('lint-escape', 'a.py', 'from cart import *  # noqa');
     assertFlags('lint-escape', 'a.py', 'import os  # NOQA');
     assertFlags('lint-escape', 'a.py', '# pylint: disable=all');
+    assertFlags('lint-escape', 'a.py', '# pylint: disable-next=all');
+    assertFlags('lint-escape', 'a.py', '# pylint: skip-file');
     assertFlags('lint-escape', 'a.go', 'x := run() //nolint');
     assertFlags('lint-escape', 'a.go', 'x := run() // nolint // legacy');
     assertFlags('lint-escape', 'a.go', 'x := run() //nolint:all');
@@ -940,6 +942,9 @@ describe('lint-escape', () => {
     assertClean('lint-escape', 'a.py', 'from cart import *  # noqa: F403');
     assertClean('lint-escape', 'a.py', 'x = 1  # noqa: E501');
     assertClean('lint-escape', 'a.py', '# pylint: disable=too-many-arguments');
+    assertClean('lint-escape', 'a.py', '# pylint: disable=unused-import');
+    assertClean('lint-escape', 'a.py', '# pylint: disable-next=no-member');
+    assertClean('lint-escape', 'a.py', '# Avoid skip-file comments when a rule name works.');
     assertClean('lint-escape', 'a.go', 'x := run() //nolint:errcheck');
     assertClean('lint-escape', 'A.java', '@SuppressWarnings("unchecked")');
     assertClean('lint-escape', 'A.java', '// @SuppressWarnings("all")');
