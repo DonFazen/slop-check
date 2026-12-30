@@ -2610,3 +2610,14 @@ test('expected exceptions in Java and PHP tests (#666)', () => {
   }
   assertFlags('empty-catch', 'src/test/java/CartTest.java', '} catch (Exception unexpected) {}');
 });
+
+test('blanket linter suppressions require named rules', () => {
+  for (const text of ['biome-ignore-all lint: generated', 'biome-ignore lint: reason', 'biome-ignore-start lint: reason',
+    'oxlint-disable', 'deno-lint-ignore-file', 'deno-lint-ignore']) {
+    assertFlags('lint-escape', 'a.ts', '// ' + text);
+  }
+  for (const text of ['biome-ignore lint/suspicious/noExplicitAny: reason', 'biome-ignore lint/suspicious: reason',
+    'oxlint-disable no-console', 'deno-lint-ignore no-explicit-any']) {
+    assertClean('lint-escape', 'a.ts', '// ' + text);
+  }
+});
