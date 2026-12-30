@@ -1156,3 +1156,13 @@ test('code after a Lua or Haskell block comment is still checked, and a string g
   assert.deepEqual(check('a.hs', '{-', 'note -} key = "your-api-key-here"'), ['2:placeholder-value']);
   assert.deepEqual(check('a.hs', 's = "one \\', '  \\{- two"', 'x = 1 -- Updated to use the new cache API'), ['3:change-history-comment']);
 });
+
+test('more regex forms in Perl and Ruby leave the next comment visible (#641)', () => {
+  for (const [line, extension] of [
+    [`if ($x =~ m/"/) { # note`, 'pl'], [`my $r = qr/'/; # note`, 'pl'], [`my @a = split /"/, $x; # note`, 'pm'],
+    [`parts = line.split /'/ # note`, 'rb'], [`when /"/ # note`, 'rb'], [`x = [:+, :/] # note and/or more`, 'rb'], [`alias_method :/, :div # note and/or more`, 'rb'],
+    [`my $half = $m/2; # note and/or more`, 'pl'], [`y = split / 2 # note and/or more`, 'rb'],
+  ]) {
+    assert.match(String(getComment(line, 'hash', extension)), /^note/, line);
+  }
+});
