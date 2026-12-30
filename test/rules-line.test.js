@@ -2715,3 +2715,19 @@ test('blanket linter suppressions require named rules', () => {
     assertClean('lint-escape', 'a.ts', '// ' + text);
   }
 });
+
+test('edit notes take a hyphenated word and plural nouns (#973)', () => {
+  for (const text of ['Added rate-limit check', 'Added off-by-one guard', 'Removed fallbacks', 'Added checks for empty input']) {
+    assertFlags('change-history-comment', 'a.js', '// ' + text);
+  }
+});
+
+test('platform log calls count only in their own language (#977)', () => {
+  for (const [path, line] of [['a.cs', 'Debug.LogWarning("✅ saved");'], ['a.mm', 'NSLog(@"✅ saved");'], ['a.m', 'os_log(log, "✅ saved");'],
+    ['a.py', '_logger.info("✅ saved")'], ['a.cs', '_logger.LogError(ex, "✅ saved");']]) {
+    assertFlags('emoji-in-code', path, line);
+  }
+  for (const [path, line] of [['a.js', 'debug.login("✅");'], ['a.js', 'debugPrint("✅");'], ['a.cs', 'Debug.Assert(ok, "✅");']]) {
+    assertClean('emoji-in-code', path, line);
+  }
+});

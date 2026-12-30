@@ -116,20 +116,16 @@ explaining why the error is ignored. These are usually deliberate choices.
 
 ## focused-test
 
-The check includes Deno and Mocha focused calls in test files.
-
-Ruby feature and scenario specs support focused names and focus metadata.
-
 High. On by default.
 
 Catches `describe.only()`, `it.only()`, `test.only()`, `context.only()`,
-`suite.only()`, `test.describe.only()`, `fit()`, `fdescribe()`, and the
+`suite.only()`, `specify.only()`, `test.describe.only()`, `Deno.test.only()`, `fit()`, `fdescribe()`, and the
 `{ only: true }` test option on `it`, `test`, `describe`, `suite` and
 `Deno.test` in JavaScript and TypeScript test files.
 
 In Ruby test files, the rule catches RSpec blocks starting with `fit`, `fdescribe`,
-`fcontext`, `fspecify` or `fexample`. It also catches `:focus` and `focus: true`
-on `it`, `describe`, `context`, `specify` and `example`, with or without `RSpec.`
+`fcontext`, `fspecify`, `fexample`, `ffeature` or `fscenario`. It also catches `:focus` and `focus: true`
+on `it`, `describe`, `context`, `specify`, `example`, `feature` and `scenario`, with or without `RSpec.`
 in front, as in `RSpec.describe Cart, :focus do`. RSpec's
 `config.filter_run_when_matching :focus` is fine.
 
@@ -513,8 +509,6 @@ The scan stops at the explanation, so mentioning `# noqa` in it adds no warning.
 
 ## lint-escape
 
-JavaScript and TypeScript checks include blanket Biome, Oxlint and Deno suppressions. Named rules stay exempt.
-
 Low. On by default. JavaScript, TypeScript, Python, Go, Java, Kotlin, C#,
 Ruby, Rust, PHP and Swift files only. Skips test files.
 
@@ -524,6 +518,10 @@ bare `# noqa` and `# pylint: disable=all` in Python, bare `//nolint` in Go,
 `@SuppressWarnings("all")` in Java and Kotlin, `@Suppress("ALL")` and
 `@file:Suppress("ALL")` in Kotlin (also as one item of a list), and bare
 `#pragma warning disable` in C#.
+
+In JavaScript and TypeScript it also catches `// biome-ignore lint: reason` (also `biome-ignore-all` and
+`biome-ignore-start`), bare `// oxlint-disable` and bare `// deno-lint-ignore` or `// deno-lint-ignore-file`.
+`// biome-ignore lint/suspicious/noExplicitAny: reason` names a rule, so it is fine.
 
 In Python, a line containing only `# flake8: noqa` or `# ruff: noqa` silences
 checks for the whole file. Name the rule to skip, as in `# ruff: noqa: F401`.
@@ -564,8 +562,6 @@ Not flagged: any suppression that names a rule or warning id, such as
 `@SuppressWarnings("unchecked")` and `#pragma warning disable CS0168`.
 
 ## change-history-comment
-
-Added or removed checks, guards, validation, fallbacks and try/catch notes count when the action noun ends the comment or precedes “for”.
 
 Medium. On by default.
 
@@ -950,14 +946,12 @@ such as `# debug = True`.
 
 ## emoji-in-code
 
-Log arguments include Flutter debugPrint, Apple NSLog and os_log, Unity Debug.Log and .NET logger calls.
-
 Low. On by default. Skips test files and YAML or TOML config.
 
 Catches an emoji at the start of a comment, or inside a logging call such as
-`console.log`/`info`/`warn`/`error`/`debug`, `_?logger.*`, `_?logging.*`, `_?log.*`
-(case-insensitive, e.g. `LOGGER.info`, `Log.d`, or `_logger.LogInformation`), `print`, `println`,
-`debugPrint`, `NSLog`, `os_log`, `fmt.Print*`, Go `slog.Debug`/`Info`/`Warn`/`Error` (also with `Context`), Rust `println!`/`eprintln!` and
+`console.log`/`info`/`warn`/`error`/`debug`, `logger.*`, `logging.*`, `log.*`
+(in any case and with a leading underscore, e.g. `LOGGER.info`, `Log.d` or `_logger.LogInformation`), `print`, `println`,
+Dart `debugPrint`, `NSLog` and `os_log` in Swift and Objective-C, `fmt.Print*`, Go `slog.Debug`/`Info`/`Warn`/`Error` (also with `Context`), Rust `println!`/`eprintln!` and
 `trace!`/`debug!`/`info!`/`warn!`/`error!` (also as `log::info!` or `tracing::info!`),
 C# `Console.Write`/`Console.WriteLine`/`Debug.WriteLine` and Unity `Debug.Log*`, Java `System.out.printf`, Ruby `puts` and
 `logger.*`, or PHP `echo` (with or without parentheses) and `error_log`.
@@ -1020,15 +1014,12 @@ Good: // Retry once, then wait 5s
 
 ## chat-reply-commit
 
-The rule recognizes suggested, concise and personalized introductions to a commit message.
-
-Pull request descriptions and titles are also checked for pasted introductions.
-
 Medium. On by default. Reads commit messages and pull request text.
 
 Catches the same line openings as [chat-reply-markdown](#chat-reply-markdown),
-plus introductions such as `Here is the commit message` and
-`Sure, here's a commit message`.
+plus introductions such as `Here is the commit message`,
+`Here's a concise commit message:`, `Based on the changes, here's a commit message:`,
+`Sure, here's a commit message` and `Here's a pull request description:`.
 
 Why: A pasted reply can bury the subject in a chat transcript. Keep the subject
 and explanation when pasting a suggested message.
@@ -1050,8 +1041,6 @@ fix: keep the cart when a payment fails
 Ordinary sentences starting with `Let me explain` or `I have added` are fine.
 
 ## ai-attribution
-
-Recognizes specific tool addresses, Jules bot trailers and Assisted-by lines naming supported tools.
 
 High. **Off by default.**
 

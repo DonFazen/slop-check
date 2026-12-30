@@ -328,3 +328,17 @@ test('buzzword ignores package names, repo names and URLs in commits and PR desc
     1,
   );
 });
+
+test('Assisted-by names a tool with a model, and a person stays quiet (#979)', () => {
+  for (const text of ['Assisted-by: Claude:claude-opus-4 coccinelle sparse', 'Assisted-by: Claude (claude-opus-4)', 'Assisted-by: Claude Code <noreply@anthropic.com>']) {
+    assert.deepEqual(ruleIds(text, ALL_RULES), ['ai-attribution'], text);
+  }
+  assert.deepEqual(ruleIds('Assisted-by: Claude (reviewer) <claude@example.org>', ALL_RULES), []);
+});
+
+test('a very long line in a pull request is read quickly by buzzword (#870)', () => {
+  const text = `We supercharge ${'a'.repeat(60000)} and ${'a.'.repeat(30000)}`;
+  const start = performance.now();
+  assert.equal(checkPullRequestText(text, new Set(['buzzword']), 'pull request description').length, 1);
+  assert.ok(performance.now() - start < 1000);
+});

@@ -563,7 +563,7 @@ const HISTORY_NEXT_WORDS = [
   'redundant', 'old',
 ];
 const HISTORY_ACTION_NOUNS = ['handling', 'logging', 'checking', 'caching', 'parsing', 'rendering', 'tracking', 'limiting', 'testing'];
-const HISTORY_ADDED_OR_REMOVED = /^(?:added|removed)\s+(?:[a-z]+\s+)?(?:checks?|validation|guards?|try\/catch|fallback)(?:\s*[.)!]?\s*$|\s+for\b)/i;
+const HISTORY_ADDED_OR_REMOVED = /^(?:added|removed)\s+(?:[a-z][\w-]*\s+)?(?:checks?|validation|guards?|try\/catch|fallbacks?)(?:\s*[.)!]?\s*$|\s+for\b)/i;
 
 // Pointer comments copied from a chat answer mark which line to edit (#746).
 // ASCII arrows require whitespace before the keyword so channel receives such as `<-updated` stay quiet.
@@ -592,9 +592,9 @@ const CHAT_REPLY = new RegExp(
 
 // After `Sure,` it is always a reply. Without it, the words have to end the line or lead to a colon,
 // so `Here is the commit message parser` is prose.
+const COMMIT_MESSAGE_INTRO = /^(?:sure[,!]\s+here(?:[’']s| is) (?:the|a) commit message\b|here(?:[’']s| is) (?:the|a) commit message(?:\s*$|\b[^.:]*:))/i;
 const SUGGESTED_COMMIT = /^(?:based on the changes,\s+)?here(?:[’']s| is) (?:(?:a|the) (?:concise |suggested )?|your )commit message(?:\s*$|\s*:)/i;
 const PR_INTRO = /^(?:sure[,!]\s+)?here(?:[’']s| is) (?:the|a) (?:pull request|PR) (?:title and )?description(?:\s*$|\s*:)/i;
-const COMMIT_MESSAGE_INTRO = /^(?:sure[,!]\s+here(?:[’']s| is) (?:the|a) commit message\b|here(?:[’']s| is) (?:the|a) commit message(?:\s*$|\b[^.:]*:))/i;
 
 const DISCLAIMERS = [
   /\bin a real(?:[- ]world)? (?:app|application|project|scenario|system|implementation)\b/i,
@@ -1023,14 +1023,15 @@ function isWrappedSecretFallback(ctx) {
 // Text symbols count only when explicitly followed by the emoji variation selector.
 const EMOJI = /(?:\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u;
 const EMOJI_AT_START = new RegExp(`^${EMOJI.source}`, 'u');
-const LOG_CALL = /\b(?:console\.(?:log|info|warn|error|debug)\s*\(|_?(?:logger|logging|log)\.\w+\s*\(|Debug\.(?:Log\w*|WriteLine)\s*\(|Console\.Write(?:Line)?\s*\(|debugPrint\s*\(|NSLog\s*\(|os_log\s*\(|fmt\.Print\w*\s*\(|e?println!\s*\(|println\s*\(|print\s*\(|System\.out\.printf\s*\()/gi;
+const LOG_CALL = /\b(?:console\.(?:log|info|warn|error|debug)\s*\(|_?(?:logger|logging|log)\.\w+\s*\(|Console\.Write(?:Line)?\s*\(|fmt\.Print\w*\s*\(|e?println!\s*\(|println\s*\(|print\s*\(|System\.out\.printf\s*\()/gi;
 // Ruby and PHP print without parentheses. `echo` counts only in PHP: a shell script talks to the
 // person who runs it, and there an emoji is not a log line.
 const LOG_STATEMENT_BY_EXTENSION = {
   dart: /\bdebugPrint\s*\(/g,
   swift: /\b(?:NSLog|os_log)\s*\(/g,
   m: /\b(?:NSLog|os_log)\s*\(/g,
-  cs: /\b(?:Debug\.(?:Log|WriteLine)|_?logger\.Log\w*)\s*\(/g,
+  mm: /\b(?:NSLog|os_log)\s*\(/g,
+  cs: /\bDebug\.(?:Log\w*|WriteLine)\s*\(/g,
   rb: /\b(?:puts(?:\s*\(|\s+['"`])|logger\.\w+\s+['"`])/g,
   php: /\b(?:echo(?:\s*\(|\s+['"`])|error_log\s*\()/gi,
   rs: /\b(?:trace|debug|info|warn|error)!\s*\(/g,
@@ -1102,7 +1103,7 @@ const BUZZWORD_BACKTICK_NAME = new RegExp(
 );
 const BUZZWORD_URL = /(?:https?:\/\/|www\.)[^\s)>\]]+/gi;
 const BUZZWORD_SLASH_NAME = new RegExp(
-  `(?:@${BUZZWORD_NAME_SEGMENT}|${BUZZWORD_NAME_SEGMENT})(?:\\/${BUZZWORD_NAME_SEGMENT})+`,
+  `(?<![\\w.-])@?${BUZZWORD_NAME_SEGMENT}(?:\\/${BUZZWORD_NAME_SEGMENT})+`,
   'g',
 );
 const PLAIN_PROSE_PAIR = /^[A-Za-z]+\/[A-Za-z]+$/;
@@ -1174,7 +1175,10 @@ const AI_TOOL_NAME = String.raw`(?:github copilot|claude|copilot|cursor|chatgpt|
 const AI_MODEL_WORDS = String.raw`(?:\s+(?:code|codex|agent|ai|assist|chat|autofix|fable|opus|sonnet|haiku|instant|pro|flash|v?\d+(?:\.\d+)*o?))*(?:\s+powered by ai)?(?:\s+\((?:anthropic|openai|[\d.]+[km] context)\))?`;
 const AI_ATTRIBUTION = [
   new RegExp(String.raw`^(?:co-authored-by|assisted-by):\s*${AI_TOOL_NAME}(?::[\w.-]+|${AI_MODEL_WORDS})\s*(?:<|$)`, 'i'),
-  /^assisted-by:\s*(?:aider|amp|warp|oz):[\w.-]+\s*(?:<|$)/i,
+  // `Claude:model` can only be a tool, so other tools may follow it. `Claude (model)` has to end the line,
+  // because a person can have a word in brackets before the address.
+  new RegExp(String.raw`^assisted-by:\s*(?:${AI_TOOL_NAME}|aider|amp|warp|oz)\s*:\s*[\w.-]+(?=\s|<|$)`, 'i'),
+  new RegExp(String.raw`^assisted-by:\s*${AI_TOOL_NAME}\s+\([\w.-]+\)\s*$`, 'i'),
   /^(?:co-authored-by|assisted-by):[^<]*<(?:no-?reply@(?:anthropic|openai|cursor|codeium|windsurf)\.(?:com|ai)|cursoragent@cursor\.com|codex@openai\.com|aider@aider\.chat|amp@ampcode\.com|(?:oz-)?agent@warp\.dev)>/i,
   /^(?:co-authored-by|assisted-by):[^<]*\b(?:claude|copilot|cursor|chatgpt|openai|codex|gemini|codeium|windsurf|devin|google-labs-jules)(?:-[\w-]{0,40})?\[bot\]/i,
   /\bgenerated (?:with|by) \[?(?:claude|chatgpt|copilot|cursor|gemini|codex|windsurf)/i,
@@ -1341,9 +1345,6 @@ function isHistoryComment(comment) {
     return false;
   }
   if (/^new:/i.test(comment) || HISTORY_CHANGE.test(comment) || HISTORY_SWAP.test(comment) || HISTORY_ADDED_OR_REMOVED.test(comment)) {
-    return true;
-  }
-  if (/^(?:added|removed)\s+(?:[a-z][\w-]*\s+)?(?:check|validation|guard|try\/catch|fallback)(?:[.!]?\s*$|\s+for\b)/i.test(comment)) {
     return true;
   }
   const match = HISTORY_VERB.exec(comment);
@@ -2352,7 +2353,7 @@ export const RULES = [
     appliesTo: () => true,
     check: (ctx) => {
       const text = ctx.file.style === 'text' ? ctx.text : ctx.comment;
-      return text !== null && matchesAny(stripBuzzwordAddressesAndNames(text), BUZZWORDS);
+      return text !== null && matchesAny(text, BUZZWORDS) && matchesAny(stripBuzzwordAddressesAndNames(text), BUZZWORDS);
     },
   },
   {
