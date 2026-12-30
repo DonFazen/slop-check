@@ -176,7 +176,7 @@ export function runCheck(options) {
   const config = options.config || loadConfig(root);
   // A report from any mode could replace the configured baseline (#720).
   if (options.output !== undefined && config.baseline
-      && physicalPath(resolve(options.cwd, options.output)) === physicalPath(resolve(root, config.baseline))) {
+      && physicalPath(resolve(options.cwd, options.output)) === physicalPath(resolve(scopeRoot, config.baseline))) {
     throw new SlopCheckError('--output and the baseline must be two different files');
   }
   if (!baseline && (options.mode === 'all' || isStdinFile) && config.baseline) {

@@ -523,9 +523,9 @@ stderr says so. `--prune-baseline` exits `2` with `--path`, `--ignore`, `--rule`
 The count does not change the score or the exit code. A run with `--path`,
 `--ignore`, `--rule` or `--skip-rule` does not show it.
 
-A whole file from `--stdin-filename` can use `--baseline` too. A diff cannot tell an
-old copy of a line from a new one, so diff checks do not use a baseline. Only
-`--all` can update or prune one. Use the same `--path` and `--ignore` values for both runs. Running
+`--all` and `--stdin-filename` read a baseline. A diff cannot tell an old copy of a line
+from a new one, so diff checks do not use it. Only `--all` can update or prune one.
+Use the same `--path` and `--ignore` values for both runs. Running
 `--update-baseline` again replaces the recorded list with the current findings
 and prints the full report. A score limit still applies to that run, so it can
 exit `1` after the file is saved. After a merge conflict in the file, delete it
@@ -829,7 +829,7 @@ Needs v1.11.0 or later. From v1.12.0 on it skips paths that `.gitattributes` mar
 
 Like `--all`, `--stdin-filename` reads the configured `baseline` or an explicit `--baseline <file>`.
 It hides each recorded copy once. It never reports stale entries because it sees only one file.
-A missing baseline exits with code `2`.
+A missing baseline exits with code `2`. Needs v1.12.0 or later.
 
 `--path` keeps only the files under the paths you give, in branch, `--staged` and `--all` mode. Paths are read
 from the folder you run the command in, and the report still shows repo-relative names. Repeat it for several

@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, symlinkSync, chmodSync, existsSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadConfig } from '../src/config.js';
 import { makePathFilter, runCheck } from '../src/run.js';
 import { changedPaths, git as runGit, readFilesAtRevision, SlopCheckError } from '../src/git.js';
 import { formatJson, formatText } from '../src/report.js';
@@ -1786,6 +1787,7 @@ test('--stdin-filename uses the repository root for the configured baseline and 
   assert.equal(check('../old.js').baselined, 1);
   assert.deepEqual(check('copy.js').findings.map(f => f.file), ['src/copy.js']);
   assert.throws(() => check('copy.js', { output: '../known.json' }), /two different files/);
+  assert.throws(() => runCheck({ cwd, mode: 'stdin', diffText: '', config: loadConfig(dir), output: '../known.json' }), /two different files/);
   unlinkSync(join(dir, 'old.js'));
   assert.equal(check('renamed.js').baselined, 1);
 });
