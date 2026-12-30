@@ -5,7 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
-- Recognize blanket Biome, Oxlint and Deno suppressions. [@binaryguru101](https://github.com/binaryguru101)
+- Recognize blanket Biome, Oxlint and Deno suppressions.
+  ([#993](https://github.com/tisankanj/slop-check/pull/993), [@binaryguru101](https://github.com/binaryguru101)).
 
 ### Added
 
