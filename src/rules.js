@@ -1955,7 +1955,11 @@ export const RULES = [
     scope: 'line',
     message: 'Edit or conflict marker left in the file.',
     appliesTo: (file) => isCodeFile(file) && !file.isTest && !file.isFixture,
-    check: (ctx) => !ctx.isMarkup && EDIT_MARKER.test(ctx.text),
+    check: (ctx) => !ctx.isMarkup && (
+      EDIT_MARKER.test(ctx.text) ||
+      ctx.text === '+++++++ REPLACE' ||
+      (ctx.text === '------- SEARCH' && ctx.file.style !== 'dash')
+    ),
   },
   {
     id: 'source-code-fence',
