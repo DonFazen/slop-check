@@ -1228,8 +1228,9 @@ Thank you to everyone who has made slop-check better:
 [NutF4n](https://github.com/ccsdsg2001),
 [aprasad-atlassian](https://github.com/aprasad-atlassian),
 [Rockdrigo0806](https://github.com/Rockdrigo0806),
-[Alan Qiang](https://github.com/AlaaanQiang) and
-[Daniel1231](https://github.com/daniellizhengdong).
+[Alan Qiang](https://github.com/AlaaanQiang),
+[Daniel1231](https://github.com/daniellizhengdong) and
+[Enri Oseguera](https://github.com/Enrilefty).
 
 Want your name here? Pick up a [good first issue](https://github.com/tisankanj/slop-check/labels/good%20first%20issue).
 If you have already contributed, starring the repo also helps other developers find it.
