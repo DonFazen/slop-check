@@ -473,7 +473,8 @@ Unused slop-check-ignore markers and rule ids:
 
 You can delete every marker on the list without a new finding. When two markers hide the same finding, neither is on it,
 and markers that share a line are on it only when all of them can go.
-The list does not change the score or the exit code, and `--json` has it in `unusedIgnores`. An id of a rule that is off is left
+The list does not change the score or the exit code with `--report-unused-ignores`, and `--json` has it in `unusedIgnores`.
+Pass `--fail-on-unused-ignores` to turn the report on and exit `1` when any unused marker or rule id is listed (`passed` is `false` in `--json`, and `--exit-zero` still exits `0`). An id of a rule that is off is left
 out. A plain `slop-check-ignore` in the middle of a sentence is left out too, since it may be prose that names the marker. The
 flag needs `--all`: a diff shows only some of the lines, so it cannot tell. Needs v1.9.0 or later.
 
@@ -753,6 +754,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --baseline <file>        with --all, hide findings recorded in a baseline
   --update-baseline <file> with --all, save the current findings as a baseline
   --report-unused-ignores  with --all, list slop-check-ignore markers that hide nothing
+  --fail-on-unused-ignores with --all, list unused markers and exit 1 when any are found
   --no-untracked           skip untracked files in branch mode
   --no-commits             skip commit messages in branch and range mode
   --stdin                  read a unified diff from standard input
@@ -821,13 +823,13 @@ disk still include your local edits, and files you deleted locally stay out of t
 `--rule <id>` runs only that rule in branch, `--staged`, `--stdin`, `--all` and `--commit-msg` mode. Repeat it to
 run more than one. The rule runs even when it is off by default (such as `em-dash`) or turned off in
 `.slopcheckrc.json`, and `overrides` do not change that. The score counts only the rules that ran. An unknown
-rule id exits `2`, and so does `--rule` with `--update-baseline`, `--report-unused-ignores`, `--list-rules`,
+rule id exits `2`, and so does `--rule` with `--update-baseline`, `--report-unused-ignores`, `--fail-on-unused-ignores`, `--list-rules`,
 `--explain` or `--init`.
 Needs v1.10.0 or later.
 
 `--skip-rule <id>` turns off that rule for this run, even when `.slopcheckrc.json` or `overrides` turns it on. Repeat
 it to skip more than one. An unknown rule id exits `2`, and so does `--skip-rule` with `--update-baseline`,
-`--report-unused-ignores`, `--list-rules`, `--explain` or `--init`. Needs v1.12.0 or later.
+`--report-unused-ignores`, `--fail-on-unused-ignores`, `--list-rules`, `--explain` or `--init`. Needs v1.12.0 or later.
 
 `--print-config <path>` answers why a file is or is not checked. It prints the first reason that leaves the
 file out, such as the `ignore` pattern and the config file it is in, or every rule with its setting and the part
@@ -868,7 +870,7 @@ A range such as `main..feat` works without checking out `feat`. `main...feat` me
 the markers in them and `.gitattributes` (with Git 2.41 or later) are read from `feat`, but the config file is read from
 the working tree.
 
-Exit codes: `0` done, `1` score above `--max-score` or a finding at or above `--fail-on`, `2` usage, git error, or a broken config file.
+Exit codes: `0` done, `1` score above `--max-score`, a finding at or above `--fail-on`, or an unused ignore marker with `--fail-on-unused-ignores`, `2` usage, git error, or a broken config file.
 Use `--exit-zero` to turn exit 1 into 0 for one run. The report still shows which
 limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 

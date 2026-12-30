@@ -28,6 +28,7 @@ Options:
   --baseline <file>        with --all, hide findings recorded in a baseline
   --update-baseline <file> with --all, save the current findings as a baseline
   --report-unused-ignores  with --all, list slop-check-ignore markers that hide nothing
+  --fail-on-unused-ignores with --all, list unused markers and exit 1 when any are found
   --no-untracked           skip untracked files in branch mode
   --no-commits             skip commit messages in branch and range mode
   --stdin                  read a unified diff from standard input
@@ -65,6 +66,7 @@ const OPTIONS = {
   baseline: { type: 'string' },
   'update-baseline': { type: 'string' },
   'report-unused-ignores': { type: 'boolean' },
+  'fail-on-unused-ignores': { type: 'boolean' },
   'no-untracked': { type: 'boolean' },
   'no-commits': { type: 'boolean' },
   stdin: { type: 'boolean' },
@@ -450,14 +452,19 @@ function main() {
     throw new SlopCheckError('use only one of --staged, --all or --commit-msg');
   }
   // A diff shows only some of the lines, so a marker that hides nothing in it may still be needed.
-  if (flags.rule && flags['report-unused-ignores']) {
-    throw new SlopCheckError('--rule cannot be used with --report-unused-ignores, which needs every rule');
+  const unusedFlag = flags['report-unused-ignores']
+    ? '--report-unused-ignores'
+    : flags['fail-on-unused-ignores']
+      ? '--fail-on-unused-ignores'
+      : null;
+  if (flags.rule && unusedFlag) {
+    throw new SlopCheckError(`--rule cannot be used with ${unusedFlag}, which needs every rule`);
   }
-  if (flags['skip-rule'] && flags['report-unused-ignores']) {
-    throw new SlopCheckError('--skip-rule cannot be used with --report-unused-ignores, which needs every rule');
+  if (flags['skip-rule'] && unusedFlag) {
+    throw new SlopCheckError(`--skip-rule cannot be used with ${unusedFlag}, which needs every rule`);
   }
-  if (flags['report-unused-ignores'] && !flags.all) {
-    throw new SlopCheckError('--report-unused-ignores only works with --all');
+  if (unusedFlag && !flags.all) {
+    throw new SlopCheckError(`${unusedFlag} only works with --all`);
   }
   if (flags['no-commits'] && flags['commit-msg']) {
     throw new SlopCheckError('--no-commits cannot be used with --commit-msg');
@@ -553,7 +560,7 @@ function main() {
       baseline: flags.baseline, updateBaseline: flags['update-baseline'],
       cwd: process.cwd(), mode, ref: positionals[0], commitMsg: commitMsgFile, config, diffText, stdinText, stdinFilename: flags['stdin-filename'],
       ignoreWhitespace: flags['ignore-whitespace'],
-      reportUnusedIgnores: flags['report-unused-ignores'], paths: flags.path, extraIgnores: Boolean(flags.ignore), untracked: !flags['no-untracked'], commits: !flags['no-commits'], output: flags.output,
+      reportUnusedIgnores: Boolean(flags['report-unused-ignores'] || flags['fail-on-unused-ignores']), paths: flags.path, extraIgnores: Boolean(flags.ignore), untracked: !flags['no-untracked'], commits: !flags['no-commits'], output: flags.output,
       notebooks: flags.format !== 'gitlab' && flags.format !== 'github' && flags.format !== 'sarif',
     });
   } catch (error) {
@@ -579,9 +586,19 @@ function main() {
   }
   const maxScore = flagMaxScore === null ? config.maxScore : flagMaxScore;
   const failOn = flagFailOn === null ? config.failOn : flagFailOn;
-  const { worst, failOnHit, scoreLimitHit, passed } = checkLimits(result, { maxScore, failOn });
+  const { worst, failOnHit, scoreLimitHit, unusedIgnoresHit, passed } = checkLimits(result, {
+    maxScore,
+    failOn,
+    failOnUnusedIgnores: Boolean(flags['fail-on-unused-ignores']),
+  });
   if (failOnHit) {
     process.stderr.write(`slop-check: a ${worst} finding is at or above --fail-on ${failOn}\n`);
+  }
+  if (unusedIgnoresHit) {
+    const count = result.unusedIgnores.length;
+    process.stderr.write(
+      `slop-check: ${count} unused slop-check-ignore ${count === 1 ? 'marker' : 'markers'} found (--fail-on-unused-ignores)\n`,
+    );
   }
   // The text report already prints the reason. Every other output usually goes to a
   // file in CI, so without this line the job log shows a red step with no explanation.

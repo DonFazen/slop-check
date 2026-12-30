@@ -32,7 +32,7 @@ test('--version prints the package version', () => {
 test('--help lists every flag', () => {
   const { stdout, code } = run(tmpdir(), ['--help']);
   assert.equal(code, 0);
-  for (const flag of ['--staged', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--report-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
+  for (const flag of ['--staged', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--report-unused-ignores', '--fail-on-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
     assert.ok(stdout.includes(flag), flag);
   }
 });
@@ -1831,6 +1831,44 @@ test('--report-unused-ignores needs --all (#386)', (t) => {
     assert.equal(code, 2);
     assert.match(stderr, /--report-unused-ignores only works with --all/);
   }
+});
+
+test('--fail-on-unused-ignores turns on the report and exits 1 when unused markers exist (#974)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'used.js', 'try { a(); } catch (e) {} // slop-check-ignore empty-catch\n');
+  commitFile(dir, 'b.js', 'save(); // slop-check-ignore\n');
+  const row = 'b.js:1  slop-check-ignore';
+
+  const fail = run(dir, ['--all', '--fail-on-unused-ignores']);
+  assert.equal(fail.code, 1);
+  assert.ok(fail.stdout.includes(row), fail.stdout);
+  assert.match(fail.stderr, /1 unused slop-check-ignore marker found \(--fail-on-unused-ignores\)/);
+
+  const json = run(dir, ['--all', '--json', '--fail-on-unused-ignores']);
+  assert.equal(json.code, 1);
+  const parsed = JSON.parse(json.stdout);
+  assert.equal(parsed.passed, false);
+  assert.deepEqual(parsed.unusedIgnores, [{ file: 'b.js', line: 1, marker: 'slop-check-ignore', rules: [] }]);
+
+  const exitZero = run(dir, ['--all', '--json', '--fail-on-unused-ignores', '--exit-zero']);
+  assert.equal(exitZero.code, 0);
+  assert.equal(JSON.parse(exitZero.stdout).passed, false);
+
+  const reportOnly = run(dir, ['--all', '--report-unused-ignores']);
+  assert.equal(reportOnly.code, 0);
+  assert.ok(reportOnly.stdout.includes(row));
+
+  const cleanUsed = run(dir, ['--all', '--fail-on-unused-ignores', '--path', 'used.js']);
+  assert.equal(cleanUsed.code, 0);
+  assert.match(cleanUsed.stdout, /No unused slop-check-ignore markers\./);
+
+  for (const bad of [[], ['--staged'], ['main']]) {
+    const res = run(dir, [...bad, '--fail-on-unused-ignores']);
+    assert.equal(res.code, 2);
+    assert.match(res.stderr, /--fail-on-unused-ignores only works with --all/);
+  }
+  assert.equal(run(dir, ['--all', '--fail-on-unused-ignores', '--rule', 'empty-catch']).code, 2);
+  assert.equal(run(dir, ['--all', '--fail-on-unused-ignores', '--skip-rule', 'empty-catch']).code, 2);
 });
 
 test('ignore markers report suppressed findings and skipped files without changing the exit code (#476)', (t) => {
