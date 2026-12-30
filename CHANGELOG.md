@@ -103,6 +103,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `buzzword` ignores words inside web addresses and slash-separated package or repository names such as
+  `@supercharge/promise-pool` and `supercharge/redis-github-action`, while keeping plain prose pairs such as
+  `fast/seamless` and ordinary sentences checked
+  ([#1002](https://github.com/tisankanj/slop-check/pull/1002), [@monchorox](https://github.com/monchorox)).
 - `empty-catch` allows an expected exception in a Java or PHP test: the variable is named `expected`, or the line above
   calls `fail()`
   ([#875](https://github.com/tisankanj/slop-check/pull/875), [@binaryguru101](https://github.com/binaryguru101)).

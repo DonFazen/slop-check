@@ -1083,6 +1083,43 @@ const BUZZWORDS = [
   /\bnavigat(?:e|ing) the complexities\b/i,
 ];
 
+const BUZZWORD_NAME_SEGMENT = '[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*';
+const BUZZWORD_LINK_NAME = new RegExp(
+  `\\[@?${BUZZWORD_NAME_SEGMENT}(?:\\/${BUZZWORD_NAME_SEGMENT})+\\]\\((?:https?:\\/\\/|www\\.)[^\\s)>\\]]+\\)`,
+  'gi',
+);
+const BUZZWORD_BACKTICK_NAME = new RegExp(
+  `\`@?${BUZZWORD_NAME_SEGMENT}(?:\\/${BUZZWORD_NAME_SEGMENT})+\``,
+  'g',
+);
+const BUZZWORD_URL = /(?:https?:\/\/|www\.)[^\s)>\]]+/gi;
+const BUZZWORD_SLASH_NAME = new RegExp(
+  `(?:@${BUZZWORD_NAME_SEGMENT}|${BUZZWORD_NAME_SEGMENT})(?:\\/${BUZZWORD_NAME_SEGMENT})+`,
+  'g',
+);
+const PLAIN_PROSE_PAIR = /^[A-Za-z]+\/[A-Za-z]+$/;
+const HYPHENATED_BUZZWORD = /^(?:game-changer|ever-evolving|cutting-edge)$/i;
+
+function stripBuzzwordAddressesAndNames(text) {
+  return text
+    .replace(BUZZWORD_LINK_NAME, ' ')
+    .replace(BUZZWORD_BACKTICK_NAME, ' ')
+    .replace(BUZZWORD_URL, ' ')
+    .replace(BUZZWORD_SLASH_NAME, (token) => {
+      if (token.startsWith('@') || token.indexOf('/') !== token.lastIndexOf('/')) {
+        return ' ';
+      }
+      if (PLAIN_PROSE_PAIR.test(token)) {
+        return token;
+      }
+      const [left, right] = token.split('/');
+      if (HYPHENATED_BUZZWORD.test(left) || HYPHENATED_BUZZWORD.test(right)) {
+        return token;
+      }
+      return ' ';
+    });
+}
+
 // In JavaScript, a catch without a binding can discard the error on purpose.
 const EMPTY_CATCH_SAME_LINE = /(?<!\.\s*)\bcatch\s*\(([^)]*)\)\s*\{\s*\}/;
 const CATCH_OPENS_BLOCK = /(?<!\.\s*)\bcatch\s*\(([^)]*)\)\s*\{\s*$/;
@@ -2299,7 +2336,7 @@ export const RULES = [
     appliesTo: () => true,
     check: (ctx) => {
       const text = ctx.file.style === 'text' ? ctx.text : ctx.comment;
-      return text !== null && matchesAny(text, BUZZWORDS);
+      return text !== null && matchesAny(stripBuzzwordAddressesAndNames(text), BUZZWORDS);
     },
   },
   {
