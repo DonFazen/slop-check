@@ -2650,3 +2650,13 @@ test('focus in Deno and Mocha tests', () => {
   assertClean('focused-test', 'cart_test.ts', "Deno.test('adds', check);");
   assertClean('focused-test', 'cart_test.ts', 'const text = "Deno.test.only(1)";');
 });
+
+test('Capybara focus forms and ordinary scenarios', () => {
+  const path = 'spec/login_spec.rb';
+  for (const text of ["ffeature 'login' do", "fscenario 'works' do", "scenario 'fails', :focus do", "feature 'login', focus: true do"]) {
+    assertFlags('focused-test', path, text);
+  }
+  for (const text of ["feature 'login' do", "scenario 'works' do", "xscenario 'works' do", 'ffeature = 1']) {
+    assertClean('focused-test', path, text);
+  }
+});

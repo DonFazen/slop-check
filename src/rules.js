@@ -1883,8 +1883,8 @@ function isJasmineFocus(code, match) {
   return startsStatement && (after === '' || after.startsWith('""'));
 }
 
-const RSPEC_FOCUSED = /^\s*(?:RSpec\.)?f(?:it|describe|context|specify|example)(?=\s|\(|\{)(?!\s*=)/;
-const RSPEC_EXAMPLE = /^\s*(?:RSpec\.)?(?:it|describe|context|specify|example)(?=\s|\()(?!\s*=)/;
+const RSPEC_FOCUSED = /^\s*(?:RSpec\.)?f(?:it|describe|context|specify|example|feature|scenario)(?=\s|\(|\{)(?!\s*=)/;
+const RSPEC_EXAMPLE = /^\s*(?:RSpec\.)?(?:it|describe|context|specify|example|feature|scenario)(?=\s|\()(?!\s*=)/;
 const RSPEC_FOCUS_TAG = /(?:^|[,(])\s*(?::focus(?:\s*=>\s*true)?|focus:\s*true)\s*(?=[,)]|$)/;
 const GINKGO_FOCUSED = /(?:^|(?<!:)=|[,;{(])\s*(?:ginkgo\.)?F(?:It|Describe|Context|When|Specify|Entry|DescribeTable)\s*\(/;
 
