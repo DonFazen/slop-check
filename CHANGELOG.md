@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `home-path` skips example account names such as `me`, `you`, `foo` and `youruser` across Unix and Windows home paths.
+  ([#1030](https://github.com/tisankanj/slop-check/pull/1030), [@alarape64](https://github.com/alarape64)).
 - `--stdin-filename` reads `--baseline` or the configured baseline so editors hide the same known findings as `--all`
   ([#1022](https://github.com/tisankanj/slop-check/pull/1022), [@Enrilefty](https://github.com/Enrilefty)).
 - New option `--all --prune-baseline <file>` removes fixed entries from a baseline and adds no new ones
