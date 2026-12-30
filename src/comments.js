@@ -661,6 +661,7 @@ function readJsxText(text) {
 function findInlineMarker(text, marker, extension, state, code) {
   let quote = state?.quote ?? null;
   let rustRaw = state?.rustRaw ?? false;
+  let swiftRaw = state?.swiftRaw ?? false;
   let dartRaw = false;
   let verbatim = state?.verbatim ?? false;
   let shellEscapes = state?.shellEscapes ?? false;
@@ -686,7 +687,7 @@ function findInlineMarker(text, marker, extension, state, code) {
     if (quote) {
       // A backslash is plain text in a Go raw string and in shell single quotes, but not in `$'...'`.
       const literal = char === '\\' && ((extension === 'go' && quote === '`') || (quote === "'" && SHELL_EXTENSIONS.has(extension) && !shellEscapes)
-        || quote === '*)' || (quote.startsWith('"""') && RAW_TRIPLE_QUOTE_EXTENSIONS.has(extension)) || (quote[0] === "'" && extension === 'toml') || (quote === "'''" && extension === 'bicep') || quote[0] === ']' || rustRaw || dartRaw || verbatim);
+        || quote === '*)' || (quote.startsWith('"""') && RAW_TRIPLE_QUOTE_EXTENSIONS.has(extension)) || (quote[0] === "'" && extension === 'toml') || (quote === "'''" && extension === 'bicep') || quote[0] === ']' || rustRaw || dartRaw || swiftRaw || verbatim);
       if (char === '\\' && !literal) {
         continuedQuote = i === text.length - 1;
         i += 1;
@@ -702,6 +703,7 @@ function findInlineMarker(text, marker, extension, state, code) {
         quote = null;
         rustRaw = false;
         dartRaw = false;
+        swiftRaw = false;
         verbatim = false;
       } else if (interpolation && quote === '`' && BACKTICK_EXTENSIONS.has(extension) && extension !== 'go' && text.startsWith('${', i)) {
         interpolation.push(1);
@@ -758,6 +760,18 @@ function findInlineMarker(text, marker, extension, state, code) {
         quote = '"' + raw[1];
         rustRaw = true;
         i += raw[0].length - 1;
+        continue;
+      }
+    }
+
+    if (extension === 'swift' && char === '#') {
+      const raw = /^(#{1,255})("""|")/.exec(text.slice(i));
+      if (raw) {
+        const multilineTriple = raw[2] === '"""' && /^[ \t\f]*$/.test(text.slice(i + raw[0].length));
+        const delim = multilineTriple ? '"""' : '"';
+        quote = delim + raw[1];
+        swiftRaw = true;
+        i += delim.length + raw[1].length - 1;
         continue;
       }
     }
@@ -849,6 +863,7 @@ function findInlineMarker(text, marker, extension, state, code) {
       if (state) {
         state.quote = null;
         if (extension === 'rs') state.rustRaw = false;
+        if (extension === 'swift') state.swiftRaw = false;
         state.verbatim = false;
         // `#[[` in CMake and `--[[` in Lua open a comment that ends at `]]`, also some lines below.
         // In Lua, a `--` line inside it is still read.
@@ -899,6 +914,7 @@ function findInlineMarker(text, marker, extension, state, code) {
       || quote?.[0] === ']' || verbatim;
     state.quote = multiline || (code && continuedQuote) ? quote : null;
     if (extension === 'rs') state.rustRaw = rustRaw;
+    if (extension === 'swift') state.swiftRaw = Boolean(state.quote && swiftRaw);
     state.verbatim = verbatim;
     state.shellEscapes = shellEscapes;
     // A backtick skipped in JSX text waits for its partner on a later line only while

@@ -646,6 +646,24 @@ test('Rust ordinary multiline strings still escape quotes', () => {
   assert.equal(state.quote, null);
 });
 
+test('Swift raw strings keep markers, backslashes and inner quotes inside matching hash delimiters (#948)', () => {
+  const single = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+  assert.equal(getComment(String.raw`let a = #"C:\"# // rest of the code remains the same`, 'slash', 'swift', single), 'rest of the code remains the same');
+  assert.equal(single.quote, null);
+  assert.equal(single.swiftRaw, false);
+
+  assert.equal(getComment('let b = ##"say " here"## // outside', 'slash', 'swift', single), 'outside');
+  assert.equal(getComment('#if DEBUG // directive comment', 'slash', 'swift', single), 'directive comment');
+  assert.equal(getComment('#available(iOS 17, *) // avail comment', 'slash', 'swift', single), 'avail comment');
+
+  const multi = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+  assert.equal(getComment('let m = #"""', 'slash', 'swift', multi), null);
+  assert.equal(getComment('// inside multiline raw string', 'slash', 'swift', multi), null);
+  assert.equal(getComment(String.raw`\"""# // after multiline raw string`, 'slash', 'swift', multi), 'after multiline raw string');
+  assert.equal(multi.quote, null);
+  assert.equal(multi.swiftRaw, false);
+});
+
 test('Rust lifetimes, raw identifiers and character literals do not hide later comments', () => {
   const state = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
   assert.equal(getComment("fn example<'a>(name: &'a str) { // lifetime", 'slash', 'rs', state), 'lifetime');
