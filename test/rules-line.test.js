@@ -2731,3 +2731,17 @@ test('platform log calls count only in their own language (#977)', () => {
     assertClean('emoji-in-code', path, line);
   }
 });
+
+test('placeholder-code leaves a sentence about the same function alone (#975)', () => {
+  for (const text of ['function is the same', 'code is unchanged.', 'imports are unchanged']) {
+    assertClean('placeholder-code', 'a.js', '// ' + text);
+    assertFlags('placeholder-code', 'a.js', '// ... ' + text);
+  }
+  assertFlags('placeholder-code', 'a.js', '// implementation remains the same');
+});
+
+test('disclaimer-comment leaves a note about what production shows alone (#970)', () => {
+  assertClean('disclaimer-comment', 'a.js', '// In production, you will see this error when the key is missing');
+  assertClean('disclaimer-comment', 'a.js', "// In production you'll get a shorter message");
+  assertFlags('disclaimer-comment', 'a.js', '// In production, you will want a rate limit');
+});
