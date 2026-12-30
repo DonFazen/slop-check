@@ -5,7 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
-- Recognize suggested commit message introductions. [@binaryguru101](https://github.com/binaryguru101)
+- Recognize suggested commit message introductions.
+  ([#996](https://github.com/tisankanj/slop-check/pull/996), [@binaryguru101](https://github.com/binaryguru101)).
 
 ### Added
 
