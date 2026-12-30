@@ -951,11 +951,11 @@ such as `# debug = True`.
 Low. On by default. Skips test files and YAML or TOML config.
 
 Catches an emoji at the start of a comment, or inside a logging call such as
-`console.log`/`info`/`warn`/`error`/`debug`, `logger.*`, `logging.*`, `log.*`
-(case-insensitive, e.g. `LOGGER.info` or `Log.d`), `print`, `println`,
-`fmt.Print*`, Go `slog.Debug`/`Info`/`Warn`/`Error` (also with `Context`), Rust `println!`/`eprintln!` and
+`console.log`/`info`/`warn`/`error`/`debug`, `_?logger.*`, `_?logging.*`, `_?log.*`
+(case-insensitive, e.g. `LOGGER.info`, `Log.d`, or `_logger.LogInformation`), `print`, `println`,
+`debugPrint`, `NSLog`, `os_log`, `fmt.Print*`, Go `slog.Debug`/`Info`/`Warn`/`Error` (also with `Context`), Rust `println!`/`eprintln!` and
 `trace!`/`debug!`/`info!`/`warn!`/`error!` (also as `log::info!` or `tracing::info!`),
-C# `Console.Write`/`Console.WriteLine`, Java `System.out.printf`, Ruby `puts` and
+C# `Console.Write`/`Console.WriteLine`/`Debug.WriteLine` and Unity `Debug.Log*`, Java `System.out.printf`, Ruby `puts` and
 `logger.*`, or PHP `echo` (with or without parentheses) and `error_log`.
 
 Why: emoji in logs break log search and look out of place in production output.
