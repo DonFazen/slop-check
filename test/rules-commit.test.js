@@ -253,3 +253,13 @@ test('pull request text skips closed details blocks only when asked (#686)', () 
     1,
   );
 });
+
+test('pull request introductions in commits and descriptions', () => {
+  for (const text of ["Here's a pull request description:", 'Here is the PR title and description:', "Sure, here's the PR description:"]) {
+    assert.deepEqual(ruleIds(text, DEFAULT_RULES), ['chat-reply-commit']);
+    assert.equal(checkPullRequestText(text, DEFAULT_RULES, 'description').length, 1);
+  }
+  for (const text of ['Here is the PR that added this.', 'Here is the description of the bug:', "> Here's a pull request description:"]) {
+    assert.deepEqual(ruleIds(text, DEFAULT_RULES), []);
+  }
+});

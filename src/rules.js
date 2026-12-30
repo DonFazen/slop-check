@@ -590,6 +590,7 @@ const CHAT_REPLY = new RegExp(
 
 // After `Sure,` it is always a reply. Without it, the words have to end the line or lead to a colon,
 // so `Here is the commit message parser` is prose.
+const PR_INTRO = /^(?:sure[,!]\s+)?here(?:[’']s| is) (?:the|a) (?:pull request|PR) (?:title and )?description(?:\s*$|\s*:)/i;
 const COMMIT_MESSAGE_INTRO = /^(?:sure[,!]\s+here(?:[’']s| is) (?:the|a) commit message\b|here(?:[’']s| is) (?:the|a) commit message(?:\s*$|\b[^.:]*:))/i;
 
 const DISCLAIMERS = [
@@ -2311,7 +2312,7 @@ export const RULES = [
     appliesTo: () => false,
     check: (ctx) => {
       const line = ctx.text.trimStart();
-      return CHAT_REPLY.test(line) || COMMIT_MESSAGE_INTRO.test(line);
+      return CHAT_REPLY.test(line) || COMMIT_MESSAGE_INTRO.test(line) || PR_INTRO.test(line);
     },
   },
   {
