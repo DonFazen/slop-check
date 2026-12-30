@@ -103,6 +103,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `edit-marker` catches leftover Cline search and replace markers and skips the search marker in SQL, Lua and Haskell comments
+  ([#986](https://github.com/tisankanj/slop-check/pull/986), [@Michelle632](https://github.com/Michelle632)).
+
 - `empty-catch` allows an expected exception in a Java or PHP test: the variable is named `expected`, or the line above
   calls `fail()`
   ([#875](https://github.com/tisankanj/slop-check/pull/875), [@binaryguru101](https://github.com/binaryguru101)).
