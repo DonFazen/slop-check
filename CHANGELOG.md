@@ -168,6 +168,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 - `--format gitlab`, `github`, `sarif` and `junit` say on stderr how many files were skipped because they are over
   1 MiB or binary
+  ([#1031](https://github.com/tisankanj/slop-check/pull/1031), [@IamWasee](https://github.com/IamWasee)).
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
   ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).
