@@ -1231,8 +1231,9 @@ Thank you to everyone who has made slop-check better:
 [Alan Qiang](https://github.com/AlaaanQiang),
 [Daniel1231](https://github.com/daniellizhengdong),
 [Enri Oseguera](https://github.com/Enrilefty),
-[Jero](https://github.com/JuanWithJunJie) and
-[Vidit Jain](https://github.com/viditjain25).
+[Jero](https://github.com/JuanWithJunJie),
+[Vidit Jain](https://github.com/viditjain25) and
+[Michelle632](https://github.com/Michelle632).
 
 Want your name here? Pick up a [good first issue](https://github.com/tisankanj/slop-check/labels/good%20first%20issue).
 If you have already contributed, starring the repo also helps other developers find it.
