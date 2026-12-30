@@ -2610,3 +2610,11 @@ test('expected exceptions in Java and PHP tests (#666)', () => {
   }
   assertFlags('empty-catch', 'src/test/java/CartTest.java', '} catch (Exception unexpected) {}');
 });
+
+test('focus in Deno and Mocha tests', () => {
+  assertFlags('focused-test', 'cart_test.ts', "Deno.test.only('adds', check);");
+  assertFlags('focused-test', 'cart.test.js', "specify.only('adds', check);");
+  assertClean('focused-test', 'cart.test.js', "obj.specify.only('adds', check);");
+  assertClean('focused-test', 'cart_test.ts', "Deno.test('adds', check);");
+  assertClean('focused-test', 'cart_test.ts', 'const text = "Deno.test.only(1)";');
+});
