@@ -534,6 +534,7 @@ const LINT_ESCAPE_EXTENSIONS = [
   ...JAVASCRIPT_EXTENSIONS, 'py', 'go', 'java', 'kt', 'kts', 'cs', 'rb', 'swift', 'rs', 'php',
 ];
 const PHP_BLANKET_IGNORE = /^(?:phpcs:(?:disable|ignore)(?:\s+--.*)?$|phpcs:ignoreFile\b|@phpstan-ignore-(?:next-)?line\b)/;
+const OTHER_BARE_DISABLE = /^(?:biome-ignore(?:-all|-start)?\s+lint\s*:|oxlint-disable(?:-(?:next-)?line)?(?:\s+--.*)?$|deno-lint-ignore(?:-file)?\s*$)/;
 const ESLINT_BARE_DISABLE = /^eslint-disable(?:-(?:next-)?line)?(?:\s+--.*)?$/;
 const PYTHON_BARE_LINT_DISABLE = /^(?:noqa(?:\s*:)?\s*$|pylint:\s*disable\s*=\s*all(?:\s|$|,))/i;
 const PYTHON_FILE_NOQA = /^\s*#\s*(?:flake8|ruff):\s*noqa\s*$/i;
@@ -1843,7 +1844,7 @@ function isLintEscape(ctx) {
     return ctx.comment !== null && PHP_BLANKET_IGNORE.test(ctx.comment);
   }
   if (JAVASCRIPT_EXTENSIONS.includes(ext)) {
-    return ctx.comment !== null && ESLINT_BARE_DISABLE.test(ctx.comment);
+    return ctx.comment !== null && (ESLINT_BARE_DISABLE.test(ctx.comment) || OTHER_BARE_DISABLE.test(ctx.comment));
   }
   if (ext === 'py') {
     return hasPythonSuppression(ctx, PYTHON_BARE_LINT_DISABLE)

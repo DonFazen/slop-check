@@ -513,6 +513,8 @@ The scan stops at the explanation, so mentioning `# noqa` in it adds no warning.
 
 ## lint-escape
 
+JavaScript and TypeScript checks include blanket Biome, Oxlint and Deno suppressions. Named rules stay exempt.
+
 Low. On by default. JavaScript, TypeScript, Python, Go, Java, Kotlin, C#,
 Ruby, Rust, PHP and Swift files only. Skips test files.
 

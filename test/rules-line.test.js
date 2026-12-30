@@ -2692,3 +2692,14 @@ test('logging calls in Dart, Swift and C#', () => {
   }
   assertClean('emoji-in-code', 'a.cs', 'openDialog("✅");');
 });
+
+test('blanket linter suppressions require named rules', () => {
+  for (const text of ['biome-ignore-all lint: generated', 'biome-ignore lint: reason', 'biome-ignore-start lint: reason',
+    'oxlint-disable', 'deno-lint-ignore-file', 'deno-lint-ignore']) {
+    assertFlags('lint-escape', 'a.ts', '// ' + text);
+  }
+  for (const text of ['biome-ignore lint/suspicious/noExplicitAny: reason', 'biome-ignore lint/suspicious: reason',
+    'oxlint-disable no-console', 'deno-lint-ignore no-explicit-any']) {
+    assertClean('lint-escape', 'a.ts', '// ' + text);
+  }
+});
