@@ -32,6 +32,9 @@ function validate(options) {
   if (base !== undefined && typeof base !== 'string') {
     throw new SlopCheckError('base must be a string');
   }
+  if (base === '') {
+    throw new SlopCheckError('base is empty. Pass a branch, or leave it out.');
+  }
   if (paths !== undefined && !(Array.isArray(paths) && paths.every((path) => typeof path === 'string'))) {
     throw new SlopCheckError('paths must be a list of strings');
   }
