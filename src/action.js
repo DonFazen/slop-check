@@ -45,6 +45,7 @@ function readInputs(env) {
   const maxScoreText = (env['INPUT_MAX-SCORE'] || '').trim();
   const pullRequestText = (env['INPUT_PULL-REQUEST-TEXT'] || '').trim().toLowerCase();
   const stats = (env.INPUT_STATS || '').trim().toLowerCase();
+  const strictConfig = (env['INPUT_STRICT-CONFIG'] || '').trim().toLowerCase();
   return {
     // Number('0x1e') is 30 and Number('1e1') is 10, so only digits count. An
     // empty input leaves the choice of limit to the project configuration.
@@ -57,6 +58,7 @@ function readInputs(env) {
     workingDirectory: (env['INPUT_WORKING-DIRECTORY'] || '').trim(),
     baseline: (env.INPUT_BASELINE || '').trim(),
     config: (env.INPUT_CONFIG || '').trim(),
+    strictConfig: strictConfig === '' ? false : parseBooleanInput(strictConfig),
     sarifFile: (env['INPUT_SARIF-FILE'] || '').trim(),
     paths: (env.INPUT_PATHS || '')
       .split(/[\n,]/)
@@ -651,6 +653,9 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     if (inputs.pullRequestText === null) {
       throw new SlopCheckError('pull-request-text must be true or false');
     }
+    if (inputs.strictConfig === null) {
+      throw new SlopCheckError('strict-config must be true or false');
+    }
     if (inputs.scope === null) {
       throw new SlopCheckError('scope must be diff or all');
     }
@@ -681,13 +686,14 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     }
     config = loadActionConfig(root, workdir, inputs.config);
     for (const warning of config.warnings) {
-      process.stdout.write(`::warning::slop-check: ${escapeMessage(warning)}\n`);
+      process.stdout.write(`::${inputs.strictConfig ? 'error' : 'warning'}::slop-check: ${escapeMessage(warning)}\n`);
     }
-    if (config.errors.length > 0) {
+    const configProblems = inputs.strictConfig ? [...config.errors, ...config.warnings] : config.errors;
+    if (configProblems.length > 0) {
       for (const error of config.errors) {
         process.stdout.write(`::error::slop-check: ${escapeMessage(error)}\n`);
       }
-      await reportError(env, inputs, event, folder, config.errors.join('\n'), fetchFn, sleep);
+      await reportError(env, inputs, event, folder, configProblems.join('\n'), fetchFn, sleep);
       return { score: null, failed: true, exitCode: 2 };
     }
     requirePullRequestHead(env.GITHUB_EVENT_NAME, event, root);

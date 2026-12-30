@@ -878,6 +878,14 @@ test('maxScore from .slopcheckrc.json is used when the input is empty', async (t
   assert.equal(result.failed, true);
   assert.match(output, /::warning::slop-check: unknown rule "nope"/);
   assert.ok(output.includes("max-score 10 (from .slopcheckrc.json)"));
+
+  const strict = await captureStdout(() => runAction({
+    env: { ...env, 'INPUT_STRICT-CONFIG': 'true' },
+    fetchFn: fakeFetch([]).fetchFn,
+    cwd: repo,
+  }));
+  assert.deepEqual(strict.result, { score: null, failed: true, exitCode: 2 });
+  assert.match(strict.output, /::error::slop-check: unknown rule "nope"/);
 });
 
 test('max-score input takes precedence over the project configuration', async (t) => {
