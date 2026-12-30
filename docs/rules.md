@@ -577,8 +577,11 @@ URL follows `Modified from`, `Changed from` or `Replaced from` directly.
 Why: the next reader needs to know what the code does, not what it used to do.
 That history belongs in the commit message.
 
-The rule recognizes edit phrases such as `// Added error handling`, while leaving
-descriptions such as `// Fixed width string` and `// Modified UTF-8 encoding` alone.
+The rule recognizes edit phrases such as `// Added error handling`,
+`// Added null check`, `// Added validation`, `// Added try/catch`,
+`// Added input validation`, and `// Added fallback for ...`, while leaving
+descriptions such as `// Fixed width string`, `// Modified UTF-8 encoding`, and
+`// Added check digit is verified below` alone.
 
 ```js
 // Bad
