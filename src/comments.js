@@ -318,6 +318,14 @@ function hashLiteralEnd(line, start, extension) {
   }
   const perl = PERL_EXTENSIONS.has(extension);
   if (!perl && extension !== 'rb') return -1;
+  const before = text.slice(Math.max(0, start - 8), start);
+  // `:/` is the name of the division method in Ruby.
+  if (!perl && /(?:^|[^\w)\]}'"])[:]$/.test(before)) return -1;
+  // `m/x/`, `qr/x/`, `split /x/` and `when /x/` start a regex, but `$m/2` and `split / 2` are division.
+  if ((perl && /(?:^|[^\w$@%>])(?:m|qr)$/.test(before))
+    || (/(?:^|[^\w$@%>:])(?:split|when)\s+$/.test(before) && !/\s/.test(text[start + 1] || ' '))) {
+    return skipRegexLiteral(line, start);
+  }
   // In `s/from/to/` the second slash opens a replacement, but `$s/2` is division.
   if (perl && text[start - 1] === 's' && !/[\w$@%]/.test(text[start - 2] || '')) {
     const middle = skipRegexLiteral(line, start);

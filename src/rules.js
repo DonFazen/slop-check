@@ -416,7 +416,10 @@ const PLACEHOLDER_CODE = [
 // Documentation examples often leave out details deliberately.
 const OMITTED_CODE = [
   /\b(?:omitted|truncated|shortened|removed|elided)\s+for\s+(?:brevity|clarity)\b/i,
-  /^(?:\.{3}|…)?\s*[([]?\s*(?:(?:all\s+)?(?:remaining|other)\s+(?:code|methods?|functions?|implementation|logic)|rest|code|function|method|implementation|logic|imports)\s+(?:unchanged|(?:remains?|stays?|is|are)\s+(?:the same|unchanged)|same as (?:above|before))\s*[)\]]?\s*(?:\.{1,3}|…)?$/i,
+  /^(?:\.{3}|…)?\s*[([]?\s*(?:(?:all\s+)?(?:remaining|other)\s+(?:code|methods?|functions?|implementation|logic)|rest)\s+(?:unchanged|(?:remains?|stays?|is|are)\s+(?:the same|unchanged)|same as (?:above|before))\s*[)\]]?\s*(?:\.{1,3}|…)?$/i,
+  // Without `rest` or `other`, `function is the same` can be the second line of a longer sentence.
+  /^(?:\.{3}|…)?\s*[([]?\s*(?:code|function|method|implementation|logic|imports)\s+(?:unchanged|remains the same|same as (?:above|before))\s*[)\]]?\s*(?:\.{1,3}|…)?$/i,
+  /^(?:\.{3}|…)\s*[([]?\s*(?:code|function|method|implementation|logic|imports)\s+(?:remains?|stays?|is|are)\s+(?:the same|unchanged)\s*[)\]]?\s*(?:\.{1,3}|…)?$/i,
   /^(?:\.{3}|…)\s*same as before\s*(?:\.{3}|…)$/i,
 ];
 
@@ -601,7 +604,7 @@ const DISCLAIMERS = [
   /\bfor (?:demo|demonstration|illustration|illustrative|example) purposes\b/i,
   /\bthis is a (?:simplified|basic|simple|naive) (?:version(?! file\b)|implementation|example)\b/i,
   /\byou (?:may|might) want to (?:add|harden|replace)\b/i,
-  /\bin (?:a )?production(?: (?:app|application|environment))?,? you(?:['\u2019](?:d|ll)| (?:would|should|might|will))\b/i,
+  /\bin (?:a )?production(?: (?:app|application|environment))?,? you(?:['\u2019]d| (?:would|should|might)|(?:['\u2019]ll| will)(?!\s+(?:see|get|find|notice)\b))\b/i,
 ];
 // A test file labels its fake with these words, which is why the rule skips them there.
 // In the middle of a sentence they can describe real behavior, e.g. "if this is a mock location".

@@ -153,6 +153,14 @@ function scanDiff(text) {
       continue;
     }
 
+    if (inBinaryPatch && line.startsWith('--- ')) {
+      // A plain `diff -u` can follow a Git diff on stdin. Binary data has no spaces.
+      skipFile = false;
+      deletedFile = false;
+      inBinaryPatch = false;
+      header = '';
+      renamedTo = null;
+    }
     if (line.startsWith('diff --git ')) {
       current = null;
       skipFile = false;

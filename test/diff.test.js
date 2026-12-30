@@ -372,3 +372,13 @@ test('a header line with many tabs stays fast', () => {
   const time = performance.now() - start;
   assert.ok(time < 500, `took ${time} ms`);
 });
+
+test('a plain diff after a binary patch is read (#449)', () => {
+  const text = [
+    'diff --git a/a.cs b/a.cs', 'new file mode 100644', 'index 0000000..1111111', 'GIT binary patch', 'literal 4', 'LcmZQzWMT#Y01f~L', '', 'literal 0', 'HcmV?d00001', '',
+    '--- a/z.js', '+++ b/z.js', '@@ -0,0 +1 @@', '+run();', '',
+  ].join('\n');
+  const { files, binaryPaths } = parseDiffWithBinary(text);
+  assert.deepEqual(files, [{ path: 'z.js', lines: [{ number: 1, text: 'run();' }] }]);
+  assert.deepEqual(binaryPaths, ['a.cs']);
+});
