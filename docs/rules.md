@@ -1015,6 +1015,8 @@ Good: // Retry once, then wait 5s
 
 ## chat-reply-commit
 
+The rule recognizes suggested, concise and personalized introductions to a commit message.
+
 Medium. On by default. Reads commit messages only.
 
 Catches the same line openings as [chat-reply-markdown](#chat-reply-markdown),

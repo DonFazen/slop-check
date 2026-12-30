@@ -276,3 +276,12 @@ test('tool addresses and explicit assistance trailers', () => {
     assert.deepEqual(ruleIds(text, ALL_RULES), []);
   }
 });
+
+test('suggested commit introductions and ordinary prose', () => {
+  for (const text of ["Here's a concise commit message:", 'Here is a suggested commit message:', "Here's your commit message:", "Based on the changes, here's a commit message:"]) {
+    assert.deepEqual(ruleIds(text, DEFAULT_RULES), ['chat-reply-commit']);
+  }
+  for (const text of ['Here is a commit message linter.', 'Let me explain', "> Here's your commit message:", "Revert \"Here's your commit message\""]) {
+    assert.deepEqual(ruleIds(text, DEFAULT_RULES), []);
+  }
+});
