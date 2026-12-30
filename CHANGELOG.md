@@ -103,6 +103,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- The README "All options" list includes `--skip-rule`, and a test fails when a flag from `--help` is missing from it
+  ([#1018](https://github.com/tisankanj/slop-check/pull/1018), [@MalcolmChen97](https://github.com/MalcolmChen97)).
 - `empty-catch` allows an expected exception in a Java or PHP test: the variable is named `expected`, or the line above
   calls `fail()`
   ([#875](https://github.com/tisankanj/slop-check/pull/875), [@binaryguru101](https://github.com/binaryguru101)).
