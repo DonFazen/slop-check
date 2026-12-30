@@ -183,7 +183,7 @@ function hasQuotedSandboxPath(text) {
     let j = i + openLen;
     let closed = false;
     while (j < text.length) {
-      if (quote !== '`' && openLen === 1 && text[j] === '\') {
+      if (quote !== '`' && openLen === 1 && text[j] === '\\') {
         j += 2;
         continue;
       }
@@ -227,15 +227,15 @@ const HOME_PATH_SERVICE_USERS = new Set([
 const FILE_URL_PREFIX = /^file:\/\/(?:localhost)?/i;
 const FILE_URL_TOKEN = /\bfile:\/\/(?:localhost)?[^\s"'`<>()[\]{};,]+/gi;
 const MACOS_HOME_PATH = /^\/Users\/([A-Za-z][A-Za-z0-9._-]{0,31})\//;
-const WINDOWS_HOME_PATH = /^[A-Za-z]:(?:\\|\|\/)[Uu]sers(?:\\|\|\/)([A-Za-z][A-Za-z0-9._-]{0,31})(?:\\|\|\/)/;
+const WINDOWS_HOME_PATH = /^[A-Za-z]:(?:\\\\|\\|\/)[Uu]sers(?:\\\\|\\|\/)([A-Za-z][A-Za-z0-9._-]{0,31})(?:\\\\|\\|\/)/;
 const LINUX_HOME_PATH = /^\/home\/([A-Za-z][A-Za-z0-9._-]{0,31})\/(.+)$/;
-const HOME_FILE_WITH_EXT = /^[^\s.?*<>|:"'\][^?\r\n<>|:"'\]*\.[A-Za-z][A-Za-z0-9]{0,9}$/;
+const HOME_FILE_WITH_EXT = /^[^\s.?*<>|:"'\\][^?\r\n<>|:"'\\]*\.[A-Za-z][A-Za-z0-9]{0,9}$/;
 const HOME_CODE_END = /[;)\]{},]/;
 
 function mayHaveHomePath(text) {
   return text.includes('/home/')
     || text.includes('/Users/')
-    || ((text.includes(':\') || text.includes(':/')) && /users/i.test(text));
+    || ((text.includes(':\\') || text.includes(':/')) && /users/i.test(text));
 }
 
 function isPersonalHomePath(path) {
@@ -275,7 +275,7 @@ function findQuotedEnd(text, start, quote, openLen, verbatim) {
       j += 2;
       continue;
     }
-    if (!verbatim && quote !== '`' && openLen === 1 && text[j] === '\') {
+    if (!verbatim && quote !== '`' && openLen === 1 && text[j] === '\\') {
       j += 2;
       continue;
     }
@@ -460,7 +460,7 @@ const DEBUG_PRINT_CALLS = {
   ps1: String.raw`Write-(?:Host|Debug)`,
   psm1: String.raw`Write-(?:Host|Debug)`,
 };
-const DEBUG_PRINT_TEXT = String.raw`[$@]*(["'` + '`' + String.raw`])\s*(?:>>>|(?:debug|here)\b(?:\s*[:=]|(?:\.|[^A-Za-z\"'` + '`' + String.raw`])*\1)|(?:testing|test)\b(?:\s*\d+)?[!.]*(?:\n)?\1)`;
+const DEBUG_PRINT_TEXT = String.raw`[$@]*(["'` + '`' + String.raw`])\s*(?:>>>|(?:debug|here)\b(?:\s*[:=]|(?:\\.|[^A-Za-z\\"'` + '`' + String.raw`])*\1)|(?:testing|test)\b(?:\s*\d+)?[!.]*(?:\\n)?\1)`;
 const DEBUG_PRINT_BY_EXTENSION = Object.fromEntries(
   Object.entries(DEBUG_PRINT_CALLS).map(([extension, calls]) => [
     extension,
@@ -589,7 +589,7 @@ const NARRATION = new RegExp(
 // Read whole lines in Markdown and commit messages. Both can start with
 // ordinary prose such as "Let me" or "I've added".
 const CHAT_REPLY = new RegExp(
-  String.raw`^(?:certainly!|absolutely!|sure! here\b|sure, here(?:[’']s|\s+is) (?:the |your )?(?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|of course! here(?:[’']s|\s+is) (?:the |your )?(?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|here(?:[’']s the|\s+is the|[’']s your) (?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|i hope this helps\b|let me know if you(?:[’']d| would) like (?:me to|any)\b|as an ai (?:language )?model\b)`,
+  String.raw`^(?:certainly!|absolutely!|sure! here\b|sure, here(?:[’']s|\s+is) (?:the |your )?(?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|of course! here(?:[’']s|\s+is) (?:the |your )?(?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|here(?:[’']s the|\s+is the|[’']s your) (?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|i hope this helps\b|let me know if you(?:[’']d| would) like (?:me to|any)\b|as an ai (?:language )?model\b)`,,
   'i',
 );
 
@@ -716,37 +716,37 @@ function isPlaceholderValue(text) {
 // A secret read from the environment with a literal fallback. The app then starts without the
 // variable and signs with a word that is in the repository. TOKEN_TTL does not end in a secret word.
 const SECRET_NAME = '[A-Z0-9_]*(?:SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY|SECRET_KEY)';
-const QUOTED_SECRET_NAME = `\s*['"]${SECRET_NAME}['"]\s*`;
+const QUOTED_SECRET_NAME = `\\s*['"]${SECRET_NAME}['"]\\s*`;
 // A string that starts with an interpolation, such as `${config.secret}`, is not written in the code.
-const NON_EMPTY_STRING = '(?:\'[^\']|"(?!#\{)[^"]|`(?!\$\{)[^`])';
+const NON_EMPTY_STRING = '(?:\'[^\']|"(?!#\\{)[^"]|`(?!\\$\\{)[^`])';
 const PYTHON_NON_EMPTY_STRING = `(?:[bB][rR]?|[rR][bB]?|[uU])?${NON_EMPTY_STRING}`;
 // Vite and Astro put these names in client code, so they are public by design.
 const PRIVATE_META_NAME = `(?!(?:VITE|PUBLIC)_)${SECRET_NAME}`;
-const JS_ENV_SECRET = `(?:\b(?:process|Bun)\.env(?:\??\.${SECRET_NAME}|(?:\?\.)?\[${QUOTED_SECRET_NAME}\])|\bimport\.meta\.env(?:\??\.${PRIVATE_META_NAME}|(?:\?\.)?\[\s*['"]${PRIVATE_META_NAME}['"]\s*\]))!?`;
+const JS_ENV_SECRET = `(?:\\b(?:process|Bun)\\.env(?:\\??\\.${SECRET_NAME}|(?:\\?\\.)?\\[${QUOTED_SECRET_NAME}\\])|\\bimport\\.meta\\.env(?:\\??\\.${PRIVATE_META_NAME}|(?:\\?\\.)?\\[\\s*['"]${PRIVATE_META_NAME}['"]\\s*\\]))!?`;
 const SECRET_FALLBACKS = [
   // JavaScript / TypeScript: process.env.NAME || 'x', Bun.env.NAME || 'x', import.meta.env.NAME || 'x'
-  new RegExp(`${JS_ENV_SECRET}(?:\s+(?:as|[|&])\s*[^\s,|&;()]+)*\s*(?:\|\||\?\?)=?\s*${NON_EMPTY_STRING}`, 'g'),
+  new RegExp(`${JS_ENV_SECRET}(?:\\s+(?:as|[|&])\\s*[^\\s,|&;()]+)*\\s*(?:\\|\\||\\?\\?)=?\\s*${NON_EMPTY_STRING}`, 'g'),
   // Parenthesized TypeScript cast: (process.env.NAME as string) || 'x', (<string>process.env.NAME) || 'x'
-  new RegExp(`(?<![\w$.\])]|[^=]>)\(\s*(?:<[^<>()\n]+>\s*)?${JS_ENV_SECRET}(?:\s+as\s+[^()\n]+)?\)!?\s*(?:\|\||\?\?)=?\s*${NON_EMPTY_STRING}`, 'g'),
+  new RegExp(`(?<![\\w$.\\])]|[^=]>)\\(\\s*(?:<[^<>()\\n]+>\\s*)?${JS_ENV_SECRET}(?:\\s+as\\s+[^()\\n]+)?\\)!?\\s*(?:\\|\\||\\?\\?)=?\\s*${NON_EMPTY_STRING}`, 'g'),
   // Unparenthesized TypeScript prefix cast: <string>process.env.NAME || 'x'
-  new RegExp(`(?<![\w$.])<[^<>()\n]+>\s*${JS_ENV_SECRET}\s*(?:\|\||\?\?)=?\s*${NON_EMPTY_STRING}`, 'g'),
+  new RegExp(`(?<![\\w$.])<[^<>()\\n]+>\\s*${JS_ENV_SECRET}\\s*(?:\\|\\||\\?\\?)=?\\s*${NON_EMPTY_STRING}`, 'g'),
   // Deno: Deno.env.get('NAME') ?? 'x'
-  new RegExp(`\bDeno\.env\.get\(${QUOTED_SECRET_NAME}\)\s*(?:\|\||\?\?)\s*${NON_EMPTY_STRING}`, 'g'),
+  new RegExp(`\\bDeno\\.env\\.get\\(${QUOTED_SECRET_NAME}\\)\\s*(?:\\|\\||\\?\\?)\\s*${NON_EMPTY_STRING}`, 'g'),
   // Python: os.getenv('NAME', 'x'), os.getenv('NAME', b'x'), os.environ.get('NAME') or 'x'
-  new RegExp(`\b(?:environ\.get|getenv)\(${QUOTED_SECRET_NAME}(?:,\s*(?:default\s*=\s*)?|\)\s*or\s+)${PYTHON_NON_EMPTY_STRING}`, 'g'),
+  new RegExp(`\\b(?:environ\\.get|getenv)\\(${QUOTED_SECRET_NAME}(?:,\\s*(?:default\\s*=\\s*)?|\\)\\s*or\\s+)${PYTHON_NON_EMPTY_STRING}`, 'g'),
   // Ruby: ENV.fetch('NAME', 'x'), ENV.fetch('NAME') { 'x' }, ENV['NAME'] || 'x'
-  new RegExp(`\bENV\.fetch\(?${QUOTED_SECRET_NAME}(?:,\s*|\)\s*\{\s*)${NON_EMPTY_STRING}`, 'g'),
-  new RegExp(`\bENV\[${QUOTED_SECRET_NAME}\]\s*\|\|=?\s*${NON_EMPTY_STRING}`, 'g'),
+  new RegExp(`\\bENV\\.fetch\\(?${QUOTED_SECRET_NAME}(?:,\\s*|\\)\\s*\\{\\s*)${NON_EMPTY_STRING}`, 'g'),
+  new RegExp(`\\bENV\\[${QUOTED_SECRET_NAME}\\]\\s*\\|\\|=?\\s*${NON_EMPTY_STRING}`, 'g'),
 ];
 // Python django-environ and python-decouple: require default= so unrelated config() calls stay quiet.
 const PYTHON_SECRET_FALLBACK = new RegExp(
-  `\b(?:env(?:\.str)?|config)\(${QUOTED_SECRET_NAME}(?:,[^,\n)]+)*,\s*default\s*=\s*${PYTHON_NON_EMPTY_STRING}`,
+  `\\b(?:env(?:\\.str)?|config)\\(${QUOTED_SECRET_NAME}(?:,[^,\\n)]+)*,\\s*default\\s*=\\s*${PYTHON_NON_EMPTY_STRING}`,
   'g',
 );
 // `} = process.env`, but not a property of it, such as `} = process.env.config`.
 const ENV_DESTRUCTURE_TARGET = /\}\s*=\s*(?:process|Bun)\??\.env\b(?!\s*(?:\?\.|[.[]))/g;
 const DESTRUCTURED_SECRET_BINDING = new RegExp(
-  `^(?:${SECRET_NAME}|\[${QUOTED_SECRET_NAME}\])(?:\s*:\s*[A-Za-z_$][\w$]*)?\s*=\s*${NON_EMPTY_STRING}`,
+  `^(?:${SECRET_NAME}|\\[${QUOTED_SECRET_NAME}\\])(?:\\s*:\\s*[A-Za-z_$][\\w$]*)?\\s*=\\s*${NON_EMPTY_STRING}`,
 );
 // Most lines do not read the environment. This check first keeps the rule fast.
 const READS_ENVIRONMENT = /(?:process|Bun|import\.meta|Deno)\??\.env|environ|getenv|ENV|\b(?:env(?:\.str)?|config)\(/;
@@ -755,10 +755,10 @@ const ENDS_WITH_FALLBACK_OPERATOR = /(?:\|\||\?\?)=?\s*$/;
 const STARTS_WITH_FALLBACK_OPERATOR = /^\s*(?:\|\||\?\?)/;
 const SECRET_FALLBACK_EXTENSIONS = ['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'vue', 'svelte', 'astro', 'erb', 'ejs', 'py', 'rb'];
 const SHELL_SECRET_FALLBACK_EXTENSIONS = ['sh', 'bash', 'zsh', 'yml', 'yaml', 'dockerfile', 'containerfile'];
-const SHELL_SECRET_FALLBACK = new RegExp(`\$\{${SECRET_NAME}:?-(?:[^}\s"'\`$]+|"[^"$\`]+"|'[^']+')\}`, 'y');
+const SHELL_SECRET_FALLBACK = new RegExp(`\\$\\{${SECRET_NAME}:?-(?:[^}\\s"'\`$]+|"[^"$\`]+"|'[^']+')\\}`, 'y');
 
 function isDockerfilePath(path = '') {
-  const name = path.split(/[/\]/).pop() || '';
+  const name = path.split(/[/\\]/).pop() || '';
   return /^(?:Dockerfile|Containerfile)(?:\.|$)/i.test(name);
 }
 
@@ -773,7 +773,7 @@ function hasShellSecretFallback(text, isYaml) {
     const char = text[i];
     if (quote === "'") {
       if (char === "'") quote = null;
-    } else if (char === '\') {
+    } else if (char === '\\') {
       i += 1;
     } else if (char === '$') {
       SHELL_SECRET_FALLBACK.lastIndex = i;
@@ -808,7 +808,7 @@ function createCodeReader(text, commentMarker, startsInString) {
     while (i < index) {
       const inner = open.at(-1);
       if (inner && inner !== '}') {
-        if (text[i] === '\') {
+        if (text[i] === '\\') {
           i += 2;
           continue;
         }
@@ -857,7 +857,7 @@ export function codeWithoutComments(text, style, startsInString = false) {
   for (let i = 0; i < text.length; i += 1) {
     const inner = open.at(-1);
     if (inner && inner !== '}') {
-      if (text[i] === '\' && i + 1 < text.length) {
+      if (text[i] === '\\' && i + 1 < text.length) {
         out += text.slice(i, i + 2);
         i += 1;
         continue;
@@ -906,7 +906,7 @@ function hasSecretDefaultInObjectPattern(slice) {
       break;
     }
     if (quote) {
-      if (ch === '\') {
+      if (ch === '\\') {
         i += 1;
       } else if (ch === quote) {
         quote = null;
@@ -950,7 +950,7 @@ function hasDestructuredSecretFallback(text, startsInString) {
   for (let i = 0; i < text.length; i += 1) {
     const inner = open.at(-1);
     if (inner && inner !== '}') {
-      if (text[i] === '\') {
+      if (text[i] === '\\') {
         i += 1;
       } else if (text[i] === inner) {
         open.pop();
@@ -1108,18 +1108,18 @@ const BUZZWORDS = [
   /\bnavigat(?:e|ing) the complexities\b/i,
 ];
 
-const BUZZWORD_NAME_SEGMENT = '[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*';
+const BUZZWORD_NAME_SEGMENT = '[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*';
 const BUZZWORD_LINK_NAME = new RegExp(
-  `\[@?${BUZZWORD_NAME_SEGMENT}(?:\/${BUZZWORD_NAME_SEGMENT})+\]\((?:https?:\/\/|www\.)[^\s)>\]]+\)`,
+  `\\[@?${BUZZWORD_NAME_SEGMENT}(?:\\/${BUZZWORD_NAME_SEGMENT})+\\]\\((?:https?:\\/\\/|www\\.)[^\\s)>\\]]+\\)`,
   'gi',
 );
 const BUZZWORD_BACKTICK_NAME = new RegExp(
-  `\`@?${BUZZWORD_NAME_SEGMENT}(?:\/${BUZZWORD_NAME_SEGMENT})+\``,
+  `\`@?${BUZZWORD_NAME_SEGMENT}(?:\\/${BUZZWORD_NAME_SEGMENT})+\``,
   'g',
 );
 const BUZZWORD_URL = /(?:https?:\/\/|www\.)[^\s)>\]]+/gi;
 const BUZZWORD_SLASH_NAME = new RegExp(
-  `(?<![\w.-])@?${BUZZWORD_NAME_SEGMENT}(?:\/${BUZZWORD_NAME_SEGMENT})+`,
+  `(?<![\\w.-])@?${BUZZWORD_NAME_SEGMENT}(?:\\/${BUZZWORD_NAME_SEGMENT})+`,
   'g',
 );
 const PLAIN_PROSE_PAIR = /^[A-Za-z]+\/[A-Za-z]+$/;
@@ -1248,7 +1248,7 @@ function isScriptFile(file) {
 
 // Blank out string contents so `'pick: any'` is not read as a type.
 function withoutStrings(text) {
-  return text.replace(/(['"`])(?:\.|(?!\1)[^\])*\1/g, '""');
+  return text.replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
 }
 
 const JSX_EXTENSIONS = ['jsx', 'tsx'];
@@ -1327,7 +1327,7 @@ function withoutJsxText(code, extension) {
 // Blank out string contents without moving columns, so a match index still lines up
 // with the wrapper bodies check.js finds.
 function maskStrings(text) {
-  return text.replace(/(['"`])(?:\.|(?!\1)[^\])*\1/g, (literal) => ' '.repeat(literal.length));
+  return text.replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, (literal) => ' '.repeat(literal.length));
 }
 
 // A wrapper only hides a call of its own name. `var_dump` and a call to the other
@@ -1350,7 +1350,7 @@ function isPhpDebugCallOutsideWrapper(code, wrappers) {
 // Cuts off a trailing comment but keeps string contents, so `"debug: #{x}"` in
 // Ruby is not read as the start of a comment.
 function codeBeforeComment(text, marker) {
-  const blanked = text.replace(/(['"`])(?:\.|(?!\1)[^\])*\1/g, (literal) => literal[0].repeat(literal.length));
+  const blanked = text.replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, (literal) => literal[0].repeat(literal.length));
   const index = blanked.indexOf(marker);
   return index === -1 ? text : text.slice(0, index);
 }
@@ -1470,7 +1470,7 @@ function catchBindingName(params) {
 }
 
 // `fail()`, `$this->fail()`, `self::fail()` or `Assert.fail()`, but not `job.fail()`.
-const TEST_FAIL_CALL = /^\s*(?:this\.|\$this->|[\w\]+::|(?:\w+\.)*[A-Z]\w*\.)?fail\s*\(/;
+const TEST_FAIL_CALL = /^\s*(?:this\.|\$this->|[\w\\]+::|(?:\w+\.)*[A-Z]\w*\.)?fail\s*\(/;
 
 // A test can call `fail()` at the end of the `try`, so reaching the empty catch is the passing case (#666).
 function isExpectedException(ctx, params, extension) {
@@ -1664,7 +1664,7 @@ function isGoDocComment(ctx) {
     return false;
   }
   const firstWord = ctx.comment.split(/\s+/)[0].replace(/\W/g, '');
-  return firstWord !== '' && new RegExp(`\b${firstWord}\b`).test(ctx.next.text);
+  return firstWord !== '' && new RegExp(`\\b${firstWord}\\b`).test(ctx.next.text);
 }
 
 // The languages the commented-out-code rule reads. Settings files are left out: people switch their
@@ -1707,7 +1707,7 @@ const PYTHON_SETTING = /^[A-Z][A-Z0-9_]*\s*=/;
 
 // A longer comment line is text or data.
 const MAX_CODE_COMMENT = 300;
-const QUOTED = /"(?:[^"\]|\.)*"|'(?:[^'\]|\.)*'|`(?:[^`\]|\.)*`/g;
+const QUOTED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g;
 // Words that stand next to each other in code.
 const CODE_WORDS = new Set([
   'abstract', 'and', 'as', 'async', 'await', 'case', 'catch', 'char', 'class', 'const', 'def', 'defer', 'double', 'elif',
@@ -1843,7 +1843,7 @@ function isGoPlaceholderPanic(text) {
     if (ch === '"' || ch === '`' || ch === "'") {
       i += 1;
       while (i < text.length && text[i] !== ch) {
-        i += ch !== '`' && text[i] === '\' ? 2 : 1;
+        i += ch !== '`' && text[i] === '\\' ? 2 : 1;
       }
       i += 1;
       continue;
@@ -1854,7 +1854,7 @@ function isGoPlaceholderPanic(text) {
       let j = i + call[0].length;
       let message = '';
       while (j < text.length && text[j] !== quote) {
-        if (quote !== '`' && text[j] === '\' && j + 1 < text.length) {
+        if (quote !== '`' && text[j] === '\\' && j + 1 < text.length) {
           message += text[j + 1];
           j += 2;
         } else {
@@ -2241,7 +2241,7 @@ export const RULES = [
     message: 'Remove the pasted filepath header comment.',
     appliesTo: (file) => isCodeFile(file) && !file.isFixture,
     check: (ctx) => ctx.isCommentLine && ctx.comment !== null && !ctx.isDocstring
-      && /^filepath:\s+(?:[A-Za-z]:[\/]|[.~]?[\/])?[^\s:*?"<>|]+\.[A-Za-z][A-Za-z0-9]{0,9}$/.test(ctx.comment.trim()),
+      && /^filepath:\s+(?:[A-Za-z]:[\\/]|[.~]?[\\/])?[^\s:*?"<>|]+\.[A-Za-z][A-Za-z0-9]{0,9}$/.test(ctx.comment.trim()),
   },
   {
     id: 'narration-comment',
