@@ -78,6 +78,28 @@ test('check() throws SlopCheckError for a broken config, a wrong option and a Gi
   assert.throws(() => check({ cwd: dir, mode: 'all' }), (error) => error instanceof SlopCheckError && /could not read \.slopcheckrc\.json/.test(error.message));
 });
 
+test('check() names cwd when it does not exist or is a file (#930)', (t) => {
+  const dir = makeTempDir(t, 'slop-check-cwd-');
+  const missing = join(dir, 'no-such-folder');
+  const file = join(dir, 'a.js');
+  writeFileSync(file, 'const x = 1;\n');
+  for (const bad of [missing, file]) {
+    assert.throws(
+      () => check({ cwd: bad }),
+      (error) => error instanceof SlopCheckError && error.message === `cwd "${bad}" is not a folder`,
+    );
+    assert.throws(
+      () => check({ cwd: bad, mode: 'stdin', diffText: DIFF }),
+      (error) => error instanceof SlopCheckError && error.message === `cwd "${bad}" is not a folder`,
+    );
+  }
+  assert.throws(
+    () => check({ cwd: dir }),
+    (error) => error instanceof SlopCheckError && error.message === 'not inside a git repository',
+  );
+  assert.ok(check({ cwd: dir, mode: 'stdin', diffText: DIFF }).score > 0);
+});
+
 test('check() throws SlopCheckError for a file it cannot read (#387)', { skip: process.platform === 'win32' || process.getuid() === 0 }, (t) => {
   const dir = makeRepo(t);
   commitFile(dir, 'a.js', 'run();\n');

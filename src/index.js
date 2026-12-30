@@ -1,5 +1,6 @@
 // The Node API. Everything else in `src/` is internal and can change in any version.
 
+import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadConfig, loadConfigIfInRepo } from './config.js';
 import { findRepoRoot, SlopCheckError } from './git.js';
@@ -39,9 +40,27 @@ function validate(options) {
   }
 }
 
+function resolveCwd(input) {
+  const label = input ?? '.';
+  const cwd = resolve(label);
+  let stat;
+  try {
+    stat = statSync(cwd);
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      throw new SlopCheckError(`cwd "${label}" is not a folder`, { cause: error });
+    }
+    throw error;
+  }
+  if (!stat.isDirectory()) {
+    throw new SlopCheckError(`cwd "${label}" is not a folder`);
+  }
+  return cwd;
+}
+
 function runWith(options) {
   const { mode = 'branch', base, paths, diffText } = options;
-  const cwd = resolve(options.cwd ?? '.');
+  const cwd = resolveCwd(options.cwd);
   const config = mode === 'stdin' ? loadConfigIfInRepo(cwd) : loadConfig(findRepoRoot(cwd));
   if (config.errors.length > 0) {
     throw new SlopCheckError(config.errors.join('. '));
