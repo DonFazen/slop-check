@@ -510,6 +510,19 @@ test('linked Markdown points each finding at its line and encodes the path (#392
   assert.doesNotMatch(md, /```text/);
 });
 
+test('linked Markdown encodes paired and unmatched parentheses in paths (#916)', () => {
+  const result = {
+    ...RESULT,
+    findings: [
+      { ...RESULT.findings[0], file: 'app/(shop)/page.tsx', line: 7 },
+      { ...RESULT.findings[0], file: 'a).js', line: 12 },
+    ],
+  };
+  const md = formatMarkdown(result, { linkBase: 'https://github.com/owner/repo/blob/abc123/' });
+  assert.ok(md.includes('](https://github.com/owner/repo/blob/abc123/app/%28shop%29/page.tsx#L7)'));
+  assert.ok(md.includes('](https://github.com/owner/repo/blob/abc123/a%29.js#L12)'));
+});
+
 test('linked Markdown escapes file names so they cannot add links or HTML (#392)', () => {
   const evil = {
     ...RESULT,
