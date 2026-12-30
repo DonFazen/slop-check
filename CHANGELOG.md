@@ -5,7 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
-- Recognize pasted pull request introductions. [@binaryguru101](https://github.com/binaryguru101)
+- Recognize pasted pull request introductions.
+  ([#997](https://github.com/tisankanj/slop-check/pull/997), [@binaryguru101](https://github.com/binaryguru101)).
 
 ### Added
 
