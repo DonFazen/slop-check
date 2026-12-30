@@ -1369,8 +1369,15 @@ describe('emoji-in-code', () => {
     assertFlags('emoji-in-code', 'index.php', 'error_log("🚀 start");');
     assertFlags('emoji-in-code', 'app.rb', 'logger.info "🚀 start"');
     assertFlags('emoji-in-code', 'app.rb', "Rails.logger.warn '🚀 slow'");
+    assertFlags('emoji-in-code', 'a.dart', "debugPrint('✅ saved');");
+    assertFlags('emoji-in-code', 'a.swift', 'NSLog("✅ saved")');
+    assertFlags('emoji-in-code', 'a.swift', 'os_log("✅ saved")');
+    assertFlags('emoji-in-code', 'a.cs', 'Debug.Log("✅ saved");');
+    assertFlags('emoji-in-code', 'a.cs', 'Debug.WriteLine("✅ saved");');
+    assertFlags('emoji-in-code', 'a.cs', '_logger.LogInformation("✅ saved");');
     assertClean('emoji-in-code', 'app.py', 'logging.info("starting")');
     assertClean('emoji-in-code', 'main.rs', 'let icon = "🚀";');
+    assertClean('emoji-in-code', 'a.js', 'openDialog("✅");');
     assertClean('emoji-in-code', 'main.go', 'icon := slog.String("icon", "🚀")');
     assertClean('emoji-in-code', 'app.js', 'const text = "info!(🚀)";');
     assertClean('emoji-in-code', 'deploy.sh', 'echo "🚀 Deploying"');

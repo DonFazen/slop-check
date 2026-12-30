@@ -1019,7 +1019,7 @@ function isWrappedSecretFallback(ctx) {
 // Text symbols count only when explicitly followed by the emoji variation selector.
 const EMOJI = /(?:\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u;
 const EMOJI_AT_START = new RegExp(`^${EMOJI.source}`, 'u');
-const LOG_CALL = /\b(?:console\.(?:log|info|warn|error|debug)\s*\(|(?:logger|logging|log)\.\w+\s*\(|Console\.Write(?:Line)?\s*\(|fmt\.Print\w*\s*\(|e?println!\s*\(|println\s*\(|print\s*\(|System\.out\.printf\s*\()/gi;
+const LOG_CALL = /\b(?:console\.(?:log|info|warn|error|debug)\s*\(|_?(?:logger|logging|log)\.\w+\s*\(|Debug\.(?:Log\w*|WriteLine)\s*\(|Console\.Write(?:Line)?\s*\(|debugPrint\s*\(|NSLog\s*\(|os_log\s*\(|fmt\.Print\w*\s*\(|e?println!\s*\(|println\s*\(|print\s*\(|System\.out\.printf\s*\()/gi;
 // Ruby and PHP print without parentheses. `echo` counts only in PHP: a shell script talks to the
 // person who runs it, and there an emoji is not a log line.
 const LOG_STATEMENT_BY_EXTENSION = {
