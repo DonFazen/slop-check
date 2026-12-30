@@ -166,6 +166,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `source-code-fence` leaves an indented code fence on the last line of a YAML file alone, since it is text of a block
+  value
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
   ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).

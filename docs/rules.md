@@ -235,7 +235,8 @@ quiet.
 
 Why: a pasted Markdown backtick fence makes source code invalid. Remove the fence
 rather than the code inside it. Fences inside strings and docstrings elsewhere
-in the file, and fences in Markdown files, are not flagged.
+in the file, fences in Markdown files, and indented fences in YAML, which belong to
+a block value, are not flagged.
 
 ~~~~text
 Bad (a.ts):

@@ -2417,6 +2417,16 @@ describe('source-code-fence', () => {
     assert.deepEqual(findings('a.ts', [fence + 'ts'], undefined, false), []);
     assert.deepEqual(findings('test/fixtures/answer.ts', [fence + 'ts', 'run();', fence]), []);
   });
+  test('leaves an indented fence in a YAML block value alone (#888)', () => {
+    const fence = '\x60\x60\x60';
+    for (const path of ['report.yml', '.github/ISSUE_TEMPLATE/bug.yaml']) {
+      assert.deepEqual(findings(path, ['name: Report', 'body: |', '  Paste the log here:', '  ' + fence, '  log', '  ' + fence, '']), [], path);
+      assert.deepEqual(findings(path, [fence + 'yaml', 'name: Report', fence]), [1, 3], path);
+    }
+    for (const path of ['a.js', 'a.ts', 'a.py']) {
+      assert.deepEqual(findings(path, ['  ' + fence + 'js', 'run()', '  ' + fence]), [1, 3], path);
+    }
+  });
   test('flags boundary fences in HTML, Vue, Svelte and Astro without running other rules on markup', () => {
     const fence = '\x60\x60\x60';
     assert.deepEqual(findings('page.html', [fence + 'html', '<p>Hello</p>', fence]), [1, 3]);

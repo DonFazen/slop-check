@@ -125,6 +125,11 @@ const CHAT_CITATIONS = [
 const THINKING_TAG = /^<\/?thinking>$/;
 const MODEL_CONTROL_TAG = /^(?:<\/?thinking>|<antArtifact(?:\s[^<>]*)?>|<\/antArtifact>|<\/function_calls>|<\|(?:im_start|im_end|endoftext|eot_id)\|>)$/;
 
+// An indented line in YAML is text of a block value, such as the chat template of a model.
+function isYamlBlockText(ctx) {
+  return ['yml', 'yaml'].includes(ctx.file.extension) && /^\s/.test(ctx.text);
+}
+
 function isModelControlTag(ctx) {
   if (ctx.isMarkup || ctx.isCommentLine || ctx.isDocstring || ctx.isDoc || ctx.startsInString || ctx.isStringLine) {
     return false;
@@ -139,8 +144,7 @@ function isModelControlTag(ctx) {
   if (!MODEL_CONTROL_TAG.test(trimmed)) {
     return false;
   }
-  // An indented line in YAML is text of a block value, such as the chat template of a model.
-  if (['yml', 'yaml'].includes(ctx.file.extension) && /^\s/.test(ctx.text)) {
+  if (isYamlBlockText(ctx)) {
     return false;
   }
   if (ctx.file.style === 'text' && THINKING_TAG.test(trimmed)) {
@@ -2047,7 +2051,7 @@ export const RULES = [
     scope: 'line',
     message: 'Remove the Markdown code fence left in the source file.',
     appliesTo: (file) => isCodeFile(file) && !file.isFixture,
-    check: (ctx) => ctx.isFileBoundary && /^\s*`{3,}(?:[\w.+#-]+)?\s*$/.test(ctx.text),
+    check: (ctx) => ctx.isFileBoundary && /^\s*`{3,}(?:[\w.+#-]+)?\s*$/.test(ctx.text) && !isYamlBlockText(ctx),
   },
   {
     id: 'chat-citation',
