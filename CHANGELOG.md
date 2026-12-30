@@ -103,6 +103,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- A folder named `HEAD` no longer makes Git reject the diff on the default branch or in the Action.
 - `empty-catch` allows an expected exception in a Java or PHP test: the variable is named `expected`, or the line above
   calls `fail()`
   ([#875](https://github.com/tisankanj/slop-check/pull/875), [@binaryguru101](https://github.com/binaryguru101)).

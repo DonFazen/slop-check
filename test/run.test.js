@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, appendFileSync, mkdirSync, symlinkSync, ch
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makePathFilter, runCheck } from '../src/run.js';
-import { git as runGit, readFilesAtRevision, SlopCheckError } from '../src/git.js';
+import { changedPaths, git as runGit, readFilesAtRevision, SlopCheckError } from '../src/git.js';
 import { formatJson, formatText } from '../src/report.js';
 import { initRepo, makeTempDir } from './helpers.js';
 
@@ -173,6 +173,24 @@ test('on main, uncommitted changes are checked against HEAD', (t) => {
   const dir = makeRepo(t);
   appendFileSync(join(dir, 'clean.js'), 'debugger;\n');
   assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), ['debug-leftover']);
+});
+
+test('a folder named HEAD does not break the working tree diff on main', (t) => {
+  const dir = makeRepo(t);
+  mkdirSync(join(dir, 'HEAD'));
+  appendFileSync(join(dir, 'clean.js'), 'debugger;\n');
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch', notebooks: true })), ['debug-leftover']);
+});
+
+test('a folder named HEAD does not break the Action diff or an explicit range', (t) => {
+  const dir = makeRepo(t);
+  const baseSha = git(dir, 'rev-parse', 'HEAD').trim();
+  mkdirSync(join(dir, 'HEAD'));
+  commitFile(dir, 'HEAD/added.js', 'debugger;\n');
+  const options = { cwd: dir, mode: 'branch', notebooks: true };
+  assert.deepEqual(ruleIds(runCheck({ ...options, baseSha, committedOnly: true })), ['debug-leftover']);
+  assert.deepEqual(changedPaths(dir, baseSha), ['HEAD/added.js']);
+  assert.deepEqual(ruleIds(runCheck({ ...options, ref: 'HEAD~1..HEAD' })), ['debug-leftover']);
 });
 
 test('staged mode ignores unstaged edits', (t) => {

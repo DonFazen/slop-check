@@ -1458,6 +1458,16 @@ test('the Action links each finding to its line at the checked commit (#392)', a
   assert.ok(summary.includes(`- [b.js:3](https://github.example/owner/repo/blob/${sha}/b.js#L3) empty-catch:`));
 });
 
+test('the Action checks and links findings with a folder named HEAD', async (t) => {
+  const { repo, env, baseSha } = setup(t, { inputs: { INPUT_COMMENT: 'false' } });
+  const headSha = git(repo, 'rev-parse', 'HEAD').trim();
+  writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify(targetEvent(baseSha, headSha)));
+  mkdirSync(join(repo, 'HEAD'));
+  const result = await quietly(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(result, { score: 25, failed: false });
+  assert.ok(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8').includes(`/blob/${headSha}/b.js#L3`));
+});
+
 test('the Action links a Markdown finding with plain=1 and encodes the path (#392)', async (t) => {
   const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false' } });
   mkdirSync(join(repo, 'docs'));
