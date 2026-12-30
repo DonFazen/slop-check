@@ -1045,8 +1045,11 @@ Ordinary sentences starting with `Let me explain` or `I have added` are fine.
 High. **Off by default.**
 
 Catches tool credit in commit messages, such as `Co-Authored-By: Claude`,
-`Generated with Claude Code`, or Copilot, Cursor and ChatGPT credit lines.
-A human co-author whose name or email domain happens to contain a tool name is left alone.
+`Assisted-by: Claude:claude-opus-4`, `Generated with Claude Code`, or credit lines
+from Copilot, Cursor, ChatGPT, Aider (`aider@aider.chat`), Amp (`amp@ampcode.com`),
+Warp (`agent@warp.dev`, `oz-agent@warp.dev`), and `google-labs-jules[bot]`.
+A human contributor whose name or email domain happens to match (`Co-authored-by: Amp <amp@example.com>`,
+`Assisted-by: Claude Martin <claude@example.org>`) is left alone.
 
 Why it is off: many teams require this disclosure, and that is a fair policy.
 Turn it on only if your team has decided commits carry no tool credit.
