@@ -1297,6 +1297,9 @@ function isHistoryComment(comment) {
   if (/^new:/i.test(comment) || HISTORY_CHANGE.test(comment) || HISTORY_SWAP.test(comment)) {
     return true;
   }
+  if (/^(?:added|removed)\s+(?:[a-z][\w-]*\s+)?(?:check|validation|guard|try\/catch|fallback)(?:[.!]?\s*$|\s+for\b)/i.test(comment)) {
+    return true;
+  }
   const match = HISTORY_VERB.exec(comment);
   if (!match) {
     return false;
