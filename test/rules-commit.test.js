@@ -75,6 +75,8 @@ test('chat-reply-commit flags pasted replies on the subject and body lines', () 
     'Here is the commit message',
     "Here's a commit message for this change:",
     "Sure, here's a commit message for your changes:",
+    "Sure, here's the updated README:",
+    "Of course! Here's the updated file:",
     'Sure! Here is the commit message:',
     '  Here’s the updated code:',
     'Let me know if you would like me to add tests.',
