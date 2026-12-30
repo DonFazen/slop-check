@@ -1128,6 +1128,9 @@ const NEXT_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*catch\b/;
 const AI_TOOL_NAME = String.raw`(?:github copilot|claude|copilot|cursor|chatgpt|openai|gemini|codeium|windsurf|devin(?: ai|-ai-integration))`;
 const AI_MODEL_WORDS = String.raw`(?:\s+(?:code|codex|agent|ai|assist|chat|autofix|fable|opus|sonnet|haiku|instant|pro|flash|v?\d+(?:\.\d+)*o?))*(?:\s+powered by ai)?(?:\s+\((?:anthropic|openai|[\d.]+[km] context)\))?`;
 const AI_ATTRIBUTION = [
+  /^co-authored-by:[^<]*<(?:aider@aider\.chat|amp@ampcode\.com|(?:oz-)?agent@warp\.dev)>/i,
+  /^co-authored-by:\s*google-labs-jules\[bot\](?:\s*<|$)/i,
+  new RegExp(String.raw`^assisted-by:\s*${AI_TOOL_NAME}(?:\s*:\s*[\w.-]+|\s+\([\w.-]+\)|${AI_MODEL_WORDS})?\s*$`, 'i'),
   new RegExp(String.raw`^co-authored-by:\s*${AI_TOOL_NAME}${AI_MODEL_WORDS}\s*(?:<|$)`, 'i'),
   /^co-authored-by:[^<]*<(?:no-?reply@(?:anthropic|openai|cursor|codeium|windsurf)\.(?:com|ai)|cursoragent@cursor\.com|codex@openai\.com)>/i,
   /^co-authored-by:[^<]*\b(?:claude|copilot|cursor|chatgpt|openai|codex|gemini|codeium|windsurf|devin)(?:-[\w-]{0,40})?\[bot\]/i,

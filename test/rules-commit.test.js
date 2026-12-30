@@ -253,3 +253,15 @@ test('pull request text skips closed details blocks only when asked (#686)', () 
     1,
   );
 });
+
+test('tool addresses and explicit assistance trailers', () => {
+  for (const text of ['Co-authored-by: aider (gpt-4o) <aider@aider.chat>', 'Co-authored-by: Amp <amp@ampcode.com>',
+    'Co-Authored-By: Warp <agent@warp.dev>', 'Co-Authored-By: Oz <oz-agent@warp.dev>',
+    'Co-authored-by: google-labs-jules[bot]', 'Assisted-by: Claude:claude-opus-4']) {
+    assert.deepEqual(ruleIds(text, ALL_RULES), ['ai-attribution']);
+    assert.deepEqual(ruleIds(text, DEFAULT_RULES), []);
+  }
+  for (const text of ['Assisted-by: Claude Martin <claude@example.org>', 'Co-authored-by: Amp <amp@example.org>']) {
+    assert.deepEqual(ruleIds(text, ALL_RULES), []);
+  }
+});
