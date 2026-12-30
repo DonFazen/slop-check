@@ -563,6 +563,8 @@ Not flagged: any suppression that names a rule or warning id, such as
 
 ## change-history-comment
 
+Added or removed checks, guards, validation, fallbacks and try/catch notes count when the action noun ends the comment or precedes “for”.
+
 Medium. On by default.
 
 Catches comments that start by describing the edit: `// Updated to use ...`,

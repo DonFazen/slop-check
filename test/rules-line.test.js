@@ -2667,3 +2667,12 @@ test('Capybara focus forms and ordinary scenarios', () => {
     assertClean('focused-test', path, text);
   }
 });
+
+test('short edit notes distinguish actions from descriptions', () => {
+  for (const text of ['Added null check', 'Added validation', 'Added try/catch', 'Added input validation', 'Removed guard for empty input', 'Removed fallback']) {
+    assertFlags('change-history-comment', 'a.js', '// ' + text);
+  }
+  for (const text of ['Added items stay in the queue until flush', 'Fixed width string', 'Modified UTF-8 encoding', 'Added check digit is verified below']) {
+    assertClean('change-history-comment', 'a.js', '// ' + text);
+  }
+});
