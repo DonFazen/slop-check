@@ -139,7 +139,7 @@ on the [GitHub Marketplace](https://github.com/marketplace/actions/slop-check).
 | `fail-on` | empty | Fail the job when any finding is at or above this severity: `high`, `medium` or `low`, whatever the score. An empty input uses `failOn` from `.slopcheckrc.json` if set. Any other value fails the job. |
 | `working-directory` | empty | Folder inside the workspace that holds the repository to check, for a repository checked out with `actions/checkout` `path:`. It does not narrow the check to part of a repository: the whole repository that holds the folder is checked. A path outside the workspace fails the job. |
 | `config` | empty | Path inside the repository to a config file to read instead of `.slopcheckrc.json`, with the same meaning as `--config`. Relative paths are read from `working-directory`. A missing file or a path outside the repository fails the job. Needs v1.11.0 or later. |
-| `strict-config` | `false` | Fail the job when `.slopcheckrc.json` (or `config`) produces any warning, such as an unknown key or rule name. Takes `true` or `false`, in any case; any other value fails the job. |
+| `strict-config` | `false` | Fail the job when `.slopcheckrc.json` (or `config`) produces any warning, such as an unknown key or rule name. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.12.0 or later. |
 | `sarif-file` | empty | Write the results as a SARIF report to this path, for [code scanning](#github-code-scanning-sarif). The path is relative to the workspace, not to `working-directory`, and its folder must exist. A path outside the workspace fails the job. Notebook findings are not in the report. Needs v1.8.0 or later. |
 | `comment` | `true` | Post one PR comment and update it on every push. Use `on-findings` to skip creating a comment on clean PRs while updating earlier reports, or `false` to disable comments. Takes `true`, `false` or `on-findings`, in any case; any other value fails the job. |
 | `stats` | `false` | Show the `--stats` tables by rule and file in the log, job summary and PR comment instead of individual findings. Annotations, outputs and limits do not change. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.12.0 or later. |
@@ -346,7 +346,9 @@ also why AI credit lines in commits are off by default: many teams require them.
 
 ## Config
 
-Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `failOn` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning unless `--strict-config` (or the Action's `strict-config: true`) turns any config warning into exit `2`.
+Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `failOn` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning.
+
+With `--strict-config`, or `strict-config: true` in the Action, any config warning exits `2` too. Needs v1.12.0 or later.
 
 Run `slop-check --init` to create a starter file in the repository root. It never replaces an existing one.
 
@@ -476,9 +478,10 @@ Unused slop-check-ignore markers and rule ids:
 You can delete every marker on the list without a new finding. When two markers hide the same finding, neither is on it,
 and markers that share a line are on it only when all of them can go.
 The list does not change the score or the exit code with `--report-unused-ignores`, and `--json` has it in `unusedIgnores`.
-Pass `--fail-on-unused-ignores` to turn the report on and exit `1` when any unused marker or rule id is listed (`passed` is `false` in `--json`, and `--exit-zero` still exits `0`). An id of a rule that is off is left
-out. A plain `slop-check-ignore` in the middle of a sentence is left out too, since it may be prose that names the marker. The
-flag needs `--all`: a diff shows only some of the lines, so it cannot tell. Needs v1.9.0 or later.
+Pass `--fail-on-unused-ignores` to turn the report on and exit `1` when any unused marker or rule id is listed (`passed` is `false` in `--json`, and `--exit-zero` still exits `0`). Needs v1.12.0 or later.
+
+An id of a rule that is off is left out. A plain `slop-check-ignore` in the middle of a sentence is left out too, since it may be prose that names the marker.
+Both flags need `--all`: a diff shows only some of the lines, so it cannot tell. `--report-unused-ignores` needs v1.9.0 or later.
 
 ## Check only new findings in an existing codebase
 

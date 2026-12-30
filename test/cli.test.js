@@ -2362,3 +2362,13 @@ test('unknown options suggest nearby names only', () => {
   assert.doesNotMatch(run(process.cwd(), ['--xyz']).stderr, /Did you mean/);
   assert.doesNotMatch(run(process.cwd(), ['--max-score']).stderr, /Did you mean/);
 });
+
+test('--strict-config --list-rules stops on a warning in the root config (#956)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"maxscore":5}');
+  assert.equal(run(dir, ['--list-rules']).code, 0);
+  const strict = run(dir, ['--strict-config', '--list-rules']);
+  assert.equal(strict.code, 2);
+  assert.equal(strict.stdout, '');
+  assert.match(strict.stderr, /unknown key "maxscore"/);
+});

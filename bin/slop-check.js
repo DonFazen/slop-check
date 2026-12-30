@@ -202,7 +202,7 @@ function printConfig(flags, positionals, namedConfig) {
   const root = findRepoRoot(process.cwd());
   const config = namedConfig || loadConfig(root);
   printConfigProblems(config);
-  if (config.errors.length > 0 || (flags['strict-config'] && config.warnings.length > 0)) {
+  if (config.errors.length > 0) {
     return 2;
   }
   config.ignore = [...config.ignore, ...(flags.ignore || [])];
@@ -404,13 +404,14 @@ function main() {
   }
   const namedConfig = flags.config === undefined ? null : loadNamedConfig(flags.config);
   if (flags['list-rules']) {
-    if (namedConfig) {
-      printConfigProblems(namedConfig);
-      if (namedConfig.errors.length > 0 || (flags['strict-config'] && namedConfig.warnings.length > 0)) {
+    const config = namedConfig || loadConfigIfInRepo(process.cwd());
+    if (namedConfig || flags['strict-config']) {
+      printConfigProblems(config);
+      if (config.errors.length > 0 || (flags['strict-config'] && config.warnings.length > 0)) {
         return 2;
       }
     }
-    process.stdout.write(listRules(flags.json, namedConfig || loadConfigIfInRepo(process.cwd())));
+    process.stdout.write(listRules(flags.json, config));
     return 0;
   }
   if (flags.explain !== undefined) {
