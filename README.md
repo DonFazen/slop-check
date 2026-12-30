@@ -955,11 +955,17 @@ branch's own findings are not listed. `--output` also shows the findings in the 
 Commit-level findings have no file and line, so they are not in the report. `--format` cannot be combined
 with `--json` or `--badge`; use one of them per run.
 
-## GitHub code scanning (SARIF)
+## Markdown report
 
 `--format markdown` prints the report the Action writes to the job summary: the score, the findings, a link
 to each rule and the badge. Use it to post a comment on GitLab, Bitbucket, Azure DevOps or Gitea. A report over
 60,000 characters is cut to fit in a comment, with the heaviest findings first.
+
+```sh
+npx @tisankan/slop-check --format markdown --output slop-check.md
+```
+
+## GitHub code scanning (SARIF)
 
 `--format sarif` prints a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log
 that GitHub code scanning reads: one result per file finding, with the rule id, the message, the file and the
