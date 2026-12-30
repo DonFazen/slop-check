@@ -104,7 +104,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Fixed
 
 - The config schema allows custom rule ids under `rules` and `overrides[].rules` with `"on"`, `"off"` or `"warn"`.
-  Built-in ids keep their descriptions and completion, and slop-check still warns about unknown rule ids.
+  Built-in ids keep their descriptions and completion, and slop-check still warns about unknown rule ids
+  ([#987](https://github.com/tisankanj/slop-check/pull/987), [@amshivang](https://github.com/amshivang)).
 - `empty-catch` allows an expected exception in a Java or PHP test: the variable is named `expected`, or the line above
   calls `fail()`
   ([#875](https://github.com/tisankanj/slop-check/pull/875), [@binaryguru101](https://github.com/binaryguru101)).
