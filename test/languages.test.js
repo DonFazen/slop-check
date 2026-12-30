@@ -94,6 +94,15 @@ test('isTestFile knows the pytest, Cypress and manual-mock layouts', () => {
   }
 });
 
+test('isTestFile knows the Flutter end-to-end test folders (#891)', () => {
+  for (const path of ['integration_test/app.dart', 'test_driver/app.dart', 'packages/shop/integration_test/helpers/login.dart']) {
+    assert.equal(isTestFile(path), true, path);
+  }
+  for (const path of ['lib/integration/app.dart', 'integration_tests/app.dart', 'lib/integration_test.g.dart']) {
+    assert.equal(isTestFile(path), false, path);
+  }
+});
+
 test('isTestFile knows Kotlin and C# test names and source sets (#188)', () => {
   for (const path of ['src/CartTest.kt', 'src/CartTests.cs', 'Cart.Tests.cs', 'Cart.Tests/Support/Fake.cs',
     'Cart.UnitTests/Fake.cs', 'Cart.IntegrationTests/Fake.cs', 'cart.tests/Fake.cs',

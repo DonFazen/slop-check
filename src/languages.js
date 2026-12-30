@@ -186,7 +186,8 @@ export function isTestFile(path) {
   if (folders.some((folder) => KOTLIN_TEST_SOURCE_SETS.includes(folder))) {
     return true;
   }
-  return ['__tests__', '__mocks__', '__fixtures__', 'testdata', 'cypress', 'e2e', 'test', 'tests', 'spec'].some((folder) => folders.includes(folder));
+  // Flutter keeps end-to-end tests in integration_test/ and, in older projects, in test_driver/.
+  return ['__tests__', '__mocks__', '__fixtures__', 'testdata', 'cypress', 'e2e', 'integration_test', 'test_driver', 'test', 'tests', 'spec'].some((folder) => folders.includes(folder));
 }
 
 const FIXTURE_FOLDERS = ['fixtures', '__fixtures__', 'testdata'];
