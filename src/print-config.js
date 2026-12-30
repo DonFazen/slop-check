@@ -94,7 +94,9 @@ function contentReason(root, path, lines) {
 // `rulePaths` names the languages of a notebook's cells. The settings match the path of the notebook.
 function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
   const settings = ruleSettings(config, path);
-  return allRules(config).map((rule) => {
+  const rules = allRules(config);
+  const width = rules.reduce((size, rule) => Math.max(size, rule.id.length + 1), 24);
+  return rules.map((rule) => {
     const { value, from } = settings.get(rule.id);
     const notes = [ruleSource(rule.id, from, config)];
     if (ignoredByMarker?.has(rule.id)) {
@@ -104,7 +106,7 @@ function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
     } else if (value !== 'off' && !rulePaths.some((rulePath) => ruleRunsOn(rule, rulePath, firstLine))) {
       notes.push('does not run on this kind of file');
     }
-    return `${value.padEnd(5)}${rule.id.padEnd(24)}${notes.filter(Boolean).join('; ')}`.trimEnd();
+    return `${value.padEnd(5)}${rule.id.padEnd(width)}${notes.filter(Boolean).join('; ')}`.trimEnd();
   });
 }
 
