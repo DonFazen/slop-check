@@ -934,6 +934,8 @@ such as `# debug = True`.
 
 ## emoji-in-code
 
+Log arguments include Flutter debugPrint, Apple NSLog and os_log, Unity Debug.Log and .NET logger calls.
+
 Low. On by default. Skips test files and YAML or TOML config.
 
 Catches an emoji at the start of a comment, or inside a logging call such as

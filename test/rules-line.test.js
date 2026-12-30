@@ -2610,3 +2610,12 @@ test('expected exceptions in Java and PHP tests (#666)', () => {
   }
   assertFlags('empty-catch', 'src/test/java/CartTest.java', '} catch (Exception unexpected) {}');
 });
+
+test('logging calls in Dart, Swift and C#', () => {
+  for (const [path, call] of [['a.dart', 'debugPrint'], ['a.swift', 'NSLog'], ['a.swift', 'os_log'],
+    ['a.cs', 'Debug.Log'], ['a.cs', 'Debug.WriteLine'], ['a.cs', '_logger.LogInformation']]) {
+    assertFlags('emoji-in-code', path, call + '("✅ saved");');
+    assertClean('emoji-in-code', path, 'const icon = "✅"; ' + call + '("saved");');
+  }
+  assertClean('emoji-in-code', 'a.cs', 'openDialog("✅");');
+});

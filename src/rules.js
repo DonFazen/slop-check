@@ -1023,6 +1023,10 @@ const LOG_CALL = /\b(?:console\.(?:log|info|warn|error|debug)\s*\(|(?:logger|log
 // Ruby and PHP print without parentheses. `echo` counts only in PHP: a shell script talks to the
 // person who runs it, and there an emoji is not a log line.
 const LOG_STATEMENT_BY_EXTENSION = {
+  dart: /\bdebugPrint\s*\(/g,
+  swift: /\b(?:NSLog|os_log)\s*\(/g,
+  m: /\b(?:NSLog|os_log)\s*\(/g,
+  cs: /\b(?:Debug\.(?:Log|WriteLine)|_?logger\.Log\w*)\s*\(/g,
   rb: /\b(?:puts(?:\s*\(|\s+['"`])|logger\.\w+\s+['"`])/g,
   php: /\b(?:echo(?:\s*\(|\s+['"`])|error_log\s*\()/gi,
   rs: /\b(?:trace|debug|info|warn|error)!\s*\(/g,
