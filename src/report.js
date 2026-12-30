@@ -182,8 +182,13 @@ function skippedLargeNote(result) {
   return [`${result.skippedLarge} ${result.skippedLarge === 1 ? 'file' : 'files'} skipped: over 1 MiB.`];
 }
 
+function skippedBinaryNote(result) {
+  if (!(result.skippedBinary > 0)) return [];
+  return [`${result.skippedBinary} ${result.skippedBinary === 1 ? 'file' : 'files'} skipped: binary or non-UTF-8 in diff.`];
+}
+
 function reportNotes(result) {
-  return [...baselineNote(result), ...suppressedNote(result), ...suppressedFilesNote(result), ...skippedLargeNote(result)];
+  return [...baselineNote(result), ...suppressedNote(result), ...suppressedFilesNote(result), ...skippedLargeNote(result), ...skippedBinaryNote(result)];
 }
 
 export function formatText(result, options) {
@@ -202,6 +207,7 @@ export function formatText(result, options) {
     }
     out.push(...suppressedNote(result));
     out.push(...skippedLargeNote(result));
+    out.push(...skippedBinaryNote(result));
     out.push(...formatUnusedIgnores(result));
     out.push('');
     return out.join('\n');
@@ -516,6 +522,7 @@ export function jsonFields(result, options = {}) {
     mode: result.mode,
     files: result.files,
     skippedLarge: result.skippedLarge ?? 0,
+    skippedBinary: result.skippedBinary ?? 0,
     suppressedFiles: result.suppressedFiles ?? 0,
     baselined: result.baselined,
     staleBaseline: result.staleBaseline,

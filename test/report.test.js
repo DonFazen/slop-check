@@ -175,14 +175,17 @@ test('text report says when files were skipped by slop-check-ignore-file (#49)',
   assert.ok(!formatText({ ...skipped, ignoredFiles: 0 }, { color: false }).includes('skipped'));
   assert.match(formatText({ ...skipped, ignoredFiles: 0, suppressedFiles: 1 }, { color: false, allHint: false }), /Nothing to check\.\n1 file skipped by file markers\.\n/);
   assert.match(formatText({ ...skipped, skippedLarge: 2 }, { color: false, allHint: false }), /2 files skipped: over 1 MiB\./);
+  assert.match(formatText({ ...skipped, skippedBinary: 1 }, { color: false, allHint: false }), /1 file skipped: binary or non-UTF-8 in diff\./);
+  assert.match(formatText({ ...RESULT, skippedBinary: 2 }, { color: false }), /2 files skipped: binary or non-UTF-8 in diff\./);
 });
 
 test('json report has the documented keys', () => {
   const parsed = JSON.parse(formatJson(RESULT));
-  assert.deepEqual(Object.keys(parsed), ['score', 'label', 'maxScore', 'failOn', 'passed', 'base', 'mode', 'files', 'skippedLarge', 'suppressedFiles', 'suppressed', 'addedLines', 'findings']);
+  assert.deepEqual(Object.keys(parsed), ['score', 'label', 'maxScore', 'failOn', 'passed', 'base', 'mode', 'files', 'skippedLarge', 'skippedBinary', 'suppressedFiles', 'suppressed', 'addedLines', 'findings']);
   assert.equal(parsed.maxScore, null);
   assert.equal(parsed.failOn, null);
   assert.equal(parsed.passed, true);
+  assert.equal(parsed.skippedBinary, 0);
   assert.equal(parsed.suppressed, 0);
   assert.equal(parsed.suppressedFiles, 0);
   assert.equal(parsed.findings.length, 4);

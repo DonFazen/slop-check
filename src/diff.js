@@ -82,10 +82,47 @@ function repoPath(newToken, oldToken, header) {
   return newPath.startsWith('b/') ? newPath.slice(2) : newPath;
 }
 
-export function parseDiff(text) {
+function splitPair(body, separator, header = '') {
+  // Match both sides when a file name itself contains the separator.
+  let index = body.indexOf(separator);
+  while (index !== -1) {
+    const oldToken = body.slice(0, index);
+    const newToken = body.slice(index + separator.length);
+    if (header && header === `diff --git ${oldToken} ${newToken}`) {
+      return [oldToken, newToken];
+    }
+    if (unquote(oldToken) === unquote(newToken)
+      || withoutFirstFolder(unquote(oldToken)) === withoutFirstFolder(unquote(newToken))) {
+      return [oldToken, newToken];
+    }
+    index = body.indexOf(separator, index + 1);
+  }
+  const fallback = body.indexOf(separator);
+  return fallback === -1 ? null : [body.slice(0, fallback), body.slice(fallback + separator.length)];
+}
+
+function parseBinaryTokens(body, header) {
+  if (body.startsWith('/dev/null and ')) {
+    return ['/dev/null', body.slice('/dev/null and '.length)];
+  }
+  if (body.endsWith(' and /dev/null')) {
+    return [body.slice(0, -' and /dev/null'.length), '/dev/null'];
+  }
+  return splitPair(body, ' and ', header);
+}
+
+function parseHeaderTokens(header) {
+  if (!header.startsWith('diff --git ')) return null;
+  return splitPair(header.slice('diff --git '.length), ' ');
+}
+
+function scanDiff(text) {
   const files = [];
+  const binaryPaths = new Set();
   let current = null;
   let skipFile = false;
+  let deletedFile = false;
+  let inBinaryPatch = false;
   let header = '';
   let oldToken = null;
   let renamedTo = null;
@@ -119,12 +156,18 @@ export function parseDiff(text) {
     if (line.startsWith('diff --git ')) {
       current = null;
       skipFile = false;
+      deletedFile = false;
+      inBinaryPatch = false;
       header = line;
       oldToken = null;
       renamedTo = null;
+    } else if (inBinaryPatch) {
+      continue;
     } else if (/^(?:new file mode|new mode) (?:120000|160000)$/.test(line) || /^index \S+ (?:120000|160000)$/.test(line)) {
       // A symlink target and a submodule pointer are not source lines, even when the path ends in .js.
       skipFile = true;
+    } else if (line.startsWith('deleted file mode ')) {
+      deletedFile = true;
     } else if (line.startsWith('--- ')) {
       oldToken = readToken(line);
     } else if (/^(?:rename|copy) to /.test(line)) {
@@ -137,6 +180,20 @@ export function parseDiff(text) {
       if (current) {
         files.push(current);
       }
+    } else if (!skipFile && line.startsWith('Binary files ') && line.endsWith(' differ')) {
+      const tokens = parseBinaryTokens(line.slice('Binary files '.length, -' differ'.length), header);
+      if (tokens && tokens[1] !== '/dev/null') {
+        binaryPaths.add(renamedTo ?? repoPath(tokens[1], tokens[0], header));
+      }
+    } else if (line === 'GIT binary patch') {
+      inBinaryPatch = true;
+      if (!skipFile && !deletedFile) {
+        const tokens = parseHeaderTokens(header);
+        const path = renamedTo ?? (tokens ? repoPath(tokens[1], tokens[0], header) : null);
+        if (path) {
+          binaryPaths.add(path);
+        }
+      }
     } else {
       const hunk = HUNK_HEADER.exec(line);
       if (hunk) {
@@ -147,20 +204,32 @@ export function parseDiff(text) {
     }
   }
 
-  return files.filter((file) => file.lines.length > 0);
+  return {
+    files: files.filter((file) => file.lines.length > 0),
+    binaryPaths: [...binaryPaths],
+  };
+}
+
+export function parseDiff(text) {
+  return scanDiff(text).files;
+}
+
+export function parseDiffWithBinary(text) {
+  return scanDiff(text);
 }
 
 export function parseStagedDiff(root, ignoreWhitespace) {
   const parents = mergeHeads(root);
-  let files = parseDiff(getDiffText(root, { mode: 'staged', ignoreWhitespace }));
+  let { files, binaryPaths } = scanDiff(getDiffText(root, { mode: 'staged', ignoreWhitespace }));
   // All diffs end at the same index. A resolution line is new only if every
   // parent diff adds it at that path and line number, even when text repeats.
   for (const base of parents) {
-    const changes = parseDiff(getDiffText(root, { mode: 'staged', ignoreWhitespace, base }));
-    const added = new Map(changes.map(({ path, lines }) => [path, new Set(lines.map((line) => line.number))]));
+    const changes = scanDiff(getDiffText(root, { mode: 'staged', ignoreWhitespace, base }));
+    binaryPaths = binaryPaths.filter((path) => changes.binaryPaths.includes(path));
+    const added = new Map(changes.files.map(({ path, lines }) => [path, new Set(lines.map((line) => line.number))]));
     files = files.map(({ path, lines }) => ({
       path, lines: lines.filter((line) => added.get(path)?.has(line.number)),
     })).filter((file) => file.lines.length > 0);
   }
-  return { files, merging: parents.length > 0 };
+  return { files, binaryPaths, merging: parents.length > 0 };
 }
