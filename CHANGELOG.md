@@ -7,6 +7,37 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `focused-test` flags `Deno.test.only()`, `specify.only()` and focused Capybara specs such as `ffeature`, `fscenario`
+  and `feature 'x', focus: true`, so a score can go up
+  ([#990](https://github.com/tisankanj/slop-check/pull/990), [@binaryguru101](https://github.com/binaryguru101),
+  [#989](https://github.com/tisankanj/slop-check/pull/989), [@binaryguru101](https://github.com/binaryguru101)).
+- `lint-escape` flags suppressions in JavaScript and TypeScript that name no rule: `biome-ignore lint:`,
+  `oxlint-disable` and `deno-lint-ignore`, so a score can go up
+  ([#993](https://github.com/tisankanj/slop-check/pull/993), [@binaryguru101](https://github.com/binaryguru101)).
+- `change-history-comment` flags short edit notes such as `// Added null check` and `// Removed fallback for old
+  clients`, so a score can go up. `// Added check digit is verified below` stays quiet
+  ([#995](https://github.com/tisankanj/slop-check/pull/995), [@viditjain25](https://github.com/viditjain25),
+  [#991](https://github.com/tisankanj/slop-check/pull/991), [@binaryguru101](https://github.com/binaryguru101)).
+- `emoji-in-code` reads more log calls: Dart `debugPrint`, `NSLog` and `os_log` in Swift and Objective-C, `Debug.Log` in
+  C#, and loggers with an underscore such as `_logger.LogInformation`, so a score can go up
+  ([#1000](https://github.com/tisankanj/slop-check/pull/1000), [@viditjain25](https://github.com/viditjain25),
+  [#992](https://github.com/tisankanj/slop-check/pull/992), [@binaryguru101](https://github.com/binaryguru101)).
+- `ai-attribution` knows the commit trailers of Aider, Amp, Warp and Jules, and `Assisted-by:` lines that name a tool. A
+  person with the name of a tool stays quiet
+  ([#1001](https://github.com/tisankanj/slop-check/pull/1001), [@viditjain25](https://github.com/viditjain25),
+  [#994](https://github.com/tisankanj/slop-check/pull/994), [@binaryguru101](https://github.com/binaryguru101)).
+- `chat-reply-commit` flags pasted introductions such as `Here's a concise commit message:` and
+  `Here's a pull request description:`, so a score can go up
+  ([#997](https://github.com/tisankanj/slop-check/pull/997), [@binaryguru101](https://github.com/binaryguru101),
+  [#996](https://github.com/tisankanj/slop-check/pull/996), [@binaryguru101](https://github.com/binaryguru101)).
+- `edit-marker` flags leftover Cline markers such as `------- SEARCH`, so a score can go up. SQL, Lua and Haskell
+  comments stay quiet
+  ([#986](https://github.com/tisankanj/slop-check/pull/986), [@Michelle632](https://github.com/Michelle632)).
+- `disclaimer-comment` also flags `In production you'd`, `you'll` and `you will`, so a score can go up
+  ([#984](https://github.com/tisankanj/slop-check/pull/984), [@viditjain25](https://github.com/viditjain25)).
+- `placeholder-code` flags more wordings, such as `// ... rest unchanged` and `// Other methods remain the same`, so a
+  score can go up
+  ([#983](https://github.com/tisankanj/slop-check/pull/983), [@viditjain25](https://github.com/viditjain25)).
 - The Action shows the checked paths, the folder and the config file in its comment and in the job summary
   ([#871](https://github.com/tisankanj/slop-check/pull/871), [@aprasad-atlassian](https://github.com/aprasad-atlassian)).
 - The Action accepts `stats: true` to show the two tables of `--stats`, by rule and by file, in the log, the job
@@ -103,6 +134,11 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `buzzword` ignores words inside web addresses and names such as `@supercharge/promise-pool`. Plain pairs such as
+  `fast/seamless` still count
+  ([#1002](https://github.com/tisankanj/slop-check/pull/1002), [@monchorox](https://github.com/monchorox)).
+- A quote inside a Ruby, Perl or Elixir regex, or a Ruby character such as `?'`, no longer hides the comment after it
+  ([#877](https://github.com/tisankanj/slop-check/pull/877), [@AlaaanQiang](https://github.com/AlaaanQiang)).
 - `empty-catch` allows an expected exception in a Java or PHP test: the variable is named `expected`, or the line above
   calls `fail()`
   ([#875](https://github.com/tisankanj/slop-check/pull/875), [@binaryguru101](https://github.com/binaryguru101)).
