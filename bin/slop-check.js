@@ -164,10 +164,11 @@ function listRules(json, config) {
     }));
     return `${JSON.stringify(list, null, 2)}\n`;
   }
+  const width = rules.reduce((size, rule) => Math.max(size, rule.id.length + 1), 24);
   const rows = [];
   for (const rule of rules) {
     const status = warned.has(rule.id) ? 'warn' : (enabled.has(rule.id) ? 'on' : 'off');
-    rows.push(`${rule.id.padEnd(24)}${weightName(rule.weight).padEnd(8)}${status.padEnd(5)}${rule.message}`);
+    rows.push(`${rule.id.padEnd(width)}${weightName(rule.weight).padEnd(8)}${status.padEnd(5)}${rule.message}`);
   }
   return `${rows.join('\n')}\n`;
 }

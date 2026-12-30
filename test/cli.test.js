@@ -2224,3 +2224,35 @@ test('checks extensionless scripts by shebang across --all, --staged, branch and
   assert.equal(printLicense.code, 0);
   assert.match(printLicense.stdout, /LICENSE is not checked: slop-check does not read this type of file/);
 });
+
+test('--list-rules and --print-config separate and align long custom rule ids (#905)', (t) => {
+  const dir = makeTempDir(t, 'slop-check-wide-');
+  initRepo(dir);
+  const longId = 'no-direct-database-access';
+  const builtIn = RULES.find((rule) => rule.id === 'empty-catch');
+  const defaultList = run(dir, ['--list-rules']);
+  assert.equal(defaultList.code, 0, defaultList.stderr);
+  assert.ok(defaultList.stdout.split('\n').includes(
+    builtIn.id.padEnd(24) + 'high'.padEnd(8) + 'on'.padEnd(5) + builtIn.message,
+  ));
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({
+    customRules: [{ id: longId, pattern: 'dbQuery', message: 'Use the repository layer.', weight: 'medium' }],
+    rules: { 'empty-catch': 'warn' },
+  }));
+  const listed = run(dir, ['--list-rules']);
+  assert.equal(listed.code, 0, listed.stderr);
+  const listRows = listed.stdout.split('\n');
+  const shortList = listRows.find((row) => row.startsWith('empty-catch '));
+  const longList = listRows.find((row) => row.startsWith(longId));
+  assert.match(longList, /no-direct-database-access +medium +on +Use the repository layer\./);
+  assert.equal(shortList.indexOf(builtIn.message), longList.indexOf('Use the repository layer.'));
+
+  const printed = run(dir, ['--print-config', 'a.js']);
+  assert.equal(printed.code, 0, printed.stderr);
+  const configRows = printed.stdout.split('\n');
+  const shortConfig = configRows.find((row) => row.startsWith('warn empty-catch '));
+  const longConfig = configRows.find((row) => row.startsWith('on   ' + longId));
+  assert.match(longConfig, /no-direct-database-access +customRules of \.slopcheckrc\.json/);
+  assert.equal(shortConfig.indexOf('rules of .slopcheckrc.json'), longConfig.indexOf('customRules of .slopcheckrc.json'));
+});

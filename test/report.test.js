@@ -568,3 +568,19 @@ test('notebook findings get no annotation, SARIF result or line link (#308)', ()
   const md = formatMarkdown({ ...RESULT, findings }, { linkBase: 'https://github.com/owner/repo/blob/abc123/' });
   assert.ok(md.includes('- [n.ipynb cell 2, line 3](https://github.com/owner/repo/blob/abc123/n.ipynb) empty-catch:'), md);
 });
+
+test('text report separates and aligns long custom rule ids (#905)', () => {
+  const longId = 'no-direct-database-access';
+  const result = { ...RESULT, findings: [
+    { rule: 'empty-catch', weight: 5, message: 'Handle the error.', file: 'src/a.js', line: 1 },
+    { rule: longId, weight: 3, message: 'Use the repository layer.', file: 'src/a.js', line: 2 },
+  ] };
+  const rows = formatText(result, { color: false }).split('\n');
+  const shortRow = rows.find((row) => row.includes('empty-catch'));
+  const longRow = rows.find((row) => row.includes(longId));
+  assert.match(longRow, /no-direct-database-access +Use the repository layer\./);
+  assert.equal(shortRow.indexOf('Handle the error.'), longRow.indexOf('Use the repository layer.'));
+
+  const builtIn = formatText({ ...result, findings: result.findings.slice(0, 1) }, { color: false });
+  assert.ok(builtIn.split('\n').includes('   1  ' + 'empty-catch'.padEnd(24) + 'Handle the error.'));
+});
