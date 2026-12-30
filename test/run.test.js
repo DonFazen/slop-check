@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, symlinkSync, chmodSync, existsSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadConfig } from '../src/config.js';
 import { makePathFilter, runCheck } from '../src/run.js';
 import { changedPaths, git as runGit, readFilesAtRevision, SlopCheckError } from '../src/git.js';
 import { formatJson, formatText } from '../src/report.js';
@@ -1758,6 +1759,37 @@ test('all scans and baseline updates count a conflicted path once (#458)', (t) =
   assert.deepEqual(newFinding.findings.map(({ rule, file, line }) => [rule, file, line]), [
     ['debug-leftover', 'clean.js', lines.length + 1],
   ]);
+});
+
+test('--stdin-filename reads a baseline once per copy and never reports stale entries (#960)', (t) => {
+  const cwd = makeRepo(t);
+  const line = '} catch (err) {}\n';
+  commitFile(cwd, 'old.js', line);
+  const baseline = 'known.json';
+  runCheck({ cwd, mode: 'all', updateBaseline: baseline });
+  const check = (stdinText) => runCheck({ cwd, mode: 'stdin-file', stdinFilename: 'old.js', stdinText, baseline, notebooks: true });
+  const result = check(line);
+  assert.equal(result.baselined, 1);
+  assert.deepEqual(result.findings, []);
+  assert.deepEqual(check(line + line).findings.map(f => f.line), [2]);
+  assert.equal(check('fixed();\n').staleBaseline, undefined);
+});
+
+test('--stdin-filename uses the repository root for the configured baseline and renames (#960)', (t) => {
+  const dir = makeRepo(t);
+  const cwd = join(dir, 'src');
+  mkdirSync(cwd);
+  const stdinText = '} catch (err) {}\n';
+  commitFile(dir, 'old.js', stdinText);
+  runCheck({ cwd: dir, mode: 'all', updateBaseline: 'known.json' });
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"baseline":"known.json"}');
+  const check = (stdinFilename, flags) => runCheck({ cwd, mode: 'stdin-file', stdinFilename, stdinText, ...flags });
+  assert.equal(check('../old.js').baselined, 1);
+  assert.deepEqual(check('copy.js').findings.map(f => f.file), ['src/copy.js']);
+  assert.throws(() => check('copy.js', { output: '../known.json' }), /two different files/);
+  assert.throws(() => runCheck({ cwd, mode: 'stdin', diffText: '', config: loadConfig(dir), output: '../known.json' }), /two different files/);
+  unlinkSync(join(dir, 'old.js'));
+  assert.equal(check('renamed.js').baselined, 1);
 });
 
 test('a baseline still hides findings after a plain rename', (t) => {

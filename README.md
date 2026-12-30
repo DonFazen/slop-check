@@ -523,14 +523,15 @@ stderr says so. `--prune-baseline` exits `2` with `--path`, `--ignore`, `--rule`
 The count does not change the score or the exit code. A run with `--path`,
 `--ignore`, `--rule` or `--skip-rule` does not show it.
 
-All baseline flags need `--all`, since a diff cannot tell an old copy of a line from a
-new one. Use the same `--path` and `--ignore` values for both runs. Running
+`--all` and `--stdin-filename` read a baseline. A diff cannot tell an old copy of a line
+from a new one, so diff checks do not use it. Only `--all` can update or prune one.
+Use the same `--path` and `--ignore` values for both runs. Running
 `--update-baseline` again replaces the recorded list with the current findings
 and prints the full report. A score limit still applies to that run, so it can
 exit `1` after the file is saved. After a merge conflict in the file, delete it
 and record it again.
 
-To use the same file for every full check, add `"baseline": ".slop-baseline.json"`
+To use the same file with `--all` and `--stdin-filename`, add `"baseline": ".slop-baseline.json"`
 to `.slopcheckrc.json`. The path is relative to the repository root, even when
 you run from a subfolder. `--baseline` overrides it. `--update-baseline` and
 `--prune-baseline` ignore it.
@@ -764,7 +765,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --ignore-whitespace      ignore whitespace-only edits in git diffs
   --commit-msg <file>      check a commit message file (for a commit-msg hook)
   --all                    check every tracked file
-  --baseline <file>        with --all, hide findings recorded in a baseline
+  --baseline <file>        hide known findings with --all or --stdin-filename
   --update-baseline <file> with --all, save the current findings as a baseline
   --prune-baseline <file>  with --all, drop fixed entries without adding new findings
   --report-unused-ignores  with --all, list slop-check-ignore markers that hide nothing
@@ -825,6 +826,10 @@ patterns and `overrides`; the file does not need to exist, but its path must be 
 `--max-score`, and cannot be combined with `--stdin`, `--staged`, `--all`, `--commit-msg` or a base.
 Needs v1.11.0 or later. From v1.12.0 on it skips paths that `.gitattributes` marks `linguist-generated` or
 `linguist-vendored`, when it runs inside a repository.
+
+Like `--all`, `--stdin-filename` reads the configured `baseline` or an explicit `--baseline <file>`.
+It hides each recorded copy once. It never reports stale entries because it sees only one file.
+A missing baseline exits with code `2`. Needs v1.12.0 or later.
 
 `--path` keeps only the files under the paths you give, in branch, `--staged` and `--all` mode. Paths are read
 from the folder you run the command in, and the report still shows repo-relative names. Repeat it for several

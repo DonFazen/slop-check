@@ -125,7 +125,7 @@
     "baseline": {
       "type": "string",
       "pattern": "\\S",
-      "description": "Path to a baseline file relative to the repository root. Only used when checking all files."
+      "description": "Path to a baseline file relative to the repository root. Used with --all and --stdin-filename."
     },
     "maxScore": {
       "type": "integer",
