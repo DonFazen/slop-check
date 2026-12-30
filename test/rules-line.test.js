@@ -2683,3 +2683,12 @@ test('short edit notes distinguish actions from descriptions', () => {
     assertClean('change-history-comment', 'a.js', '// ' + text);
   }
 });
+
+test('logging calls in Dart, Swift and C#', () => {
+  for (const [path, call] of [['a.dart', 'debugPrint'], ['a.swift', 'NSLog'], ['a.swift', 'os_log'],
+    ['a.cs', 'Debug.Log'], ['a.cs', 'Debug.WriteLine'], ['a.cs', '_logger.LogInformation']]) {
+    assertFlags('emoji-in-code', path, call + '("✅ saved");');
+    assertClean('emoji-in-code', path, 'const icon = "✅"; ' + call + '("saved");');
+  }
+  assertClean('emoji-in-code', 'a.cs', 'openDialog("✅");');
+});
