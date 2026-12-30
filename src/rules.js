@@ -577,7 +577,7 @@ const NARRATION_NOTE_LABEL = String.raw`(?:note:\s*)?`;
 // but "here's the thing ..." and "here is the complete description" are ordinary
 // writing. "Sure," alone also starts a wrapped line such as "(make) sure, ...".
 const NARRATION = new RegExp(
-  String.raw`^${NARRATION_NOTE_LABEL}(?:let me\b|now let[’']s|as requested|as you requested|(?:i[’']ve|i have)\s+${NARRATION_FILLER}(?:${NARRATION_PAST_VERBS})\b|i[’']ll\s+${NARRATION_FILLER}(?:${NARRATION_FUTURE_VERBS})\b|here(?:[’']s| is) the (?:updated|fixed|corrected|complete|full|final|refactored) (?:code|version|function|file|implementation|component|class|method|script|snippet)\b|sure(?:!|,\s+here\b)|certainly[!,]|hope this helps\b|feel free to (?:modify|adjust|change)\b)`,
+  String.raw`^${NARRATION_NOTE_LABEL}(?:let me\b|now let[’']s|as requested|as you requested|(?:i[’']ve|i have)\s+${NARRATION_FILLER}(?:${NARRATION_PAST_VERBS})\b|i[’']ll\s+${NARRATION_FILLER}(?:${NARRATION_FUTURE_VERBS})\b|here(?:[’']s| is) (?:the|your|an?) (?:updated|fixed|corrected|complete|full|final|refactored|modified|improved) (?:code|version|function|file|implementation|component|class|method|script|snippet)\b|sure(?:!|,\s+here\b)|certainly[!,]|hope this helps\b|feel free to (?:modify|adjust|change)\b)`,
   'i',
 );
 

@@ -1056,6 +1056,10 @@ describe('narration-comment', () => {
     assertFlags('narration-comment', 'a.js', "// I've also added a null check");
     assertFlags('narration-comment', 'a.js', '// I have now renamed the handler');
     assertFlags('narration-comment', 'a.js', "// Here's the updated function");
+    assertFlags('narration-comment', 'a.js', "// Here's your updated component");
+    assertFlags('narration-comment', 'a.js', "// Here's the modified code");
+    assertFlags('narration-comment', 'a.js', '// Here is an updated version of the function');
+    assertFlags('narration-comment', 'a.js', "// Here's the improved version:");
     assertFlags('narration-comment', 'a.js', '// Sure! Here is the fixed version');
     assertFlags('narration-comment', 'a.js', '// Certainly, this handles the edge case');
     assertFlags('narration-comment', 'a.js', '// Hope this helps');
@@ -1092,6 +1096,9 @@ describe('narration-comment', () => {
     assertClean('narration-comment', 'Bounds.h', '/// sure, this function returns "false".');
     assertClean('narration-comment', 'gstdio.h', '* Sure, it would be nicer to use a struct here');
     assertClean('narration-comment', 'extractdoc.go', '// Here is the complete description of the tool.');
+    assertClean('narration-comment', 'a.js', '// Here is the complete list of options');
+    assertClean('narration-comment', 'a.js', '// Here is an example of the wire format');
+    assertClean('narration-comment', 'a.js', "// Here's the new value after the swap");
   });
 });
 
