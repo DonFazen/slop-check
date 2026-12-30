@@ -419,8 +419,8 @@ matching entry wins over the top-level `rules`. Commit messages have no path, so
 
 Each entry needs `id` (lowercase letters, digits and hyphens, not matching a built-in rule),
 `pattern` (a JavaScript regular expression) and `message`. `weight` (`"high"`, `"medium"` or
-`"low"`, default `"medium"`), `files` (the same glob list as `overrides`) and `in` (`"code"`,
-`"comment"` or `"commit"`) are optional. Without `in`, a custom rule checks every added line of
+`"low"`, default `"medium"`), `files` (the same glob list as `overrides`), `in` (`"code"`,
+`"comment"` or `"commit"`) and `ignoreCase` (boolean, default `false`) are optional. Without `in`, a custom rule checks every added line of
 matching files; `"code"` skips comments and docstrings, `"comment"` checks comment text only, and
 `"commit"` checks commit messages and pull request text. Custom rules work with
 `slop-check-ignore` markers, `rules`, `overrides`, `--fail-on`, `--rule`, `--list-rules`,

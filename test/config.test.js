@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { matchGlob, loadConfig, loadConfigFile, enabledRules, warnRules, isIgnored, KNOWN_KEYS, ALLOWED_KEYS } from '../src/config.js';
+import { matchGlob, loadConfig, loadConfigFile, enabledRules, warnRules, isIgnored, customRulesOf, KNOWN_KEYS, ALLOWED_KEYS } from '../src/config.js';
 import { RULES } from '../src/rules.js';
 import { makeTempDir } from './helpers.js';
 
@@ -832,6 +832,17 @@ test('config loads valid customRules and allows controlling them with rules, ove
   assert.deepEqual([...warnRules(config)], ['no-fixme']);
   assert.equal(enabledRules(config, 'src/a.js').has('banned-helper'), true);
   assert.equal(enabledRules(config, 'src/legacy/a.js').has('banned-helper'), false);
+
+  const ciConfig = loadConfig(dirWithConfig(t, JSON.stringify({
+    customRules: [
+      { id: 'case-folded', pattern: 'FIXME', message: 'Fix it.', ignoreCase: true },
+      { id: 'case-exact', pattern: 'FIXME', message: 'Fix it.', ignoreCase: false },
+    ],
+  })));
+  assert.deepEqual(ciConfig.errors, []);
+  const compiled = customRulesOf(ciConfig);
+  assert.equal(compiled[0].check({ text: 'fixme' }), true);
+  assert.equal(compiled[1].check({ text: 'fixme' }), false);
 });
 
 test('config rejects invalid customRules, clashing ids and bad regexes (#284)', (t) => {
@@ -857,6 +868,7 @@ test('config rejects invalid customRules, clashing ids and bad regexes (#284)', 
     [{ customRules: [{ id: 'bad-weight', pattern: 'x', message: 'm', weight: 'critical' }] }, /"weight" in customRules\[0\]/],
     [{ customRules: [{ id: 'bad-files', pattern: 'x', message: 'm', files: [] }] }, /"files" in customRules\[0\]/],
     [{ customRules: [{ id: 'bad-in', pattern: 'x', message: 'm', in: 'markdown' }] }, /"in" in customRules\[0\]/],
+    [{ customRules: [{ id: 'bad-case', pattern: 'x', message: 'm', ignoreCase: 'yes' }] }, /"ignoreCase" in customRules\[0\]/],
   ];
 
   for (const [raw, expected] of cases) {

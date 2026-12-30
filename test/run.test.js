@@ -2439,6 +2439,7 @@ test('customRules flag matching lines and respect in, files, ignore markers, ove
   writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({
     customRules: [
       { id: 'no-fixme', pattern: 'FIXME', message: 'FIXME left' },
+      { id: 'no-hack', pattern: 'HACK', message: 'HACK left', ignoreCase: true },
       { id: 'banned-call', pattern: '\\blegacyCall\\(', message: 'Do not call legacyCall', weight: 'high', files: ['src/**'], in: 'code' },
       { id: 'todo-comment', pattern: '\\bXXX-REMOVE\\b', message: 'Remove marker comment', weight: 'low', in: 'comment' },
       { id: 'wip-commit', pattern: '\\bWIP\\b', message: 'Squash WIP commits', weight: 'medium', in: 'commit' },
@@ -2453,7 +2454,7 @@ test('customRules flag matching lines and respect in, files, ignore markers, ove
   mkdirSync(join(dir, 'docs'), { recursive: true });
 
   git(dir, 'checkout', '-q', '-b', 'feature');
-  commitFile(dir, 'fx.js', '// FIXME later\n// FIXME hidden // slop-check-ignore no-fixme\n', 'feat: WIP add fx');
+  commitFile(dir, 'fx.js', '// FIXME later\n// fixme lowercase\n// hack later\n// FIXME hidden // slop-check-ignore no-fixme\n', 'feat: WIP add fx');
   commitFile(dir, 'src/app.js', 'legacyCall();\nconst x = "XXX-REMOVE"; // legacyCall()\n// XXX-REMOVE\n');
   commitFile(dir, 'src/warn/a.js', '// FIXME warned\n');
   commitFile(dir, 'src/skip/a.js', '// FIXME skipped\n');
@@ -2463,10 +2464,11 @@ test('customRules flag matching lines and respect in, files, ignore markers, ove
   const got = result.findings.map(({ rule, file, commit, line, level }) => ({ rule, file, commit, line, level }));
   assert.deepEqual(got, [
     { rule: 'no-fixme', file: 'fx.js', commit: undefined, line: 1, level: undefined },
+    { rule: 'no-hack', file: 'fx.js', commit: undefined, line: 3, level: undefined },
     { rule: 'banned-call', file: 'src/app.js', commit: undefined, line: 1, level: undefined },
     { rule: 'todo-comment', file: 'src/app.js', commit: undefined, line: 3, level: undefined },
     { rule: 'no-fixme', file: 'src/warn/a.js', commit: undefined, line: 1, level: 'warn' },
-    { rule: 'wip-commit', file: undefined, commit: result.findings[4].commit, line: undefined, level: undefined },
+    { rule: 'wip-commit', file: undefined, commit: result.findings[5].commit, line: undefined, level: undefined },
   ]);
   assert.equal(result.suppressed, 1);
 
