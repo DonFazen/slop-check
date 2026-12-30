@@ -153,7 +153,8 @@ function isModelControlTag(ctx) {
 
 // Links and paths into a chat code sandbox (ChatGPT /mnt/data, Claude /mnt/user-data/outputs).
 // Pasted into a project, the link is dead and the path does not exist.
-const SANDBOX_LINK = /\bsandbox:\/(?:\/\/)?mnt\//i;
+// `computer:/mnt/` with one slash is a folder on a host of that name, as in scp.
+const SANDBOX_LINK = /\b(?:sandbox:\/(?:\/\/)?|computer:\/\/\/)mnt\//i;
 // A container volume such as `/mnt/data/pg:/var/lib/data` names a real folder.
 const SANDBOX_PATH_PREFIX = /^\/mnt\/(?:data|user-data\/outputs)\/(?!.*:\/)/;
 const QUOTE_PREFIX = /(?:^|[^\w$])(?:[rRbBuUfFeEnN]|[rR][bBfFuU]|[bBfFuU][rR])$/;
