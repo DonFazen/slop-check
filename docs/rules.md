@@ -754,7 +754,8 @@ Medium. On by default. Skips example, sample and demo folders.
 
 Catches comments such as `// In a real application you would ...`,
 `// For demonstration purposes`, `// This is a simplified version`,
-`// You may want to add ...`, `// In production you would ...`, `// In a production app, you should ...`
+`// You may want to add ...`, `// In production you would ...`, `// In production, you'd ...`,
+`// In production, you will ...`, `// In a production app, you should ...`, `// In a production app you'll ...`
 and `// In a production environment, you would ...`. `// You may want to
 call ...` without a word such as `add`, `harden` or `replace` is advice to the caller,
 so the rule skips it.
