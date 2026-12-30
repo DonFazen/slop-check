@@ -168,6 +168,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 - An empty base, as in `slop-check "$BASE"` with an unset variable, exits 2 instead of checking against another
   base. `check({ base: '' })` throws
+  ([#1028](https://github.com/tisankanj/slop-check/pull/1028), [@IamWasee](https://github.com/IamWasee)).
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
   ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).
