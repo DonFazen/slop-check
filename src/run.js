@@ -17,6 +17,10 @@ import { hasStringBlocks } from './string-blocks.js';
 // Enough for a licence block and a `//go:build` line ahead of the marker.
 const HEADER_LINES = 40;
 
+export function emptyRangeMessage({ base, head }) {
+  return `"${head}" holds no commits that "${base}" lacks. Is the range in the right order?`;
+}
+
 export function tagWarnings(findings, warned) {
   if (warned.size === 0) {
     return findings;
@@ -210,6 +214,7 @@ export function runCheck(options) {
 
   let base = null;
   let baseMissing = false;
+  let emptyRange = null;
   let files;
   let commits = [];
   const scanStats = { skippedLarge: 0 };
@@ -258,6 +263,9 @@ export function runCheck(options) {
       base = findBaseFromSha(root, options.baseSha, options.headSha);
     } else if (range) {
       base = findBase(root, range.base, range.head);
+      if (base === null) {
+        emptyRange = { base: range.base, head: range.head };
+      }
       head = commitSha(root, range.head);
       revision = head;
     } else if (options.ref) {
@@ -453,6 +461,7 @@ export function runCheck(options) {
   return {
     base: base ? base.name : null,
     ...(range && { range: range.raw }),
+    ...(emptyRange && { emptyRange }),
     baseMissing,
     mode: options.mode,
     files: checkedFiles.length,

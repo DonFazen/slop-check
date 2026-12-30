@@ -1931,6 +1931,18 @@ test('invalid ranges throw SlopCheckError (#275)', (t) => {
   }
 });
 
+test('an empty range reports emptyRange while forward ranges and plain branch mode do not (#980)', (t) => {
+  const dir = makeRepo(t);
+  git(dir, 'checkout', '-q', '-b', 'feat');
+  commitFile(dir, 'feat.js', 'debugger;\n');
+  git(dir, 'checkout', '-q', 'main');
+
+  const reversed = runCheck({ cwd: dir, mode: 'branch', ref: 'feat..main' });
+  assert.deepEqual(reversed.emptyRange, { base: 'feat', head: 'main' });
+  assert.equal(runCheck({ cwd: dir, mode: 'branch', ref: 'main..feat' }).emptyRange, undefined);
+  assert.equal(runCheck({ cwd: dir, mode: 'branch' }).emptyRange, undefined);
+});
+
 function unusedIgnores(t, lines, { path = 'app.js', config } = {}) {
   const dir = makeRepo(t);
   if (config) writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify(config));

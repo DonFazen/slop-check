@@ -1656,6 +1656,12 @@ test('CLI supports A..B and A...B ranges and exits 2 on bad or incompatible rang
   }
   const withStdin = run(dir, ['--stdin', 'main..feat'], {}, 'diff --git a/a.js b/a.js\n');
   assert.equal(withStdin.code, 2);
+
+  const reversed = run(dir, ['feat..main', '--fail-on', 'high']);
+  assert.equal(reversed.code, 0);
+  assert.match(reversed.stderr, /"main" holds no commits that "feat" lacks\. Is the range in the right order\?/);
+  assert.doesNotMatch(run(dir, ['main..feat']).stderr, /Is the range in the right order\?/);
+  assert.doesNotMatch(run(dir, []).stderr, /Is the range in the right order\?/);
 });
 
 test('--init writes the config in the repo root and never replaces it', (t) => {

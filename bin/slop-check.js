@@ -9,7 +9,7 @@ import { describeFile } from '../src/print-config.js';
 import { formatAnnotations, formatGitlab, formatJson, formatJunit, formatMarkdown, formatSarif, formatText, formatUnusedIgnores } from '../src/report.js';
 import { ruleSection } from '../src/rule-docs.js';
 import { RULES } from '../src/rules.js';
-import { repoPathOf, runCheck } from '../src/run.js';
+import { emptyRangeMessage, repoPathOf, runCheck } from '../src/run.js';
 import { badgeMarkdown } from '../src/score.js';
 
 const HELP = `Usage: slop-check [base] [options]
@@ -569,6 +569,9 @@ function main() {
     process.stderr.write(
       'slop-check: no base branch found, checking uncommitted changes only. Pass a base, for example: slop-check trunk\n',
     );
+  }
+  if (result.emptyRange) {
+    process.stderr.write(`slop-check: ${emptyRangeMessage(result.emptyRange)}\n`);
   }
   // A typo in `--path` would otherwise give a green gate that checked nothing.
   if ((flags.path || []).length > 0 && result.files === 0) {
