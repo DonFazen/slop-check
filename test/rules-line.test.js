@@ -75,9 +75,18 @@ describe('placeholder-code', () => {
     assertFlags('placeholder-code', 'a.js', '// ... same as before ...');
     assertFlags('placeholder-code', 'a.py', '# logic remains the same');
     assertFlags('placeholder-code', 'a.ts', '/* validation elided for clarity */');
+    assertFlags('placeholder-code', 'a.js', '// Remaining code remains unchanged');
+    assertFlags('placeholder-code', 'a.js', '// ... all other code remains unchanged');
+    assertFlags('placeholder-code', 'a.js', '// ... rest unchanged');
+    assertFlags('placeholder-code', 'a.js', '// (rest unchanged)');
+    assertFlags('placeholder-code', 'a.js', '// Other methods remain the same');
     assertClean('placeholder-code', 'a.js', '// The order is the same as before the sort');
     assertClean('placeholder-code', 'a.js', '// logic unchanged after renaming this variable');
     assertClean('placeholder-code', 'a.js', '// same as before');
+    assertClean('placeholder-code', 'a.js', '// Other methods remain the same after a resize, only draw() differs');
+    assertClean('placeholder-code', 'a.ts', '/** (rest unchanged) */');
+    assertClean('placeholder-code', 'a.rs', '/// Remaining code remains unchanged');
+    assertClean('placeholder-code', 'a.rs', '/// Other methods remain the same');
   });
   test('leaves abbreviated sample code in documentation alone', () => {
     assertClean('placeholder-code', 'a.rs', '/// Error handling omitted for brevity');
