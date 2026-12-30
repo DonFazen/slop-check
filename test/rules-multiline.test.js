@@ -1439,6 +1439,24 @@ test('catch-rethrow leaves a catch with a comment alone, and an outer catch does
   )), ['catch-rethrow']);
 });
 
+test('catch-rethrow flags bare catch rethrows in C#, PowerShell and Swift (#950)', () => {
+  assert.deepEqual(ruleIds('A.cs', lines('try {', '  Run();', '} catch {', '  throw;', '}')), ['catch-rethrow']);
+  assert.deepEqual(ruleIds('A.cs', lines('try {', '  Run();', '}', 'catch', '{', '  throw;', '}')), ['catch-rethrow']);
+  assert.deepEqual(ruleIds('A.cs', lines('try { Run(); } catch { throw; }')), ['catch-rethrow']);
+  assert.deepEqual(ruleIds('a.ps1', lines('try {', '  Run', '} catch {', '  throw', '}')), ['catch-rethrow']);
+  assert.deepEqual(ruleIds('a.ps1', lines('try {', '  Run', '} catch {', '  throw $_', '}')), ['catch-rethrow']);
+  assert.deepEqual(ruleIds('a.swift', lines('do {', '  try run()', '} catch {', '  throw error', '}')), ['catch-rethrow']);
+  assert.deepEqual(ruleIds('a.ps1', lines('Try {', '  Run', '} Catch {', '  Throw $_', '}')), ['catch-rethrow']);
+  assert.deepEqual(ruleIds('a.ps1', lines('Try', '{', '  Run', '}', 'Catch', '{', '  Throw', '}')), ['catch-rethrow']);
+
+  assert.deepEqual(ruleIds('A.cs', lines('try {', '  Run();', '} catch {', '  Log();', '  throw;', '}')), []);
+  assert.deepEqual(ruleIds('A.cs', lines('try {', '  Run();', '} catch {', '  throw new InvalidOperationException();', '}')), []);
+  assert.deepEqual(ruleIds('a.ps1', lines('try {', '  Run', '} catch {', '  Write-Warning $_', '  throw', '}')), []);
+  assert.deepEqual(ruleIds('a.swift', lines('do {', '  try run()', '} catch {', '  throw CustomError.failed', '}')), []);
+  assert.deepEqual(ruleIds('A.cs', lines('try {', '  Run();', '} catch (InvalidOperationException) {', '  throw;', '} catch {', '  Log();', '}')), []);
+  assert.deepEqual(ruleIds('a.js', lines('try {', '  run();', '} catch {', '  throw error;', '}')), []);
+});
+
 describe('Groovy triple-quoted strings (#557)', () => {
   function findings(path, ...texts) {
     const numbered = lines(...texts).map(([number, text]) => ({ number, text }));

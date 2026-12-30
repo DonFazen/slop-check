@@ -64,17 +64,23 @@ function readBaseline(path, updating) {
   throw new SlopCheckError(`Invalid baseline ${path}. Choose a file made with --update-baseline.`);
 }
 
-export function openBaseline({ cwd, mode, baseline, updateBaseline }) {
-  if (baseline === undefined && updateBaseline === undefined) return null;
-  if (baseline !== undefined && updateBaseline !== undefined) {
-    throw new SlopCheckError('use --baseline or --update-baseline, not both');
+export function openBaseline({ cwd, mode, baseline, updateBaseline, pruneBaseline }) {
+  const chosen = [baseline, updateBaseline, pruneBaseline].filter((value) => value !== undefined);
+  if (chosen.length === 0) return null;
+  if (chosen.length > 1) {
+    throw new SlopCheckError(
+      pruneBaseline === undefined
+        ? 'use --baseline or --update-baseline, not both'
+        : 'use only one of --baseline, --update-baseline or --prune-baseline',
+    );
   }
   // A diff shows added lines only, so an old copy of a line cannot be told from a new one.
   if (mode !== 'all') {
-    throw new SlopCheckError('--baseline and --update-baseline only work with --all');
+    throw new SlopCheckError('--baseline, --update-baseline and --prune-baseline only work with --all');
   }
-  const path = resolve(cwd, baseline ?? updateBaseline);
+  const path = resolve(cwd, baseline ?? updateBaseline ?? pruneBaseline);
   const updating = updateBaseline !== undefined;
+  const pruning = pruneBaseline !== undefined;
   const remaining = new Map();
   const entriesById = new Map();
   // Validate an existing destination before replacing it, even on an update.
@@ -141,6 +147,28 @@ export function openBaseline({ cwd, mode, baseline, updateBaseline }) {
       } catch (error) {
         throw new SlopCheckError(`Cannot write baseline ${path}: ${error.message}`);
       }
+    },
+    prune(checksAll) {
+      if (!pruning || !checksAll || this.countStale() === 0) return;
+      const drop = new Map(remaining);
+      const kept = [];
+      for (const entry of previous.entries) {
+        const left = drop.get(entry.id) || 0;
+        if (left > 0) {
+          drop.set(entry.id, left - 1);
+          continue;
+        }
+        kept.push(entry);
+      }
+      const payload = previous.version === 1
+        ? { version: 1, findings: kept.map((entry) => entry.id) }
+        : { version: 2, findings: kept };
+      try {
+        writeFileSync(path, JSON.stringify(payload, null, 2) + '\n');
+      } catch (error) {
+        throw new SlopCheckError(`Cannot write baseline ${path}: ${error.message}`);
+      }
+      remaining.clear();
     },
   };
 }

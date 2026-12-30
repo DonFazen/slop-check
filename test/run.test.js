@@ -1765,7 +1765,7 @@ test('a baseline still hides findings after a plain rename', (t) => {
   writeFileSync(join(cwd, 'a.js'), '} catch (err) {}\n');
   git(cwd, 'add', 'a.js');
   const baseline = 'known.json';
-  const scan = (flags) => runCheck({ cwd, mode: 'all', ...flags });
+  const scan = (flags) => runCheck({ cwd, mode: 'all', notebooks: true, ...flags });
   assert.equal(scan({ updateBaseline: baseline }).findings.length, 1);
   git(cwd, 'mv', 'a.js', 'b.js');
   const result = scan({ baseline });
@@ -1779,7 +1779,7 @@ test('a baseline reports a copied file', (t) => {
   writeFileSync(join(cwd, 'a.js'), '} catch (err) {}\n');
   git(cwd, 'add', 'a.js');
   const baseline = 'known.json';
-  const scan = (flags) => runCheck({ cwd, mode: 'all', ...flags });
+  const scan = (flags) => runCheck({ cwd, mode: 'all', notebooks: true, ...flags });
   assert.equal(scan({ updateBaseline: baseline }).findings.length, 1);
   writeFileSync(join(cwd, 'b.js'), readFileSync(join(cwd, 'a.js')));
   git(cwd, 'add', 'b.js');
@@ -1795,7 +1795,7 @@ test('a version 1 baseline file still loads', (t) => {
   writeFileSync(join(cwd, 'a.js'), '} catch (err) {}\n');
   git(cwd, 'add', 'a.js');
   const baseline = 'known.json';
-  const scan = (flags) => runCheck({ cwd, mode: 'all', ...flags });
+  const scan = (flags) => runCheck({ cwd, mode: 'all', notebooks: true, ...flags });
   scan({ updateBaseline: baseline });
   const saved = JSON.parse(readFileSync(join(cwd, baseline), 'utf8'));
   writeFileSync(join(cwd, baseline), JSON.stringify({
@@ -1816,7 +1816,7 @@ test('a baseline matches trimmed lines by rule and file, once per recorded copy'
   const cwd = makeRepo(t);
   const file = join(cwd, 'clean.js');
   const line = '} catch (err) {}';
-  const scan = (flags) => runCheck({ cwd, mode: 'all', ...flags });
+  const scan = (flags) => runCheck({ cwd, mode: 'all', notebooks: true, ...flags });
   writeFileSync(file, line + '\n');
   const baseline = 'known.json';
   assert.equal(scan({ updateBaseline: baseline }).findings.length, 1);
@@ -1832,6 +1832,48 @@ test('a baseline matches trimmed lines by rule and file, once per recorded copy'
   scan({ updateBaseline: baseline });
   assert.equal(scan({ baseline }).baselined, 4);
   assert.equal(scan({ baseline }).score, 0);
+});
+
+test('--prune-baseline drops fixed entries without adding new ones, preserves renames and v1, and skips partial scans (#964)', (t) => {
+  const cwd = makeRepo(t);
+  const scan = (flags) => runCheck({ cwd, mode: 'all', notebooks: true, ...flags });
+  writeFileSync(join(cwd, 'old.js'), '} catch (err) {}\n');
+  writeFileSync(join(cwd, 'moved.js'), 'debugger;\n');
+  git(cwd, 'add', 'old.js', 'moved.js');
+  const baseline = 'base.json';
+  scan({ updateBaseline: baseline });
+
+  // Fix old.js, rename moved.js, and introduce new.js.
+  writeFileSync(join(cwd, 'old.js'), 'const ok = 1;\n');
+  git(cwd, 'mv', 'moved.js', 'renamed.js');
+  writeFileSync(join(cwd, 'new.js'), 'try {\n  work();\n} catch (e) {}\n');
+  git(cwd, 'add', 'old.js', 'new.js');
+
+  // A scan with skipped large files removes nothing.
+  writeFileSync(join(cwd, 'huge.js'), 'a'.repeat(1024 * 1024 + 1));
+  git(cwd, 'add', 'huge.js');
+  const partial = scan({ pruneBaseline: baseline });
+  assert.equal(partial.staleBaseline, undefined);
+  assert.equal(JSON.parse(readFileSync(join(cwd, baseline), 'utf8')).findings.length, 2);
+  git(cwd, 'rm', '-f', 'huge.js');
+
+  // Full scan prunes the fixed old.js entry, keeps the renamed moved.js entry, and still reports new.js.
+  const pruned = scan({ pruneBaseline: baseline });
+  assert.equal(pruned.staleBaseline, 0);
+  assert.deepEqual(pruned.findings.map((f) => f.file), ['new.js']);
+  const saved = JSON.parse(readFileSync(join(cwd, baseline), 'utf8'));
+  assert.equal(saved.version, 2);
+  assert.equal(saved.findings.length, 1);
+  assert.equal(saved.findings[0].file, 'moved.js');
+
+  // Version 1 files stay version 1 when pruned.
+  const v1 = { version: 1, findings: [saved.findings[0].id, 'a'.repeat(64)] };
+  writeFileSync(join(cwd, baseline), JSON.stringify(v1, null, 2) + '\n');
+  writeFileSync(join(cwd, 'new.js'), 'const clean = 1;\n');
+  writeFileSync(join(cwd, 'renamed.js'), 'const clean2 = 2;\n');
+  const prunedV1 = scan({ pruneBaseline: baseline });
+  assert.equal(prunedV1.staleBaseline, 0);
+  assert.deepEqual(JSON.parse(readFileSync(join(cwd, baseline), 'utf8')), { version: 1, findings: [] });
 });
 
 test('A..B and A...B check commits from the merge base up to B without reading the working tree (#275)', (t) => {
@@ -2397,6 +2439,7 @@ test('customRules flag matching lines and respect in, files, ignore markers, ove
   writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({
     customRules: [
       { id: 'no-fixme', pattern: 'FIXME', message: 'FIXME left' },
+      { id: 'no-hack', pattern: 'HACK', message: 'HACK left', ignoreCase: true },
       { id: 'banned-call', pattern: '\\blegacyCall\\(', message: 'Do not call legacyCall', weight: 'high', files: ['src/**'], in: 'code' },
       { id: 'todo-comment', pattern: '\\bXXX-REMOVE\\b', message: 'Remove marker comment', weight: 'low', in: 'comment' },
       { id: 'wip-commit', pattern: '\\bWIP\\b', message: 'Squash WIP commits', weight: 'medium', in: 'commit' },
@@ -2411,7 +2454,7 @@ test('customRules flag matching lines and respect in, files, ignore markers, ove
   mkdirSync(join(dir, 'docs'), { recursive: true });
 
   git(dir, 'checkout', '-q', '-b', 'feature');
-  commitFile(dir, 'fx.js', '// FIXME later\n// FIXME hidden // slop-check-ignore no-fixme\n', 'feat: WIP add fx');
+  commitFile(dir, 'fx.js', '// FIXME later\n// fixme lowercase\n// hack later\n// FIXME hidden // slop-check-ignore no-fixme\n', 'feat: WIP add fx');
   commitFile(dir, 'src/app.js', 'legacyCall();\nconst x = "XXX-REMOVE"; // legacyCall()\n// XXX-REMOVE\n');
   commitFile(dir, 'src/warn/a.js', '// FIXME warned\n');
   commitFile(dir, 'src/skip/a.js', '// FIXME skipped\n');
@@ -2421,10 +2464,11 @@ test('customRules flag matching lines and respect in, files, ignore markers, ove
   const got = result.findings.map(({ rule, file, commit, line, level }) => ({ rule, file, commit, line, level }));
   assert.deepEqual(got, [
     { rule: 'no-fixme', file: 'fx.js', commit: undefined, line: 1, level: undefined },
+    { rule: 'no-hack', file: 'fx.js', commit: undefined, line: 3, level: undefined },
     { rule: 'banned-call', file: 'src/app.js', commit: undefined, line: 1, level: undefined },
     { rule: 'todo-comment', file: 'src/app.js', commit: undefined, line: 3, level: undefined },
     { rule: 'no-fixme', file: 'src/warn/a.js', commit: undefined, line: 1, level: 'warn' },
-    { rule: 'wip-commit', file: undefined, commit: result.findings[4].commit, line: undefined, level: undefined },
+    { rule: 'wip-commit', file: undefined, commit: result.findings[5].commit, line: undefined, level: undefined },
   ]);
   assert.equal(result.suppressed, 1);
 
