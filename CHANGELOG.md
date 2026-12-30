@@ -5,7 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
-- Detect focused Deno and Mocha tests. [@binaryguru101](https://github.com/binaryguru101)
+- Detect focused Deno and Mocha tests.
+  ([#989](https://github.com/tisankanj/slop-check/pull/989), [@binaryguru101](https://github.com/binaryguru101)).
 
 ### Added
 
