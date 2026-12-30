@@ -106,6 +106,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `empty-catch` allows an expected exception in a Java or PHP test: the variable is named `expected`, or the line above
   calls `fail()`
   ([#875](https://github.com/tisankanj/slop-check/pull/875), [@binaryguru101](https://github.com/binaryguru101)).
+- `check()` rejects an empty string in `paths` so it cannot silently select the entire current folder.
 - `emoji-in-code` looks only inside the log call. An emoji in JSX text or data on the same line no longer counts
   ([#873](https://github.com/tisankanj/slop-check/pull/873), [@aprasad-atlassian](https://github.com/aprasad-atlassian)).
 - `change-history-comment` leaves a source credit such as `Modified from https://example.org/original` alone

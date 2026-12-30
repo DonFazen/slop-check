@@ -34,6 +34,9 @@ function validate(options) {
   if (paths !== undefined && !(Array.isArray(paths) && paths.every((path) => typeof path === 'string'))) {
     throw new SlopCheckError('paths must be a list of strings');
   }
+  if (paths?.includes('')) {
+    throw new SlopCheckError('each path needs a file or folder');
+  }
   if (mode === 'stdin' ? typeof diffText !== 'string' : diffText !== undefined) {
     throw new SlopCheckError('mode "stdin" needs diffText, and no other mode takes it');
   }
