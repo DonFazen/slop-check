@@ -10,7 +10,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Fixed
 
 - `chat-reply-markdown` catches `Sure, here's the updated README` and `Of course! Here's the updated file`, while leaving ordinary `Sure, ...` prose alone.
-
+  ([#1032](https://github.com/tisankanj/slop-check/pull/1032), [@alarape64](https://github.com/alarape64)).
 
 - `--stdin-filename` reads `--baseline` or the configured baseline so editors hide the same known findings as `--all`
   ([#1022](https://github.com/tisankanj/slop-check/pull/1022), [@Enrilefty](https://github.com/Enrilefty)).
