@@ -400,7 +400,7 @@ const CHAT_TRACKING_TAG = /[^\s`'"(](?:[?&]|&amp;)utm_source=(?:chatgpt\.com|ope
 
 const PLACEHOLDER_CODE = [
   /^(?:\.{3}|…)\s*[([]?\s*(?:(?:the\s+)?rest of|keep (?:the )?rest)\b/i,
-  /^(?:\.{3}|…)\s*[([]?\s*(?:(?:your|the)\s+)?(?:existing|remaining|other|previous|unchanged|more)\s+(?:code|methods?|functions?|fields?|properties|props|imports?|exports?|styles?|routes?|handlers?|tests?|cases?|steps?|items?|options?|config|configuration|setup|logic|implementation|helpers?|components?|modules?|classes?|types?|interfaces?|endpoints?|rules?|lines?|statements?|checks?|validators?|middleware|hooks?|reducers?|actions?|selectors?|columns?|rows?|tables?|queries|schemas?|models?|views?|templates?|blocks?|sections?|branches?|args?|arguments?|params?|parameters?|vars?|variables?|constants?|definitions?|declarations?|members?|attributes?|entries|values?|keys?|elements?|nodes?|tokens?|patterns?|callbacks?|listeners?|events?|commands?|tasks?|jobs?|stages?|targets?|deps|dependencies|plugins?|presets?|scripts?|files?|paths?|headers?|body|content|markup|html|css|jsx|tsx|stuff)(?:,?\s*[([]?(?:(?:remains?|stays?|is|are|goes)\s+)?(?:the same|unchanged|as[- ]is|here|above|below))?\s*[)\]]?\s*(?:\.{1,3}|…)?$/i,
+  /^(?:\.{3}|…)\s*[([]?\s*(?:(?:your|the|all)\s+)?(?:existing|remaining|other|previous|unchanged|more)\s+(?:code|methods?|functions?|fields?|properties|props|imports?|exports?|styles?|routes?|handlers?|tests?|cases?|steps?|items?|options?|config|configuration|setup|logic|implementation|helpers?|components?|modules?|classes?|types?|interfaces?|endpoints?|rules?|lines?|statements?|checks?|validators?|middleware|hooks?|reducers?|actions?|selectors?|columns?|rows?|tables?|queries|schemas?|models?|views?|templates?|blocks?|sections?|branches?|args?|arguments?|params?|parameters?|vars?|variables?|constants?|definitions?|declarations?|members?|attributes?|entries|values?|keys?|elements?|nodes?|tokens?|patterns?|callbacks?|listeners?|events?|commands?|tasks?|jobs?|stages?|targets?|deps|dependencies|plugins?|presets?|scripts?|files?|paths?|headers?|body|content|markup|html|css|jsx|tsx|stuff)(?:,?\s*[([]?(?:(?:remains?|stays?|is|are|goes)\s+)?(?:the same|unchanged|as[- ]is|here|above|below))?\s*[)\]]?\s*(?:\.{1,3}|…)?$/i,
   // Only the word, as in "... unchanged", or a note between two ellipses, as in "... existing user code ...".
   /^(?:\.{3}|…)\s*[([]?\s*(?:existing|unchanged)\s*[)\]]?$/i,
   /^(?:\.{3}|…)\s*[([]?\s*(?:existing|remaining|other|previous|unchanged)\b[^.…]{0,60}(?:\.{3}|…)\s*[)\]]?$/i,
@@ -416,7 +416,10 @@ const PLACEHOLDER_CODE = [
 // Documentation examples often leave out details deliberately.
 const OMITTED_CODE = [
   /\b(?:omitted|truncated|shortened|removed|elided)\s+for\s+(?:brevity|clarity)\b/i,
+  /^(?:\.{3}|…)?\s*[([]?\s*(?:(?:all\s+)?(?:remaining|other)\s+(?:code|methods?|functions?|implementation|logic)|rest)\s+(?:unchanged|(?:remains?|stays?|is|are)\s+(?:the same|unchanged)|same as (?:above|before))\s*[)\]]?\s*(?:\.{1,3}|…)?$/i,
+  // Without `rest` or `other`, `function is the same` can be the second line of a longer sentence.
   /^(?:\.{3}|…)?\s*[([]?\s*(?:code|function|method|implementation|logic|imports)\s+(?:unchanged|remains the same|same as (?:above|before))\s*[)\]]?\s*(?:\.{1,3}|…)?$/i,
+  /^(?:\.{3}|…)\s*[([]?\s*(?:code|function|method|implementation|logic|imports)\s+(?:remains?|stays?|is|are)\s+(?:the same|unchanged)\s*[)\]]?\s*(?:\.{1,3}|…)?$/i,
   /^(?:\.{3}|…)\s*same as before\s*(?:\.{3}|…)$/i,
 ];
 
@@ -534,6 +537,7 @@ const LINT_ESCAPE_EXTENSIONS = [
   ...JAVASCRIPT_EXTENSIONS, 'py', 'go', 'java', 'kt', 'kts', 'cs', 'rb', 'swift', 'rs', 'php',
 ];
 const PHP_BLANKET_IGNORE = /^(?:phpcs:(?:disable|ignore)(?:\s+--.*)?$|phpcs:ignoreFile\b|@phpstan-ignore-(?:next-)?line\b)/;
+const OTHER_BARE_DISABLE = /^(?:biome-ignore(?:-all|-start)?\s+lint\s*:|oxlint-disable(?:-(?:next-)?line)?(?:\s+--.*)?$|deno-lint-ignore(?:-file)?\s*$)/;
 const ESLINT_BARE_DISABLE = /^eslint-disable(?:-(?:next-)?line)?(?:\s+--.*)?$/;
 const PYTHON_BARE_LINT_DISABLE = /^(?:noqa(?:\s*:)?\s*$|pylint:\s*disable\s*=\s*all(?:\s|$|,))/i;
 const PYTHON_FILE_NOQA = /^\s*#\s*(?:flake8|ruff):\s*noqa\s*$/i;
@@ -562,6 +566,7 @@ const HISTORY_NEXT_WORDS = [
   'redundant', 'old',
 ];
 const HISTORY_ACTION_NOUNS = ['handling', 'logging', 'checking', 'caching', 'parsing', 'rendering', 'tracking', 'limiting', 'testing'];
+const HISTORY_ADDED_OR_REMOVED = /^(?:added|removed)\s+(?:[a-z][\w-]*\s+)?(?:checks?|validation|guards?|try\/catch|fallbacks?)(?:\s*[.)!]?\s*$|\s+for\b)/i;
 
 // Pointer comments copied from a chat answer mark which line to edit (#746).
 // ASCII arrows require whitespace before the keyword so channel receives such as `<-updated` stay quiet.
@@ -591,13 +596,15 @@ const CHAT_REPLY = new RegExp(
 // After `Sure,` it is always a reply. Without it, the words have to end the line or lead to a colon,
 // so `Here is the commit message parser` is prose.
 const COMMIT_MESSAGE_INTRO = /^(?:sure[,!]\s+here(?:[’']s| is) (?:the|a) commit message\b|here(?:[’']s| is) (?:the|a) commit message(?:\s*$|\b[^.:]*:))/i;
+const SUGGESTED_COMMIT = /^(?:based on the changes,\s+)?here(?:[’']s| is) (?:(?:a|the) (?:concise |suggested )?|your )commit message(?:\s*$|\s*:)/i;
+const PR_INTRO = /^(?:sure[,!]\s+)?here(?:[’']s| is) (?:the|a) (?:pull request|PR) (?:title and )?description(?:\s*$|\s*:)/i;
 
 const DISCLAIMERS = [
   /\bin a real(?:[- ]world)? (?:app|application|project|scenario|system|implementation)\b/i,
   /\bfor (?:demo|demonstration|illustration|illustrative|example) purposes\b/i,
   /\bthis is a (?:simplified|basic|simple|naive) (?:version(?! file\b)|implementation|example)\b/i,
   /\byou (?:may|might) want to (?:add|harden|replace)\b/i,
-  /\bin (?:a )?production(?: (?:app|application|environment))?,? you (?:would|should|might)\b/i,
+  /\bin (?:a )?production(?: (?:app|application|environment))?,? you(?:['\u2019]d| (?:would|should|might)|(?:['\u2019]ll| will)(?!\s+(?:see|get|find|notice)\b))\b/i,
 ];
 // A test file labels its fake with these words, which is why the rule skips them there.
 // In the middle of a sentence they can describe real behavior, e.g. "if this is a mock location".
@@ -1019,10 +1026,15 @@ function isWrappedSecretFallback(ctx) {
 // Text symbols count only when explicitly followed by the emoji variation selector.
 const EMOJI = /(?:\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u;
 const EMOJI_AT_START = new RegExp(`^${EMOJI.source}`, 'u');
-const LOG_CALL = /\b(?:console\.(?:log|info|warn|error|debug)\s*\(|(?:logger|logging|log)\.\w+\s*\(|Console\.Write(?:Line)?\s*\(|fmt\.Print\w*\s*\(|e?println!\s*\(|println\s*\(|print\s*\(|System\.out\.printf\s*\()/gi;
+const LOG_CALL = /\b(?:console\.(?:log|info|warn|error|debug)\s*\(|_?(?:logger|logging|log)\.\w+\s*\(|Console\.Write(?:Line)?\s*\(|fmt\.Print\w*\s*\(|e?println!\s*\(|println\s*\(|print\s*\(|System\.out\.printf\s*\()/gi;
 // Ruby and PHP print without parentheses. `echo` counts only in PHP: a shell script talks to the
 // person who runs it, and there an emoji is not a log line.
 const LOG_STATEMENT_BY_EXTENSION = {
+  dart: /\bdebugPrint\s*\(/g,
+  swift: /\b(?:NSLog|os_log)\s*\(/g,
+  m: /\b(?:NSLog|os_log)\s*\(/g,
+  mm: /\b(?:NSLog|os_log)\s*\(/g,
+  cs: /\bDebug\.(?:Log\w*|WriteLine)\s*\(/g,
   rb: /\b(?:puts(?:\s*\(|\s+['"`])|logger\.\w+\s+['"`])/g,
   php: /\b(?:echo(?:\s*\(|\s+['"`])|error_log\s*\()/gi,
   rs: /\b(?:trace|debug|info|warn|error)!\s*\(/g,
@@ -1083,6 +1095,43 @@ const BUZZWORDS = [
   /\bnavigat(?:e|ing) the complexities\b/i,
 ];
 
+const BUZZWORD_NAME_SEGMENT = '[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*';
+const BUZZWORD_LINK_NAME = new RegExp(
+  `\\[@?${BUZZWORD_NAME_SEGMENT}(?:\\/${BUZZWORD_NAME_SEGMENT})+\\]\\((?:https?:\\/\\/|www\\.)[^\\s)>\\]]+\\)`,
+  'gi',
+);
+const BUZZWORD_BACKTICK_NAME = new RegExp(
+  `\`@?${BUZZWORD_NAME_SEGMENT}(?:\\/${BUZZWORD_NAME_SEGMENT})+\``,
+  'g',
+);
+const BUZZWORD_URL = /(?:https?:\/\/|www\.)[^\s)>\]]+/gi;
+const BUZZWORD_SLASH_NAME = new RegExp(
+  `(?<![\\w.-])@?${BUZZWORD_NAME_SEGMENT}(?:\\/${BUZZWORD_NAME_SEGMENT})+`,
+  'g',
+);
+const PLAIN_PROSE_PAIR = /^[A-Za-z]+\/[A-Za-z]+$/;
+const HYPHENATED_BUZZWORD = /^(?:game-changer|ever-evolving|cutting-edge)$/i;
+
+function stripBuzzwordAddressesAndNames(text) {
+  return text
+    .replace(BUZZWORD_LINK_NAME, ' ')
+    .replace(BUZZWORD_BACKTICK_NAME, ' ')
+    .replace(BUZZWORD_URL, ' ')
+    .replace(BUZZWORD_SLASH_NAME, (token) => {
+      if (token.startsWith('@') || token.indexOf('/') !== token.lastIndexOf('/')) {
+        return ' ';
+      }
+      if (PLAIN_PROSE_PAIR.test(token)) {
+        return token;
+      }
+      const [left, right] = token.split('/');
+      if (HYPHENATED_BUZZWORD.test(left) || HYPHENATED_BUZZWORD.test(right)) {
+        return token;
+      }
+      return ' ';
+    });
+}
+
 // In JavaScript, a catch without a binding can discard the error on purpose.
 const EMPTY_CATCH_SAME_LINE = /(?<!\.\s*)\bcatch\s*\(([^)]*)\)\s*\{\s*\}/;
 const CATCH_OPENS_BLOCK = /(?<!\.\s*)\bcatch\s*\(([^)]*)\)\s*\{\s*$/;
@@ -1128,9 +1177,13 @@ const NEXT_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*catch\b/;
 const AI_TOOL_NAME = String.raw`(?:github copilot|claude|copilot|cursor|chatgpt|openai|gemini|codeium|windsurf|devin(?: ai|-ai-integration))`;
 const AI_MODEL_WORDS = String.raw`(?:\s+(?:code|codex|agent|ai|assist|chat|autofix|fable|opus|sonnet|haiku|instant|pro|flash|v?\d+(?:\.\d+)*o?))*(?:\s+powered by ai)?(?:\s+\((?:anthropic|openai|[\d.]+[km] context)\))?`;
 const AI_ATTRIBUTION = [
-  new RegExp(String.raw`^co-authored-by:\s*${AI_TOOL_NAME}${AI_MODEL_WORDS}\s*(?:<|$)`, 'i'),
-  /^co-authored-by:[^<]*<(?:no-?reply@(?:anthropic|openai|cursor|codeium|windsurf)\.(?:com|ai)|cursoragent@cursor\.com|codex@openai\.com)>/i,
-  /^co-authored-by:[^<]*\b(?:claude|copilot|cursor|chatgpt|openai|codex|gemini|codeium|windsurf|devin)(?:-[\w-]{0,40})?\[bot\]/i,
+  new RegExp(String.raw`^(?:co-authored-by|assisted-by):\s*${AI_TOOL_NAME}(?::[\w.-]+|${AI_MODEL_WORDS})\s*(?:<|$)`, 'i'),
+  // `Claude:model` can only be a tool, so other tools may follow it. `Claude (model)` has to end the line,
+  // because a person can have a word in brackets before the address.
+  new RegExp(String.raw`^assisted-by:\s*(?:${AI_TOOL_NAME}|aider|amp|warp|oz)\s*:\s*[\w.-]+(?=\s|<|$)`, 'i'),
+  new RegExp(String.raw`^assisted-by:\s*${AI_TOOL_NAME}\s+\([\w.-]+\)\s*$`, 'i'),
+  /^(?:co-authored-by|assisted-by):[^<]*<(?:no-?reply@(?:anthropic|openai|cursor|codeium|windsurf)\.(?:com|ai)|cursoragent@cursor\.com|codex@openai\.com|aider@aider\.chat|amp@ampcode\.com|(?:oz-)?agent@warp\.dev)>/i,
+  /^(?:co-authored-by|assisted-by):[^<]*\b(?:claude|copilot|cursor|chatgpt|openai|codex|gemini|codeium|windsurf|devin|google-labs-jules)(?:-[\w-]{0,40})?\[bot\]/i,
   /\bgenerated (?:with|by) \[?(?:claude|chatgpt|copilot|cursor|gemini|codex|windsurf)/i,
   /^(?:created|written|authored|powered) (?:with|by) \[?(?:claude|chatgpt|copilot|cursor|gemini|codex)/i,
 ];
@@ -1294,7 +1347,7 @@ function isHistoryComment(comment) {
   if (/^(?:modified|changed|replaced)\s+from:?\s+<?https?:\/\/[^\s/]\S*(?!\S)(?!\s+to\s+<?https?:)/i.test(comment)) {
     return false;
   }
-  if (/^new:/i.test(comment) || HISTORY_CHANGE.test(comment) || HISTORY_SWAP.test(comment)) {
+  if (/^new:/i.test(comment) || HISTORY_CHANGE.test(comment) || HISTORY_SWAP.test(comment) || HISTORY_ADDED_OR_REMOVED.test(comment)) {
     return true;
   }
   const match = HISTORY_VERB.exec(comment);
@@ -1835,7 +1888,7 @@ function isLintEscape(ctx) {
     return ctx.comment !== null && PHP_BLANKET_IGNORE.test(ctx.comment);
   }
   if (JAVASCRIPT_EXTENSIONS.includes(ext)) {
-    return ctx.comment !== null && ESLINT_BARE_DISABLE.test(ctx.comment);
+    return ctx.comment !== null && (ESLINT_BARE_DISABLE.test(ctx.comment) || OTHER_BARE_DISABLE.test(ctx.comment));
   }
   if (ext === 'py') {
     return hasPythonSuppression(ctx, PYTHON_BARE_LINT_DISABLE)
@@ -1869,7 +1922,7 @@ function isLintEscape(ctx) {
   return JVM_SUPPRESS_ALL.test(code);
 }
 
-const FOCUSED_CALL = /(?<![\p{ID_Continue}$\u200c\u200d])(?:(?:test\s*\.\s*describe|describe|it|test|context|suite)(?:\s*\.\s*(?:concurrent|serial|parallel))*\s*\.\s*only(?:\s*\.\s*each)?|(fit|fdescribe))\s*\(/gu;
+const FOCUSED_CALL = /(?<![\p{ID_Continue}$\u200c\u200d])(?:(?:Deno\s*\.\s*test|test\s*\.\s*describe|describe|it|test|context|suite|specify)(?:\s*\.\s*(?:concurrent|serial|parallel))*\s*\.\s*only(?:\s*\.\s*each)?|(fit|fdescribe))\s*\(/gu;
 // `{ only: true }` as the first argument or right after the name of the test, so an object in the
 // test body does not count.
 const FOCUSED_OPTION = /(?<![\p{ID_Continue}$\u200c\u200d.#])(?:Deno\s*\.\s*test|it|test|describe|suite)\s*\(\s*(?:(?:""|[\w$.]+)\s*,\s*)?\{[^{}]*\bonly\s*:\s*true\b/u;
@@ -1883,8 +1936,8 @@ function isJasmineFocus(code, match) {
   return startsStatement && (after === '' || after.startsWith('""'));
 }
 
-const RSPEC_FOCUSED = /^\s*(?:RSpec\.)?f(?:it|describe|context|specify|example)(?=\s|\(|\{)(?!\s*=)/;
-const RSPEC_EXAMPLE = /^\s*(?:RSpec\.)?(?:it|describe|context|specify|example)(?=\s|\()(?!\s*=)/;
+const RSPEC_FOCUSED = /^\s*(?:RSpec\.)?f(?:it|describe|context|specify|example|feature|scenario)(?=\s|\(|\{)(?!\s*=)/;
+const RSPEC_EXAMPLE = /^\s*(?:RSpec\.)?(?:it|describe|context|specify|example|feature|scenario)(?=\s|\()(?!\s*=)/;
 const RSPEC_FOCUS_TAG = /(?:^|[,(])\s*(?::focus(?:\s*=>\s*true)?|focus:\s*true)\s*(?=[,)]|$)/;
 const GINKGO_FOCUSED = /(?:^|(?<!:)=|[,;{(])\s*(?:ginkgo\.)?F(?:It|Describe|Context|When|Specify|Entry|DescribeTable)\s*\(/;
 
@@ -1955,7 +2008,11 @@ export const RULES = [
     scope: 'line',
     message: 'Edit or conflict marker left in the file.',
     appliesTo: (file) => isCodeFile(file) && !file.isTest && !file.isFixture,
-    check: (ctx) => !ctx.isMarkup && EDIT_MARKER.test(ctx.text),
+    check: (ctx) => !ctx.isMarkup && (
+      EDIT_MARKER.test(ctx.text) ||
+      ctx.text === '+++++++ REPLACE' ||
+      (ctx.text === '------- SEARCH' && ctx.file.style !== 'dash')
+    ),
   },
   {
     id: 'source-code-fence',
@@ -2299,7 +2356,7 @@ export const RULES = [
     appliesTo: () => true,
     check: (ctx) => {
       const text = ctx.file.style === 'text' ? ctx.text : ctx.comment;
-      return text !== null && matchesAny(text, BUZZWORDS);
+      return text !== null && matchesAny(text, BUZZWORDS) && matchesAny(stripBuzzwordAddressesAndNames(text), BUZZWORDS);
     },
   },
   {
@@ -2311,7 +2368,7 @@ export const RULES = [
     appliesTo: () => false,
     check: (ctx) => {
       const line = ctx.text.trimStart();
-      return CHAT_REPLY.test(line) || COMMIT_MESSAGE_INTRO.test(line);
+      return CHAT_REPLY.test(line) || COMMIT_MESSAGE_INTRO.test(line) || SUGGESTED_COMMIT.test(line) || PR_INTRO.test(line);
     },
   },
   {

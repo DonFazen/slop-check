@@ -119,13 +119,13 @@ explaining why the error is ignored. These are usually deliberate choices.
 High. On by default.
 
 Catches `describe.only()`, `it.only()`, `test.only()`, `context.only()`,
-`suite.only()`, `test.describe.only()`, `fit()`, `fdescribe()`, and the
+`suite.only()`, `specify.only()`, `test.describe.only()`, `Deno.test.only()`, `fit()`, `fdescribe()`, and the
 `{ only: true }` test option on `it`, `test`, `describe`, `suite` and
 `Deno.test` in JavaScript and TypeScript test files.
 
 In Ruby test files, the rule catches RSpec blocks starting with `fit`, `fdescribe`,
-`fcontext`, `fspecify` or `fexample`. It also catches `:focus` and `focus: true`
-on `it`, `describe`, `context`, `specify` and `example`, with or without `RSpec.`
+`fcontext`, `fspecify`, `fexample`, `ffeature` or `fscenario`. It also catches `:focus` and `focus: true`
+on `it`, `describe`, `context`, `specify`, `example`, `feature` and `scenario`, with or without `RSpec.`
 in front, as in `RSpec.describe Cart, :focus do`. RSpec's
 `config.filter_run_when_matching :focus` is fine.
 
@@ -164,8 +164,10 @@ people write those on purpose for methods that must never run. Rust `unimplement
 and calls inside `#[cfg(test)]` modules are also left alone.
 
 Also flags notes like `// error handling omitted for brevity`, `// imports elided
-for clarity`, `// (code unchanged)`, `// implementation same as above` and
-`// ... same as before ...`. These phrases are fine in documentation examples.
+for clarity`, `// (code unchanged)`, `// (rest unchanged)`, `// ... rest unchanged`,
+`// Remaining code remains unchanged`, `// Other methods remain the same`,
+`// implementation same as above` and `// ... same as before ...`. These phrases are
+fine in documentation examples.
 A sentence like `// The order is the same as before the sort`, or a prose
 continuation like `// ... other props are passed through`, stays quiet.
 
@@ -211,6 +213,8 @@ High. On by default. Skips test files, fixture files, Markdown and the page part
 
 Catches edit blocks and unresolved Git conflict markers left in a file:
 
+- Cline's `------- SEARCH` and `+++++++ REPLACE` on a line of their own.
+  In SQL, Lua and Haskell, `--` starts a comment, so only the replacement marker is flagged for this pair;
 - `<<<<<<<` or `>>>>>>>`, exactly seven, then a space and a word;
 - `*** Begin Patch`, `*** End Patch`, `*** Update File: `, `*** Add File: ` and `*** Delete File: `.
 
@@ -515,6 +519,10 @@ bare `# noqa` and `# pylint: disable=all` in Python, bare `//nolint` in Go,
 `@file:Suppress("ALL")` in Kotlin (also as one item of a list), and bare
 `#pragma warning disable` in C#.
 
+In JavaScript and TypeScript it also catches `// biome-ignore lint: reason` (also `biome-ignore-all` and
+`biome-ignore-start`), bare `// oxlint-disable` and bare `// deno-lint-ignore` or `// deno-lint-ignore-file`.
+`// biome-ignore lint/suspicious/noExplicitAny: reason` names a rule, so it is fine.
+
 In Python, a line containing only `# flake8: noqa` or `# ruff: noqa` silences
 checks for the whole file. Name the rule to skip, as in `# ruff: noqa: F401`.
 
@@ -569,8 +577,11 @@ URL follows `Modified from`, `Changed from` or `Replaced from` directly.
 Why: the next reader needs to know what the code does, not what it used to do.
 That history belongs in the commit message.
 
-The rule recognizes edit phrases such as `// Added error handling`, while leaving
-descriptions such as `// Fixed width string` and `// Modified UTF-8 encoding` alone.
+The rule recognizes edit phrases such as `// Added error handling`,
+`// Added null check`, `// Added validation`, `// Added try/catch`,
+`// Added input validation`, and `// Added fallback for ...`, while leaving
+descriptions such as `// Fixed width string`, `// Modified UTF-8 encoding`, and
+`// Added check digit is verified below` alone.
 
 ```js
 // Bad
@@ -752,7 +763,8 @@ Medium. On by default. Skips example, sample and demo folders.
 
 Catches comments such as `// In a real application you would ...`,
 `// For demonstration purposes`, `// This is a simplified version`,
-`// You may want to add ...`, `// In production you would ...`, `// In a production app, you should ...`
+`// You may want to add ...`, `// In production you would ...`, `// In production, you'd ...`,
+`// In production, you will ...`, `// In a production app, you should ...`, `// In a production app you'll ...`
 and `// In a production environment, you would ...`. `// You may want to
 call ...` without a word such as `add`, `harden` or `replace` is advice to the caller,
 so the rule skips it.
@@ -938,10 +950,10 @@ Low. On by default. Skips test files and YAML or TOML config.
 
 Catches an emoji at the start of a comment, or inside a logging call such as
 `console.log`/`info`/`warn`/`error`/`debug`, `logger.*`, `logging.*`, `log.*`
-(case-insensitive, e.g. `LOGGER.info` or `Log.d`), `print`, `println`,
-`fmt.Print*`, Go `slog.Debug`/`Info`/`Warn`/`Error` (also with `Context`), Rust `println!`/`eprintln!` and
+(in any case and with a leading underscore, e.g. `LOGGER.info`, `Log.d` or `_logger.LogInformation`), `print`, `println`,
+Dart `debugPrint`, `NSLog` and `os_log` in Swift and Objective-C, `fmt.Print*`, Go `slog.Debug`/`Info`/`Warn`/`Error` (also with `Context`), Rust `println!`/`eprintln!` and
 `trace!`/`debug!`/`info!`/`warn!`/`error!` (also as `log::info!` or `tracing::info!`),
-C# `Console.Write`/`Console.WriteLine`, Java `System.out.printf`, Ruby `puts` and
+C# `Console.Write`/`Console.WriteLine`/`Debug.WriteLine` and Unity `Debug.Log*`, Java `System.out.printf`, Ruby `puts` and
 `logger.*`, or PHP `echo` (with or without parentheses) and `error_log`.
 
 Why: emoji in logs break log search and look out of place in production output.
@@ -972,6 +984,11 @@ and "navigate the complexities".
 
 Why: plain words are clearer and do not read like a brochure.
 
+Words inside a web address or a slash-separated package or repository name such
+as `@supercharge/promise-pool` or `supercharge/redis-github-action` are ignored,
+while plain prose pairs such as `fast/seamless` and ordinary sentences remain
+checked.
+
 ```text
 Bad:  feat: supercharge user caching
 Good: feat: cache users for 5 minutes
@@ -997,11 +1014,12 @@ Good: // Retry once, then wait 5s
 
 ## chat-reply-commit
 
-Medium. On by default. Reads commit messages only.
+Medium. On by default. Reads commit messages and pull request text.
 
 Catches the same line openings as [chat-reply-markdown](#chat-reply-markdown),
-plus introductions such as `Here is the commit message` and
-`Sure, here's a commit message`.
+plus introductions such as `Here is the commit message`,
+`Here's a concise commit message:`, `Based on the changes, here's a commit message:`,
+`Sure, here's a commit message` and `Here's a pull request description:`.
 
 Why: A pasted reply can bury the subject in a chat transcript. Keep the subject
 and explanation when pasting a suggested message.
@@ -1027,8 +1045,11 @@ Ordinary sentences starting with `Let me explain` or `I have added` are fine.
 High. **Off by default.**
 
 Catches tool credit in commit messages, such as `Co-Authored-By: Claude`,
-`Generated with Claude Code`, or Copilot, Cursor and ChatGPT credit lines.
-A human co-author whose name or email domain happens to contain a tool name is left alone.
+`Assisted-by: Claude:claude-opus-4`, `Generated with Claude Code`, or credit lines
+from Copilot, Cursor, ChatGPT, Aider (`aider@aider.chat`), Amp (`amp@ampcode.com`),
+Warp (`agent@warp.dev`, `oz-agent@warp.dev`), and `google-labs-jules[bot]`.
+A human contributor whose name or email domain happens to match (`Co-authored-by: Amp <amp@example.com>`,
+`Assisted-by: Claude Martin <claude@example.org>`) is left alone.
 
 Why it is off: many teams require this disclosure, and that is a fair policy.
 Turn it on only if your team has decided commits carry no tool credit.

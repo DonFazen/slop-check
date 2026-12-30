@@ -130,6 +130,13 @@ test('ai-attribution flags tool credit when enabled', () => {
     'Co-authored-by: Gemini 2.5 Pro <noreply@google.com>',
     'Co-authored-by: OpenAI Codex <codex@openai.com>',
     'Co-authored-by: Claude',
+    'Co-authored-by: aider (gpt-4o) <aider@aider.chat>',
+    'Co-authored-by: Amp <amp@ampcode.com>',
+    'Co-Authored-By: Warp <agent@warp.dev>',
+    'Co-authored-by: Oz <oz-agent@warp.dev>',
+    'Co-authored-by: google-labs-jules[bot]',
+    'Assisted-by: Claude:claude-opus-4',
+    'Assisted-by: aider:gpt-4o',
   ]) {
     assert.deepEqual(ruleIds(`feat: a\n\n${trailer}`, ALL_RULES), ['ai-attribution'], trailer);
   }
@@ -141,6 +148,10 @@ test('ai-attribution leaves human co-authors alone', () => {
     'Co-authored-by: Kapishan Yogarasa <240426761+kapishan-2005@users.noreply.github.com>',
     'Co-authored-by: Devin Moreno <devin.moreno@example.com>',
     'Co-authored-by: Claude Martin <claude.martin@example.fr>',
+    'Assisted-by: Claude Martin <claude@example.org>',
+    'Co-authored-by: Amp <amp@example.com>',
+    'Co-authored-by: Aider <aider@example.org>',
+    'Co-authored-by: Jules <jules@example.org>',
     'Co-authored-by: Ana Silva <ana@cursor.example>',
     'Co-authored-by: Jane Doe <jane@anthropic.com>',
     'Co-authored-by: Priya Shah <priya@cursor.com>',
@@ -252,4 +263,82 @@ test('pull request text skips closed details blocks only when asked (#686)', () 
     checkPullRequestText(outside, DEFAULT_RULES, 'pull request description', null, [], { skipClosedDetails: true }).length,
     1,
   );
+});
+
+test('tool addresses and explicit assistance trailers', () => {
+  for (const text of ['Co-authored-by: aider (gpt-4o) <aider@aider.chat>', 'Co-authored-by: Amp <amp@ampcode.com>',
+    'Co-Authored-By: Warp <agent@warp.dev>', 'Co-Authored-By: Oz <oz-agent@warp.dev>',
+    'Co-authored-by: google-labs-jules[bot]', 'Assisted-by: Claude:claude-opus-4']) {
+    assert.deepEqual(ruleIds(text, ALL_RULES), ['ai-attribution']);
+    assert.deepEqual(ruleIds(text, DEFAULT_RULES), []);
+  }
+  for (const text of ['Assisted-by: Claude Martin <claude@example.org>', 'Co-authored-by: Amp <amp@example.org>']) {
+    assert.deepEqual(ruleIds(text, ALL_RULES), []);
+  }
+});
+
+test('suggested commit introductions and ordinary prose', () => {
+  for (const text of ["Here's a concise commit message:", 'Here is a suggested commit message:', "Here's your commit message:", "Based on the changes, here's a commit message:"]) {
+    assert.deepEqual(ruleIds(text, DEFAULT_RULES), ['chat-reply-commit']);
+  }
+  for (const text of ['Here is a commit message linter.', 'Let me explain', "> Here's your commit message:", "Revert \"Here's your commit message\""]) {
+    assert.deepEqual(ruleIds(text, DEFAULT_RULES), []);
+  }
+});
+
+test('pull request introductions in commits and descriptions', () => {
+  for (const text of ["Here's a pull request description:", 'Here is the PR title and description:', "Sure, here's the PR description:"]) {
+    assert.deepEqual(ruleIds(text, DEFAULT_RULES), ['chat-reply-commit']);
+    assert.equal(checkPullRequestText(text, DEFAULT_RULES, 'description').length, 1);
+  }
+  for (const text of ['Here is the PR that added this.', 'Here is the description of the bug:', "> Here's a pull request description:"]) {
+    assert.deepEqual(ruleIds(text, DEFAULT_RULES), []);
+  }
+});
+
+test('buzzword ignores package names, repo names and URLs in commits and PR descriptions (#870)', () => {
+  assert.deepEqual(
+    ruleIds('chore(deps): bump @supercharge/promise-pool to 3.0.0\n\nSee https://github.com/supercharge/redis-github-action.', DEFAULT_RULES),
+    [],
+  );
+  assert.deepEqual(
+    ruleIds('feat: supercharge @supercharge/promise-pool usage', DEFAULT_RULES),
+    ['buzzword'],
+  );
+  assert.deepEqual(
+    checkPullRequestText(
+      'Bumps [@supercharge/promise-pool](https://github.com/supercharge/promise-pool) and supercharge/redis-github-action from 1.0 to 2.0.',
+      DEFAULT_RULES,
+      'pull request description',
+      null,
+      [],
+      { skipClosedDetails: true },
+    ),
+    [],
+  );
+  assert.equal(
+    checkPullRequestText(
+      'Bumps @supercharge/promise-pool to supercharge the queue.',
+      DEFAULT_RULES,
+      'pull request description',
+      null,
+      [],
+      { skipClosedDetails: true },
+    ).length,
+    1,
+  );
+});
+
+test('Assisted-by names a tool with a model, and a person stays quiet (#979)', () => {
+  for (const text of ['Assisted-by: Claude:claude-opus-4 coccinelle sparse', 'Assisted-by: Claude (claude-opus-4)', 'Assisted-by: Claude Code <noreply@anthropic.com>']) {
+    assert.deepEqual(ruleIds(text, ALL_RULES), ['ai-attribution'], text);
+  }
+  assert.deepEqual(ruleIds('Assisted-by: Claude (reviewer) <claude@example.org>', ALL_RULES), []);
+});
+
+test('a very long line in a pull request is read quickly by buzzword (#870)', () => {
+  const text = `We supercharge ${'a'.repeat(60000)} and ${'a.'.repeat(30000)}`;
+  const start = performance.now();
+  assert.equal(checkPullRequestText(text, new Set(['buzzword']), 'pull request description').length, 1);
+  assert.ok(performance.now() - start < 1000);
 });

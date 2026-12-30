@@ -75,9 +75,18 @@ describe('placeholder-code', () => {
     assertFlags('placeholder-code', 'a.js', '// ... same as before ...');
     assertFlags('placeholder-code', 'a.py', '# logic remains the same');
     assertFlags('placeholder-code', 'a.ts', '/* validation elided for clarity */');
+    assertFlags('placeholder-code', 'a.js', '// Remaining code remains unchanged');
+    assertFlags('placeholder-code', 'a.js', '// ... all other code remains unchanged');
+    assertFlags('placeholder-code', 'a.js', '// ... rest unchanged');
+    assertFlags('placeholder-code', 'a.js', '// (rest unchanged)');
+    assertFlags('placeholder-code', 'a.js', '// Other methods remain the same');
     assertClean('placeholder-code', 'a.js', '// The order is the same as before the sort');
     assertClean('placeholder-code', 'a.js', '// logic unchanged after renaming this variable');
     assertClean('placeholder-code', 'a.js', '// same as before');
+    assertClean('placeholder-code', 'a.js', '// Other methods remain the same after a resize, only draw() differs');
+    assertClean('placeholder-code', 'a.ts', '/** (rest unchanged) */');
+    assertClean('placeholder-code', 'a.rs', '/// Remaining code remains unchanged');
+    assertClean('placeholder-code', 'a.rs', '/// Other methods remain the same');
   });
   test('leaves abbreviated sample code in documentation alone', () => {
     assertClean('placeholder-code', 'a.rs', '/// Error handling omitted for brevity');
@@ -185,6 +194,22 @@ describe('placeholder-code', () => {
 });
 
 describe('edit-marker', () => {
+  test('matches complete Cline markers unless the search line is a comment', () => {
+    assertFlags('edit-marker', 'src/a.js', '------- SEARCH');
+    assertFlags('edit-marker', 'src/a.js', '+++++++ REPLACE');
+    for (const ext of ['sql', 'lua', 'hs']) {
+      assertClean('edit-marker', `src/a.${ext}`, '------- SEARCH');
+      assertFlags('edit-marker', `src/a.${ext}`, '+++++++ REPLACE');
+    }
+    for (const line of ['-------', '-------- SEARCH', '------- SEARCH -------', '// ------- SEARCH -------', '+++++++ REPLACEMENT']) {
+      assertClean('edit-marker', 'src/a.js', line);
+    }
+    for (const file of ['test/a.js', 'test/fixtures/a.js', 'README.md']) {
+      assertClean('edit-marker', file, '------- SEARCH');
+      assertClean('edit-marker', file, '+++++++ REPLACE');
+    }
+  });
+
   test('flags edit blocks and conflict markers in code files', () => {
     for (const line of [
       '<<<<<<< SEARCH',
@@ -982,6 +1007,13 @@ describe('change-history-comment', () => {
     assertClean('change-history-comment', 'a.js', '// Fixed string length for the id column');
     assertFlags('change-history-comment', 'a.js', '// Added rate limiting');
     assertFlags('change-history-comment', 'a.js', '// Added unit testing');
+    assertFlags('change-history-comment', 'a.js', '// Added null check');
+    assertFlags('change-history-comment', 'a.js', '// Added validation');
+    assertFlags('change-history-comment', 'a.js', '// Added try/catch');
+    assertFlags('change-history-comment', 'a.js', '// Added input validation');
+    assertFlags('change-history-comment', 'a.js', '// Added fallback for timeouts');
+    assertFlags('change-history-comment', 'a.js', '// Removed guard');
+    assertClean('change-history-comment', 'a.js', '// Added check digit is verified below');
     assertClean('change-history-comment', 'a.js', '// Fixed width string');
     assertClean('change-history-comment', 'a.js', '// Fixed value referencing the table');
     assertClean('change-history-comment', 'a.js', '// Modified UTF-8 encoding');
@@ -1111,7 +1143,14 @@ describe('disclaimer-comment', () => {
     assertFlags('disclaimer-comment', 'a.js', '// In a production app, you should hash this');
     assertFlags('disclaimer-comment', 'a.js', '// In a production environment, you would use a database');
     assertFlags('disclaimer-comment', 'a.js', '// In production, you would use a database');
+    assertFlags('disclaimer-comment', 'a.js', "// In production, you'd want to hash this");
+    assertFlags('disclaimer-comment', 'a.js', '// In production, you\u2019d want to hash this');
+    assertFlags('disclaimer-comment', 'a.js', "// In a production app you'll need Redis");
+    assertFlags('disclaimer-comment', 'a.js', '// In a production app you\u2019ll need Redis');
+    assertFlags('disclaimer-comment', 'a.js', '// In production, you will want a rate limit');
     assertClean('disclaimer-comment', 'a.js', '// Also set in a production environment');
+    assertClean('disclaimer-comment', 'a.js', '// Without this you would need to restart');
+    assertClean('disclaimer-comment', 'a.js', '// In production you can see these logs');
   });
   test('only reads mock and placeholder disclaimers at the start or after a label (#490)', () => {
     assertClean('disclaimer-comment', 'a.js', '// A null token means this is a mock tag');
@@ -1369,8 +1408,15 @@ describe('emoji-in-code', () => {
     assertFlags('emoji-in-code', 'index.php', 'error_log("🚀 start");');
     assertFlags('emoji-in-code', 'app.rb', 'logger.info "🚀 start"');
     assertFlags('emoji-in-code', 'app.rb', "Rails.logger.warn '🚀 slow'");
+    assertFlags('emoji-in-code', 'a.dart', "debugPrint('✅ saved');");
+    assertFlags('emoji-in-code', 'a.swift', 'NSLog("✅ saved")');
+    assertFlags('emoji-in-code', 'a.swift', 'os_log("✅ saved")');
+    assertFlags('emoji-in-code', 'a.cs', 'Debug.Log("✅ saved");');
+    assertFlags('emoji-in-code', 'a.cs', 'Debug.WriteLine("✅ saved");');
+    assertFlags('emoji-in-code', 'a.cs', '_logger.LogInformation("✅ saved");');
     assertClean('emoji-in-code', 'app.py', 'logging.info("starting")');
     assertClean('emoji-in-code', 'main.rs', 'let icon = "🚀";');
+    assertClean('emoji-in-code', 'a.js', 'openDialog("✅");');
     assertClean('emoji-in-code', 'main.go', 'icon := slog.String("icon", "🚀")');
     assertClean('emoji-in-code', 'app.js', 'const text = "info!(🚀)";');
     assertClean('emoji-in-code', 'deploy.sh', 'echo "🚀 Deploying"');
@@ -1405,6 +1451,18 @@ describe('buzzword', () => {
   test('leaves normal prose and names alone (calibration)', () => {
     assertClean('buzzword', 'a.js', ' * work seamlessly within Express.');
     assertClean('buzzword', 'README.md', '- [Delve](https://github.com/derekparker/delve)');
+  });
+  test('ignores web addresses and slash-separated package or repo names while flagging prose (#870)', () => {
+    assertClean('buzzword', 'README.md', 'Install `@supercharge/promise-pool`.');
+    assertClean('buzzword', 'README.md', 'See [supercharge/redis-github-action](https://github.com/supercharge/redis-github-action).');
+    assertClean('buzzword', 'README.md', 'See [supercharge/core](https://github.com/supercharge/core).');
+    assertClean('buzzword', 'README.md', 'Check `supercharge/core` or https://example.com/delve-into/guide.');
+    assertClean('buzzword', 'pool.js', '// Uses @supercharge/promise-pool to limit requests.');
+    assertFlags('buzzword', 'pool.js', '// We supercharge the queue.');
+    assertFlags('buzzword', 'README.md', 'A fast/cutting-edge cache.');
+    assertFlags('buzzword', 'README.md', 'It offers fast/tapestry prose.');
+    assertFlags('buzzword', 'README.md', 'Use supercharge/redis-github-action to supercharge jobs.');
+    assertClean('buzzword', 'README.md', 'It offers fast/seamless syncing.');
   });
 });
 
@@ -2609,4 +2667,81 @@ test('expected exceptions in Java and PHP tests (#666)', () => {
     assert.ok(flagged('src/test/java/CartTest.java', call), call);
   }
   assertFlags('empty-catch', 'src/test/java/CartTest.java', '} catch (Exception unexpected) {}');
+});
+
+test('focus in Deno and Mocha tests', () => {
+  assertFlags('focused-test', 'cart_test.ts', "Deno.test.only('adds', check);");
+  assertFlags('focused-test', 'cart.test.js', "specify.only('adds', check);");
+  assertClean('focused-test', 'cart.test.js', "obj.specify.only('adds', check);");
+  assertClean('focused-test', 'cart_test.ts', "Deno.test('adds', check);");
+  assertClean('focused-test', 'cart_test.ts', 'const text = "Deno.test.only(1)";');
+});
+
+test('Capybara focus forms and ordinary scenarios', () => {
+  const path = 'spec/login_spec.rb';
+  for (const text of ["ffeature 'login' do", "fscenario 'works' do", "scenario 'fails', :focus do", "feature 'login', focus: true do"]) {
+    assertFlags('focused-test', path, text);
+  }
+  for (const text of ["feature 'login' do", "scenario 'works' do", "xscenario 'works' do", 'ffeature = 1']) {
+    assertClean('focused-test', path, text);
+  }
+});
+
+test('short edit notes distinguish actions from descriptions', () => {
+  for (const text of ['Added null check', 'Added validation', 'Added try/catch', 'Added input validation', 'Removed guard for empty input', 'Removed fallback']) {
+    assertFlags('change-history-comment', 'a.js', '// ' + text);
+  }
+  for (const text of ['Added items stay in the queue until flush', 'Fixed width string', 'Modified UTF-8 encoding', 'Added check digit is verified below']) {
+    assertClean('change-history-comment', 'a.js', '// ' + text);
+  }
+});
+
+test('logging calls in Dart, Swift and C#', () => {
+  for (const [path, call] of [['a.dart', 'debugPrint'], ['a.swift', 'NSLog'], ['a.swift', 'os_log'],
+    ['a.cs', 'Debug.Log'], ['a.cs', 'Debug.WriteLine'], ['a.cs', '_logger.LogInformation']]) {
+    assertFlags('emoji-in-code', path, call + '("✅ saved");');
+    assertClean('emoji-in-code', path, 'const icon = "✅"; ' + call + '("saved");');
+  }
+  assertClean('emoji-in-code', 'a.cs', 'openDialog("✅");');
+});
+
+test('blanket linter suppressions require named rules', () => {
+  for (const text of ['biome-ignore-all lint: generated', 'biome-ignore lint: reason', 'biome-ignore-start lint: reason',
+    'oxlint-disable', 'deno-lint-ignore-file', 'deno-lint-ignore']) {
+    assertFlags('lint-escape', 'a.ts', '// ' + text);
+  }
+  for (const text of ['biome-ignore lint/suspicious/noExplicitAny: reason', 'biome-ignore lint/suspicious: reason',
+    'oxlint-disable no-console', 'deno-lint-ignore no-explicit-any']) {
+    assertClean('lint-escape', 'a.ts', '// ' + text);
+  }
+});
+
+test('edit notes take a hyphenated word and plural nouns (#973)', () => {
+  for (const text of ['Added rate-limit check', 'Added off-by-one guard', 'Removed fallbacks', 'Added checks for empty input']) {
+    assertFlags('change-history-comment', 'a.js', '// ' + text);
+  }
+});
+
+test('platform log calls count only in their own language (#977)', () => {
+  for (const [path, line] of [['a.cs', 'Debug.LogWarning("✅ saved");'], ['a.mm', 'NSLog(@"✅ saved");'], ['a.m', 'os_log(log, "✅ saved");'],
+    ['a.py', '_logger.info("✅ saved")'], ['a.cs', '_logger.LogError(ex, "✅ saved");']]) {
+    assertFlags('emoji-in-code', path, line);
+  }
+  for (const [path, line] of [['a.js', 'debug.login("✅");'], ['a.js', 'debugPrint("✅");'], ['a.cs', 'Debug.Assert(ok, "✅");']]) {
+    assertClean('emoji-in-code', path, line);
+  }
+});
+
+test('placeholder-code leaves a sentence about the same function alone (#975)', () => {
+  for (const text of ['function is the same', 'code is unchanged.', 'imports are unchanged']) {
+    assertClean('placeholder-code', 'a.js', '// ' + text);
+    assertFlags('placeholder-code', 'a.js', '// ... ' + text);
+  }
+  assertFlags('placeholder-code', 'a.js', '// implementation remains the same');
+});
+
+test('disclaimer-comment leaves a note about what production shows alone (#970)', () => {
+  assertClean('disclaimer-comment', 'a.js', '// In production, you will see this error when the key is missing');
+  assertClean('disclaimer-comment', 'a.js', "// In production you'll get a shorter message");
+  assertFlags('disclaimer-comment', 'a.js', '// In production, you will want a rate limit');
 });

@@ -34,6 +34,37 @@ test('finds comments after regex with quote characters', () => {
   );
 });
 
+test('quotes in Ruby regexes and character literals leave the next comment visible (#641)', () => {
+  for (const code of ['q = /"/', "s.scan(/'/)", "c = ?'", 'c = ?"', 're = %r{"}', String.raw`re = %r{a{2} \} # '}`]) {
+    assert.equal(getComment(`${code} # note`, 'hash', 'rb'), 'note', code);
+  }
+});
+
+test('quotes in Perl matches and both halves of a substitution leave the next comment visible (#641)', () => {
+  for (const ext of ['pl', 'pm']) {
+    for (const code of ['s/"//g;', "$s =~ /'/;", String.raw`$s =~ s/a\/b/' # text/g;`]) {
+      assert.equal(getComment(`${code} # note`, 'hash', ext), 'note', code);
+    }
+  }
+});
+
+test('quotes in Elixir regex sigils leave the next comment visible (#641)', () => {
+  for (const ext of ['ex', 'exs']) {
+    assert.equal(getComment("re = ~r/'/ # note", 'hash', ext), 'note');
+  }
+});
+
+test('hashes inside strings and regexes stay hidden, but division leaves comments visible (#641)', () => {
+  for (const [ext, name] of [['rb', 'x'], ['pl', '$x']]) {
+    assert.equal(getComment(`${name} = /a # b/`, 'hash', ext), null, ext);
+    assert.equal(getComment(`${name} = "a # b"`, 'hash', ext), null, ext);
+    assert.equal(getComment(`${name} / 2 # total / count`, 'hash', ext), 'total / count', ext);
+  }
+  assert.equal(getComment('x = %r{a # b}', 'hash', 'rb'), null);
+  assert.equal(getComment('$s/2 # total / count', 'hash', 'pl'), 'total / count');
+  assert.equal(getComment('s/a # b/c # d/g;', 'hash', 'pl'), null);
+});
+
 test('finds comments after regex passed to replace', () => {
   assert.equal(
     getComment(
@@ -1124,4 +1155,14 @@ test('code after a Lua or Haskell block comment is still checked, and a string g
   assert.deepEqual(check('a.hs', '{- note -} key = "your-api-key-here"'), ['1:placeholder-value']);
   assert.deepEqual(check('a.hs', '{-', 'note -} key = "your-api-key-here"'), ['2:placeholder-value']);
   assert.deepEqual(check('a.hs', 's = "one \\', '  \\{- two"', 'x = 1 -- Updated to use the new cache API'), ['3:change-history-comment']);
+});
+
+test('more regex forms in Perl and Ruby leave the next comment visible (#641)', () => {
+  for (const [line, extension] of [
+    [`if ($x =~ m/"/) { # note`, 'pl'], [`my $r = qr/'/; # note`, 'pl'], [`my @a = split /"/, $x; # note`, 'pm'],
+    [`parts = line.split /'/ # note`, 'rb'], [`when /"/ # note`, 'rb'], [`x = [:+, :/] # note and/or more`, 'rb'], [`alias_method :/, :div # note and/or more`, 'rb'],
+    [`my $half = $m/2; # note and/or more`, 'pl'], [`y = split / 2 # note and/or more`, 'rb'],
+  ]) {
+    assert.match(String(getComment(line, 'hash', extension)), /^note/, line);
+  }
 });
