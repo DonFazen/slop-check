@@ -55,6 +55,19 @@ test('check() reads the limits and the warnings of the config (#387)', (t) => {
   assert.deepEqual(check({ cwd: dir, mode: 'all', paths: ['none'] }).warnings.slice(1), ['paths selected no files to check']);
 });
 
+test('check() warns on an empty reversed range without warning on valid ranges or main (#980)', (t) => {
+  const dir = makeRepo(t);
+  git(dir, 'checkout', '-q', '-b', 'feat');
+  commitFile(dir, 'feat.js', 'debugger;\n');
+  git(dir, 'checkout', '-q', 'main');
+
+  assert.deepEqual(check({ cwd: dir, base: 'feat..main' }).warnings, [
+    '"main" holds no commits that "feat" lacks. Is the range in the right order?',
+  ]);
+  assert.deepEqual(check({ cwd: dir, base: 'main..feat' }).warnings, []);
+  assert.deepEqual(check({ cwd: dir }).warnings, []);
+});
+
 test('check() throws SlopCheckError for a broken config, a wrong option and a Git error (#387)', (t) => {
   const dir = makeRepo(t);
   const wrong = [

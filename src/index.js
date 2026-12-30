@@ -5,7 +5,7 @@ import { loadConfig, loadConfigIfInRepo } from './config.js';
 import { findRepoRoot, SlopCheckError } from './git.js';
 import { checkLimits } from './limits.js';
 import { jsonFields } from './report.js';
-import { runCheck } from './run.js';
+import { emptyRangeMessage, runCheck } from './run.js';
 
 const MODES = ['branch', 'staged', 'all', 'stdin'];
 const OPTIONS = ['cwd', 'mode', 'base', 'paths', 'diffText'];
@@ -50,6 +50,9 @@ function runWith(options) {
   const warnings = [...config.warnings, ...(result.notebookWarnings || [])];
   if (result.baseMissing) {
     warnings.push('no base branch found, so only uncommitted changes were checked');
+  }
+  if (result.emptyRange) {
+    warnings.push(emptyRangeMessage(result.emptyRange));
   }
   if (paths?.length > 0 && result.files === 0) {
     warnings.push('paths selected no files to check');
