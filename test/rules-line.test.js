@@ -2346,7 +2346,20 @@ test('restating-comment skips Ruby declaration docs but checks statements', () =
   for (const attr of ['attr_reader', 'attr_writer', 'attr_accessor']) {
     assert.ok(!flags('# User name', attr + ' :user_name'));
   }
+  for (const [comment, declaration] of [
+    ['# Save the user', 'private def save_user(user)'],
+    ['# Save the user', 'public def save_user(user)'],
+    ['# Save the user', 'protected def save_user(user)'],
+    ['# Save the user', 'module_function def save_user(user)'],
+    ['# Save the user', 'private_class_method def self.save_user(user)'],
+    ['# User name', 'private attr_reader :user_name'],
+    ['# User name', 'private attr_writer :user_name'],
+    ['# User name', 'private attr_accessor :user_name'],
+  ]) {
+    assert.ok(!flags(comment, declaration), declaration);
+  }
   assert.ok(flags('# Save the user', 'user.save'));
+  assert.ok(flags('# Private key', 'private_key = load_key'));
 });
 
 test('restating-comment leaves Python Sphinx attribute documentation alone (#651)', () => {

@@ -149,6 +149,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `restating-comment` skips Ruby documentation comments above visibility forms such as
+  `private def`, `module_function def` and `private attr_reader`
+
 - Source files saved as UTF-16 with a byte order mark are checked with `--all` and when they are untracked
   ([#587](https://github.com/tisankanj/slop-check/pull/587), [@surya57596](https://github.com/surya57596)).
 - `--stdin-filename` skips files that `.gitattributes` marks as generated or vendored
