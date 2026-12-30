@@ -803,6 +803,7 @@ is a diff with no changes and passes, so let the pipeline fail when the command 
 editor plugin or an agent hook that checks text before it is saved. The name picks the language, `ignore`
 patterns and `overrides`; the file does not need to exist, but its path must be inside the repository. It works with `--json`, `--fail-on` and
 `--max-score`, and cannot be combined with `--stdin`, `--staged`, `--all`, `--commit-msg` or a base.
+In a Git repository it skips paths marked `linguist-generated` or `linguist-vendored` in `.gitattributes`.
 Needs v1.11.0 or later.
 
 `--path` keeps only the files under the paths you give, in branch, `--staged` and `--all` mode. Paths are read

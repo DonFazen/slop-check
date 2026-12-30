@@ -169,11 +169,12 @@ export function runCheck(options) {
   // working folder against that same root, so running from a package subfolder still
   // selects its files; outside a repository the working folder is the best root we have.
   let scopeRoot = root;
+  let inRepo = true;
   if (isStdin || isStdinFile) {
     try {
       scopeRoot = findRepoRoot(options.cwd);
     } catch {
-      scopeRoot = options.cwd;
+      inRepo = false;
     }
   }
   const range = options.mode === 'branch' ? parseRange(options.ref) : null;
@@ -314,7 +315,7 @@ export function runCheck(options) {
 
   // A staged check scores the index and the Action or a range scores commits, so those copies
   // are read and not the files on disk. Both the header check and the rules need the text.
-  const marked = isStdin || isStdinFile ? new Map() : linguistIgnoredPaths(root, files.map(file => file.path), revision);
+  const marked = isStdin || !inRepo ? new Map() : linguistIgnoredPaths(scopeRoot, files.map(file => file.path), revision);
   files = files.filter(file => !marked.has(file.path));
   const sourcePaths = files.map((file) => file.path).filter((path) =>
     !isNotebook(path) && (revision || (options.mode === 'branch' && sparse.has(path))));
