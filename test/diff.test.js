@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDiff } from '../src/diff.js';
+import { parseDiff, parseDiffWithBinary } from '../src/diff.js';
 
 function fileDiff(path, hunks) {
   return [
@@ -275,10 +275,110 @@ test('keeps an emoji in a quoted path when git does not escape it', () => {
   assert.deepEqual(parseDiff(diff).map((file) => file.path), ['q"\u{1F600}.js']);
 });
 
+test('parseDiffWithBinary records binary paths without duplicating or mistaking hunks', () => {
+  const diff = [
+    'diff --git a/a and b.js b/a and b.js',
+    'Binary files a/a and b.js and b/a and b.js differ',
+    'diff --git a/my file.js b/my file.js',
+    'new file mode 100644',
+    'Binary files /dev/null and b/my file.js differ',
+    'diff --git "a/caf\\303\\251.js" "b/caf\\303\\251.js"',
+    'Binary files "a/caf\\303\\251.js" and "b/caf\\303\\251.js" differ',
+    'diff --git a/old.js b/new.js',
+    'rename from old.js',
+    'rename to new.js',
+    'Binary files a/old.js and b/new.js differ',
+    'diff --git a/gone.js b/gone.js',
+    'Binary files a/gone.js and /dev/null differ',
+    'diff --git a/link.js b/link.js',
+    'new file mode 120000',
+    'Binary files /dev/null and b/link.js differ',
+    'diff --git a/text.js b/text.js',
+    '--- a/text.js',
+    '+++ b/text.js',
+    '@@ -0,0 +1 @@',
+    '+// Binary files a/not-binary.js and b/not-binary.js differ',
+    'diff --git a/my file.js b/my file.js',
+    'Binary files a/my file.js and b/my file.js differ',
+  ].join('\n');
+  const parsed = parseDiffWithBinary(diff);
+  assert.deepEqual(parsed.files.map((file) => file.path), ['text.js']);
+  assert.deepEqual(parsed.binaryPaths, ['a and b.js', 'my file.js', 'café.js', 'new.js']);
+});
+
+test('parseDiffWithBinary records GIT binary patch paths without deleted, symlink, or hunk false positives', () => {
+  const diff = [
+    'diff --git a/utf16.js b/utf16.js',
+    'new file mode 100644',
+    'index 0000000..1111111',
+    'GIT binary patch',
+    'literal 6',
+    'NcmZQzWMy@R0003100000',
+    '',
+    'diff --git a/my file.ts b/my file.ts',
+    'index 1111111..2222222 100644',
+    'GIT binary patch',
+    'literal 4',
+    'LcmZQz0000000000',
+    '',
+    'diff --git "a/caf\\303\\251.py" "b/caf\\303\\251.py"',
+    'index 1111111..2222222 100644',
+    'GIT binary patch',
+    'literal 4',
+    'LcmZQz0000000000',
+    '',
+    'diff --git a/old.js b/renamed.js',
+    'rename from old.js',
+    'rename to renamed.js',
+    'index 1111111..2222222 100644',
+    'GIT binary patch',
+    'literal 4',
+    'LcmZQz0000000000',
+    '',
+    'diff --git a/deleted.js b/deleted.js',
+    'deleted file mode 100644',
+    'index 1111111..0000000',
+    'GIT binary patch',
+    'literal 0',
+    'HcmV?d00001',
+    '',
+    'diff --git a/link.js b/link.js',
+    'new file mode 120000',
+    'index 0000000..1111111',
+    'GIT binary patch',
+    'literal 4',
+    'LcmZQz0000000000',
+    '',
+    'diff --git a/text.js b/text.js',
+    '--- a/text.js',
+    '+++ b/text.js',
+    '@@ -0,0 +1 @@',
+    '+// GIT binary patch',
+    'diff --git a/utf16.js b/utf16.js',
+    'index 1111111..2222222 100644',
+    'GIT binary patch',
+    'literal 6',
+    'NcmZQzWMy@R0003100000',
+  ].join('\n');
+  const parsed = parseDiffWithBinary(diff);
+  assert.deepEqual(parsed.files.map((file) => file.path), ['text.js']);
+  assert.deepEqual(parsed.binaryPaths, ['utf16.js', 'my file.ts', 'café.py', 'renamed.js']);
+});
+
 test('a header line with many tabs stays fast', () => {
   const diff = ['--- a/a.js', `+++ b/a.js${'\t'.repeat(80000)}\u2028x`, '@@ -0,0 +1 @@', '+x'].join('\n');
   const start = performance.now();
   assert.deepEqual(parseDiff(diff).map((file) => file.path), ['a.js']);
   const time = performance.now() - start;
   assert.ok(time < 500, `took ${time} ms`);
+});
+
+test('a plain diff after a binary patch is read (#449)', () => {
+  const text = [
+    'diff --git a/a.cs b/a.cs', 'new file mode 100644', 'index 0000000..1111111', 'GIT binary patch', 'literal 4', 'LcmZQzWMT#Y01f~L', '', 'literal 0', 'HcmV?d00001', '',
+    '--- a/z.js', '+++ b/z.js', '@@ -0,0 +1 @@', '+run();', '',
+  ].join('\n');
+  const { files, binaryPaths } = parseDiffWithBinary(text);
+  assert.deepEqual(files, [{ path: 'z.js', lines: [{ number: 1, text: 'run();' }] }]);
+  assert.deepEqual(binaryPaths, ['a.cs']);
 });

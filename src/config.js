@@ -187,7 +187,7 @@ function editDistance(a, b) {
 }
 
 // The known key a mistyped key most likely meant, or null if none is close.
-function suggestKey(key, knownKeys = KNOWN_KEYS) {
+export function suggestKey(key, knownKeys = KNOWN_KEYS) {
   const lower = key.toLowerCase();
   let best = null;
   let bestDistance = 3;
@@ -600,6 +600,10 @@ function mergeConfigs(configs) {
     merged.files = merged.files.concat(part.files);
     // Which file a setting came from, for `--print-config`.
     merged.parts.push({
+      maxScore: part.maxScore,
+      failOn: part.failOn,
+      baseline: part.baseline,
+      base: part.base,
       name: part.files[0],
       rules: part.rules,
       ignore: part.ignore,

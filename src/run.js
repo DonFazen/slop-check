@@ -6,7 +6,7 @@ import { openBaseline, openRepoBaseline } from './baseline.js';
 import { attachLineText, checkCommit, checkFile, findUnusedIgnores, ignoredRulesForFile, knownIdsFor, markerContext, MAX_LINE_LENGTH } from './check.js';
 import { tracksMultilineStrings } from './comments.js';
 import { customRulesOf, enabledRules, globMatches, isIgnored, loadConfig, warnRules } from './config.js';
-import { parseDiff, parseStagedDiff } from './diff.js';
+import { parseDiffWithBinary, parseStagedDiff } from './diff.js';
 import { isGeneratedFile } from './generated.js';
 import { commitSha, defaultBaseRef, findBase, findBaseFromSha, findRepoRoot, getAllFiles, getBranchPaths, getCommentPrefix, getCommitFiles, getCommits, getDiffText, getStagedPaths, getUntrackedFiles, isOverSizeLimit, linguistIgnoredPaths, MAX_READ_BYTES, parseRange, readCommitMessage, readFilesAtRevision, readFirstLine, readFirstLineAtRevision, readSourceLines, refExists, requireCommits, SlopCheckError, trackedPaths } from './git.js';
 import { getExtension, getLanguage, getRuleExtension, isExtensionlessPath } from './languages.js';
@@ -41,8 +41,8 @@ function headerLines(root, file) {
   }
 }
 
-function readFromDisk(root, paths, scanStats, sparse) {
-  const files = readFilesAtRevision(root, ':0', paths.filter((path) => sparse.has(path)), { stats: scanStats });
+function readFromDisk(root, paths, scanStats, sparse, binary) {
+  const files = readFilesAtRevision(root, ':0', paths.filter((path) => sparse.has(path)), { stats: scanStats, binary });
   for (const path of paths) {
     if (sparse.has(path)) continue;
     const lines = readSourceLines(root, path);
@@ -50,6 +50,8 @@ function readFromDisk(root, paths, scanStats, sparse) {
       files.set(path, lines);
     } else if (isOverSizeLimit(root, path)) {
       scanStats.skippedLarge += 1;
+    } else if (binary && existsSync(join(root, path))) {
+      binary.push(path);
     }
   }
   return files;
@@ -169,11 +171,12 @@ export function runCheck(options) {
   // working folder against that same root, so running from a package subfolder still
   // selects its files; outside a repository the working folder is the best root we have.
   let scopeRoot = root;
+  let inRepo = true;
   if (isStdin || isStdinFile) {
     try {
       scopeRoot = findRepoRoot(options.cwd);
     } catch {
-      scopeRoot = options.cwd;
+      inRepo = false;
     }
   }
   const range = options.mode === 'branch' ? parseRange(options.ref) : null;
@@ -210,6 +213,7 @@ export function runCheck(options) {
   let files;
   let commits = [];
   const scanStats = { skippedLarge: 0 };
+  let binaryPaths = [];
 
   if (isStdinFile) {
     const text = options.stdinText || '';
@@ -219,28 +223,33 @@ export function runCheck(options) {
   } else if (isStdin) {
     const diffText = options.diffText || '';
     // Plain `diff -r` names a binary file on a line of its own, with no hunk.
-    if (diffText.trim() !== '' && !/^(?:diff --git |@@ |Binary files .* differ$)/m.test(diffText)) {
+    if (diffText.trim() !== '' && !/^(?:diff --git |@@ |Binary files .* differ$|GIT binary patch$)/m.test(diffText)) {
       throw new SlopCheckError('--stdin input is not a unified diff');
     }
-    files = parseDiff(diffText)
+    const parsed = parseDiffWithBinary(diffText);
+    files = parsed.files
       .filter((file) => isChecked(file.path, file.lines))
       .map((file) => (isExtensionlessPath(file.path) ? { ...file, firstLine: firstLineOf(file.path, file.lines) } : file));
+    binaryPaths = parsed.binaryPaths.filter((path) => isChecked(path));
   } else if (options.mode === 'all') {
     const tracked = trackedPaths(root);
     sparse = tracked.sparse;
     files = getAllFiles(root, tracked, isChecked, scanStats)
       .map((file) => (isExtensionlessPath(file.path) ? { ...file, firstLine: firstLineOf(file.path, file.lines) } : file));
   } else if (options.mode === 'staged') {
-    const { files: staged, merging } = parseStagedDiff(root, options.ignoreWhitespace);
+    const { files: staged, binaryPaths: stagedBinary, merging } = parseStagedDiff(root, options.ignoreWhitespace);
     files = staged
       .filter((file) => !isNotebook(file.path) && isChecked(file.path, file.lines))
       .map((file) => (isExtensionlessPath(file.path) ? { ...file, firstLine: firstLineOf(file.path, file.lines) } : file));
+    binaryPaths = stagedBinary.filter((path) => !isNotebook(path) && isChecked(path));
     if (readsNotebooks) {
       const candidates = merging ? staged.map((file) => file.path) : getStagedPaths(root);
       const paths = candidates.filter((path) => isNotebook(path) && isChecked(path));
-      for (const [path, lines] of readFilesAtRevision(root, ':0', paths, { stats: scanStats })) {
+      const notebookBinary = [];
+      for (const [path, lines] of readFilesAtRevision(root, ':0', paths, { stats: scanStats, binary: notebookBinary })) {
         files.push({ path, lines });
       }
+      binaryPaths.push(...notebookBinary);
     }
   } else {
     // A range names both ends, so it also works on a new branch without commits.
@@ -275,19 +284,22 @@ export function runCheck(options) {
       committedOnly: options.committedOnly,
       ignoreWhitespace: options.ignoreWhitespace,
     });
-    const changes = parseDiff(diffText);
-    if (!revision && changes.some((file) => !existsSync(join(root, file.path)))) {
+    const parsed = parseDiffWithBinary(diffText);
+    if (!revision && parsed.files.some((file) => !existsSync(join(root, file.path)))) {
       sparse = trackedPaths(root).sparse;
     }
-    files = changes.filter((file) => !isNotebook(file.path) && isChecked(file.path, file.lines))
+    files = parsed.files.filter((file) => !isNotebook(file.path) && isChecked(file.path, file.lines))
       .map((file) => (isExtensionlessPath(file.path) ? { ...file, firstLine: firstLineOf(file.path, file.lines) } : file));
+    binaryPaths = parsed.binaryPaths.filter((path) => !isNotebook(path) && isChecked(path));
     if (readsNotebooks) {
       const baseSha = base ? base.sha : null;
       const revision = range ? head : options.committedOnly ? 'HEAD' : null;
       const notebooks = getBranchPaths(root, baseSha, revision).filter(({ path }) => isNotebook(path) && isChecked(path));
+      const notebookBinary = [];
       const heads = revision
-        ? readFilesAtRevision(root, revision, notebooks.map(({ path }) => path), { stats: scanStats })
-        : readFromDisk(root, notebooks.map(({ path }) => path), scanStats, sparse);
+        ? readFilesAtRevision(root, revision, notebooks.map(({ path }) => path), { stats: scanStats, binary: notebookBinary })
+        : readFromDisk(root, notebooks.map(({ path }) => path), scanStats, sparse, notebookBinary);
+      binaryPaths.push(...notebookBinary);
       const basePaths = notebooks.filter(({ path, basePath }) => basePath && heads.has(path)).map(({ basePath }) => basePath);
       // The base copy is only compared, and it can be over the limit when this change cleared its outputs.
       const bases = readFilesAtRevision(root, baseSha || 'HEAD', basePaths, {
@@ -314,7 +326,11 @@ export function runCheck(options) {
 
   // A staged check scores the index and the Action or a range scores commits, so those copies
   // are read and not the files on disk. Both the header check and the rules need the text.
-  const marked = isStdin || isStdinFile ? new Map() : linguistIgnoredPaths(root, files.map(file => file.path), revision);
+  const checkedPaths = new Set(files.map((file) => file.path));
+  binaryPaths = [...new Set(binaryPaths)].filter((path) => !checkedPaths.has(path));
+  const markedBinary = isStdin || binaryPaths.length === 0 ? new Map() : linguistIgnoredPaths(root, binaryPaths, revision);
+  const skippedBinary = binaryPaths.filter((path) => !markedBinary.has(path)).length;
+  const marked = isStdin || !inRepo ? new Map() : linguistIgnoredPaths(scopeRoot, files.map(file => file.path), revision);
   files = files.filter(file => !marked.has(file.path));
   const sourcePaths = files.map((file) => file.path).filter((path) =>
     !isNotebook(path) && (revision || (options.mode === 'branch' && sparse.has(path))));
@@ -441,6 +457,7 @@ export function runCheck(options) {
     mode: options.mode,
     files: checkedFiles.length,
     skippedLarge: scanStats.skippedLarge,
+    skippedBinary,
     suppressedFiles,
     ...(readsBaseline && { baselined: baseline.hidden }),
     ...(readsBaseline && checksAll && { staleBaseline: baseline.countStale() }),

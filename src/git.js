@@ -189,7 +189,7 @@ export function findBaseFromSha(cwd, baseSha, headSha) {
     );
   }
   if (typeof headSha === 'string' && /^[0-9a-f]{40,64}$/i.test(headSha)) {
-    const parents = git(['rev-list', '--parents', '-n', '1', 'HEAD'], cwd).trim().split(/\s+/);
+    const parents = git(['rev-list', '--parents', '-n', '1', 'HEAD', '--'], cwd).trim().split(/\s+/);
     if (parents.length >= 3 && parents[2] === headSha.toLowerCase()) {
       return { sha: parents[1], name: parents[1].slice(0, 7) };
     }
@@ -226,7 +226,7 @@ export function getDiffText(cwd, options) {
   if (options.head) {
     // A `binary` or `-diff` mark hides a file from the diff, so the marks come from the range too.
     try {
-      return git([`--attr-source=${target}`, 'diff', options.base, target, ...diffOptions], cwd);
+      return git([`--attr-source=${target}`, 'diff', options.base, target, ...diffOptions, '--'], cwd);
     } catch (error) {
       // Git older than 2.41 only reads the marks in the working tree.
       if (error.cause?.status !== 129) throw error;
@@ -234,11 +234,11 @@ export function getDiffText(cwd, options) {
   }
   // With one revision git compares it with the files on disk, with two it compares commits.
   const revisions = options.committedOnly || options.head ? [options.base || target, target] : [options.base || 'HEAD'];
-  return git(['diff', ...revisions, ...diffOptions], cwd);
+  return git(['diff', ...revisions, ...diffOptions, '--'], cwd);
 }
 
 export function changedPaths(cwd, base, head = 'HEAD') {
-  return git(['diff', '--name-only', '--no-renames', '-z', base, head], cwd).split('\0').filter(Boolean);
+  return git(['diff', '--name-only', '--no-renames', '-z', base, head, '--'], cwd).split('\0').filter(Boolean);
 }
 
 export function getCommits(cwd, base, head = 'HEAD') {
@@ -357,8 +357,25 @@ function isBinary(buffer) {
   return buffer.subarray(0, 8000).includes(0);
 }
 
-function toLines(buffer) {
-  return buffer.toString('utf8').split('\n').map((line, index) => ({ number: index + 1, text: line.replace(/\r$/, '') }));
+function decodeSourceBuffer(buffer) {
+  const isUtf32Le = buffer.length >= 4
+    && buffer[0] === 0xff && buffer[1] === 0xfe && buffer[2] === 0x00 && buffer[3] === 0x00;
+  if (!isUtf32Le && buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
+    const text = buffer.subarray(2).toString('utf16le');
+    return text.slice(0, 4000).includes('\0') ? null : text;
+  }
+  if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
+    const body = Buffer.from(buffer.subarray(2));
+    const evenLength = body.length - (body.length % 2);
+    body.subarray(0, evenLength).swap16();
+    const text = body.subarray(0, evenLength).toString('utf16le');
+    return text.slice(0, 4000).includes('\0') ? null : text;
+  }
+  return isBinary(buffer) ? null : buffer.toString('utf8');
+}
+
+function toLines(text) {
+  return text.split('\n').map((line, index) => ({ number: index + 1, text: line.replace(/\r$/, '') }));
 }
 
 // Reads a whole file from disk, or null when there is nothing to read. A file that exists but
@@ -375,8 +392,8 @@ export function readSourceLines(cwd, path) {
   if (!stats.isFile() || stats.size > MAX_FILE_BYTES) {
     return null;
   }
-  const buffer = readFileSync(fullPath);
-  return isBinary(buffer) ? null : toLines(buffer);
+  const text = decodeSourceBuffer(readFileSync(fullPath));
+  return text === null ? null : toLines(text);
 }
 
 // `cat-file` reads one name per line. A file name can hold a line break too, and then the id of
@@ -406,7 +423,7 @@ function objectSizes(cwd, names) {
 // process per file took seconds on a large change (#465). A file that is missing there, is binary or
 // is over the limit is not in the result. `read` turns the lines of one file into what the caller
 // keeps, so the text of a large file can go before the next one is read.
-export function readFilesAtRevision(cwd, revision, paths, { maxBytes = MAX_FILE_BYTES, stats = { skippedLarge: 0 }, read = (path, lines) => lines } = {}) {
+export function readFilesAtRevision(cwd, revision, paths, { maxBytes = MAX_FILE_BYTES, stats = { skippedLarge: 0 }, binary = null, read = (path, lines) => lines } = {}) {
   const files = new Map();
   if (paths.length === 0) return files;
   const names = objectNames(cwd, revision, paths);
@@ -429,7 +446,8 @@ export function readFilesAtRevision(cwd, revision, paths, { maxBytes = MAX_FILE_
       // Each file is a line with its id, type and size, then the text and a line break.
       const from = output.indexOf('\n', offset) + 1;
       const text = output.subarray(from, from + size);
-      if (!isBinary(text)) files.set(path, read(path, toLines(text)));
+      if (!isBinary(text)) files.set(path, read(path, toLines(text.toString('utf8'))));
+      else if (binary) binary.push(path);
       offset = from + size + 1;
     }
     start = end;
@@ -440,7 +458,7 @@ export function readFilesAtRevision(cwd, revision, paths, { maxBytes = MAX_FILE_
 // The files a branch added or changed, each with the path it had at the base (null for a new file).
 export function getBranchPaths(cwd, base, revision) {
   const revisions = revision ? [base || revision, revision] : [base || 'HEAD'];
-  const fields = git(['diff', ...revisions, '--name-status', ...RENAME_OPTIONS, '--diff-filter=AMR', '-z'], cwd).split('\0');
+  const fields = git(['diff', ...revisions, '--name-status', ...RENAME_OPTIONS, '--diff-filter=AMR', '-z', '--'], cwd).split('\0');
   const files = [];
   for (let i = 0; i + 1 < fields.length; i += 2) {
     const status = fields[i][0];

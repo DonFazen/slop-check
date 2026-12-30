@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, appendFileSync, mkdirSync, symlinkSync, ch
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makePathFilter, runCheck } from '../src/run.js';
-import { git as runGit, readFilesAtRevision, SlopCheckError } from '../src/git.js';
+import { changedPaths, git as runGit, readFilesAtRevision, SlopCheckError } from '../src/git.js';
 import { formatJson, formatText } from '../src/report.js';
 import { initRepo, makeTempDir } from './helpers.js';
 
@@ -88,6 +88,23 @@ test('branch, staged and all scans skip generated and vendored paths', (t) => {
   git(dir, 'commit', '-q', '-m', 'feat: add client');
   assert.equal(check('branch', { committedOnly: true }).ignoredFiles, 2);
   assert.equal(check('branch').ignoredFiles, 0);
+});
+
+test('--stdin-filename follows Git attributes from the repository root, even for unsaved files', (t) => {
+  const dir = makeRepo(t);
+  const sub = join(dir, 'gen');
+  mkdirSync(sub);
+  writeFileSync(join(dir, '.gitattributes'), 'gen/lib.js linguist-generated\nvendor.js linguist-vendored=true\n');
+  writeFileSync(join(sub, 'lib.js'), 'const a = 1;\n');
+  const check = (cwd, stdinFilename) => runCheck({ cwd, mode: 'stdin-file', stdinFilename, stdinText: 'debugger;\n' });
+
+  for (const result of [check(dir, 'gen/lib.js'), check(sub, 'lib.js'), check(dir, 'vendor.js')]) {
+    assert.equal(result.ignoredFiles, 1);
+    assert.deepEqual(result.findings, []);
+  }
+  assert.deepEqual(check(dir, 'clean.js').findings.map(f => f.file), ['clean.js']);
+  assert.deepEqual(check(sub, 'new.js').findings.map(f => f.file), ['gen/new.js']);
+  assert.deepEqual(check(makeTempDir(t, 'slop-check-no-git-'), 'new.js').findings.map(f => f.file), ['new.js']);
 });
 
 test('a Git without check-attr --source still checks the marked files', { skip: process.platform === 'win32' }, (t) => {
@@ -173,6 +190,24 @@ test('on main, uncommitted changes are checked against HEAD', (t) => {
   const dir = makeRepo(t);
   appendFileSync(join(dir, 'clean.js'), 'debugger;\n');
   assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), ['debug-leftover']);
+});
+
+test('a folder named HEAD does not break the working tree diff on main', (t) => {
+  const dir = makeRepo(t);
+  mkdirSync(join(dir, 'HEAD'));
+  appendFileSync(join(dir, 'clean.js'), 'debugger;\n');
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch', notebooks: true })), ['debug-leftover']);
+});
+
+test('a folder named HEAD does not break the Action diff or an explicit range', (t) => {
+  const dir = makeRepo(t);
+  const baseSha = git(dir, 'rev-parse', 'HEAD').trim();
+  mkdirSync(join(dir, 'HEAD'));
+  commitFile(dir, 'HEAD/added.js', 'debugger;\n');
+  const options = { cwd: dir, mode: 'branch', notebooks: true };
+  assert.deepEqual(ruleIds(runCheck({ ...options, baseSha, committedOnly: true })), ['debug-leftover']);
+  assert.deepEqual(changedPaths(dir, baseSha), ['HEAD/added.js']);
+  assert.deepEqual(ruleIds(runCheck({ ...options, ref: 'HEAD~1..HEAD' })), ['debug-leftover']);
 });
 
 test('staged mode ignores unstaged edits', (t) => {
@@ -2043,6 +2078,172 @@ test('a real marker in a diff that starts inside a fence still works with --stdi
   const added = ['last sample line', '```', '<!-- slop-check-ignore-start -->', 'It is a game-changer.', '<!-- slop-check-ignore-end -->'];
   const diffText = `--- a/doc.md\n+++ b/doc.md\n@@ -3,0 +4,5 @@\n${added.map((line) => `+${line}\n`).join('')}`;
   assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'stdin', diffText })), []);
+});
+
+function encodeUtf16Le(text) {
+  return Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]);
+}
+
+function encodeUtf16Be(text) {
+  const body = Buffer.from(text, 'utf16le');
+  body.swap16();
+  return Buffer.concat([Buffer.from([0xfe, 0xff]), body]);
+}
+
+test('UTF-16 LE and BE files with BOM are scanned in --all and untracked modes (#449)', (t) => {
+  const dir = makeRepo(t);
+  const sample = 'const ok = 1;\r\ntry {\r\n  work();\r\n} catch (err) {}\r\n';
+  writeFileSync(join(dir, 'utf8.js'), sample);
+  writeFileSync(join(dir, 'utf16le.js'), encodeUtf16Le(sample));
+  writeFileSync(join(dir, 'utf16be.js'), encodeUtf16Be(sample));
+  // Genuine binary asset must stay silent.
+  writeFileSync(join(dir, 'asset.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x00, 0x00, 0x0d]));
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', 'chore: add encoded copies');
+
+  const all = runCheck({ cwd: dir, mode: 'all' });
+  assert.equal(all.skippedBinary, 0);
+  assert.deepEqual(
+    all.findings
+      .filter((f) => f.rule === 'empty-catch')
+      .map(({ file, line }) => [file, line])
+      .sort((a, b) => a[0].localeCompare(b[0])),
+    [['utf16be.js', 4], ['utf16le.js', 4], ['utf8.js', 4]],
+  );
+
+  // Untracked UTF-16 LE and BE files are decoded with exact line numbers too.
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  writeFileSync(join(dir, 'untracked-le.js'), encodeUtf16Le(sample));
+  writeFileSync(join(dir, 'untracked-be.js'), encodeUtf16Be(sample));
+  const branch = runCheck({ cwd: dir, mode: 'branch', untracked: true });
+  assert.equal(branch.skippedBinary, 0);
+  assert.deepEqual(
+    branch.findings
+      .filter((f) => f.rule === 'empty-catch')
+      .map(({ file, line }) => [file, line])
+      .sort((a, b) => a[0].localeCompare(b[0])),
+    [['untracked-be.js', 4], ['untracked-le.js', 4]],
+  );
+});
+
+test('UTF-16 files respect size limits and linguist-generated attributes (#449)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, '.gitattributes'), 'generated.js linguist-generated=true\n');
+  writeFileSync(join(dir, 'generated.js'), encodeUtf16Le('try {\n  work();\n} catch (err) {}\n'));
+  writeFileSync(join(dir, 'big-utf16.js'), encodeUtf16Le(`${'a'.repeat(512 * 1024 + 10)}\n`));
+  // Random binary bytes with FF FE prefix and NUL code unit stay skipped.
+  writeFileSync(join(dir, 'fake-bom.js'), Buffer.from([0xff, 0xfe, 0x00, 0x00, 0x61, 0x00, 0x0a, 0x00]));
+  git(dir, 'add', '.');
+
+  const all = runCheck({ cwd: dir, mode: 'all' });
+  assert.equal(all.skippedLarge, 1);
+  assert.equal(all.ignoredFiles, 1);
+  assert.equal(all.skippedBinary, 0);
+  assert.deepEqual(all.findings, []);
+});
+
+test('diff modes report skipped binary source files and stay silent on binary assets (#449)', (t) => {
+  const dir = makeRepo(t);
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  const sample = 'try {\r\n  work();\r\n} catch (err) {}\r\n';
+  writeFileSync(join(dir, 'staged.js'), encodeUtf16Le(sample));
+  writeFileSync(join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0x02]));
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ ignore: ['ignored.js'] }));
+  writeFileSync(join(dir, 'ignored.js'), encodeUtf16Le(sample));
+  writeFileSync(join(dir, '.gitattributes'), 'gen.js linguist-generated=true\n');
+  writeFileSync(join(dir, 'gen.js'), encodeUtf16Le(sample));
+  git(dir, 'add', '.');
+
+  const staged = runCheck({ cwd: dir, mode: 'staged' });
+  assert.equal(staged.files, 0);
+  assert.equal(staged.addedLines, 0);
+  assert.equal(staged.skippedBinary, 1);
+  assert.match(formatText(staged, { color: false }), /Nothing to check\./);
+  assert.match(formatText(staged, { color: false }), /1 file skipped: binary or non-UTF-8 in diff\./);
+  const stagedJson = JSON.parse(formatJson(staged));
+  assert.equal(stagedJson.skippedBinary, 1);
+
+  git(dir, 'commit', '-q', '-m', 'feat: add utf16 file');
+  const branch = runCheck({ cwd: dir, mode: 'branch' });
+  assert.equal(branch.skippedBinary, 1);
+  assert.match(formatText(branch, { color: false }), /1 file skipped: binary or non-UTF-8 in diff\./);
+
+  const diffText = [
+    'diff --git a/two.js b/two.js',
+    'new file mode 100644',
+    'Binary files /dev/null and b/two.js differ',
+    'diff --git a/my file.ts b/my file.ts',
+    'Binary files a/my file.ts and b/my file.ts differ',
+    'diff --git "a/caf\\303\\251.js" "b/caf\\303\\251.js"',
+    'Binary files "a/caf\\303\\251.js" and "b/caf\\303\\251.js" differ',
+    'diff --git a/image.png b/image.png',
+    'Binary files a/image.png and b/image.png differ',
+    'diff --git a/deleted.js b/deleted.js',
+    'Binary files a/deleted.js and /dev/null differ',
+    'diff --git a/ok.js b/ok.js',
+    '--- a/ok.js',
+    '+++ b/ok.js',
+    '@@ -0,0 +1,2 @@',
+    '+const s = 1;',
+    '+// Binary files a/fake.js and b/fake.js differ',
+    'diff --git a/two.js b/two.js',
+    'Binary files a/two.js and b/two.js differ',
+  ].join('\n');
+  const stdin = runCheck({ cwd: dir, mode: 'stdin', diffText });
+  assert.equal(stdin.files, 1);
+  assert.equal(stdin.skippedBinary, 3);
+  assert.match(formatText(stdin, { color: false }), /3 files skipped: binary or non-UTF-8 in diff\./);
+  assert.equal(JSON.parse(formatJson(stdin)).skippedBinary, 3);
+});
+
+test('staged and branch modes count unreadable UTF-16 notebooks (#449)', (t) => {
+  const dir = makeRepo(t);
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  const notebook = JSON.stringify({
+    cells: [{ cell_type: 'code', source: 'print("here")' }],
+  });
+  writeFileSync(join(dir, 'nb.ipynb'), encodeUtf16Le(notebook));
+  git(dir, 'add', 'nb.ipynb');
+
+  const staged = runCheck({ cwd: dir, mode: 'staged', notebooks: true });
+  assert.equal(staged.files, 0);
+  assert.equal(staged.addedLines, 0);
+  assert.equal(staged.skippedBinary, 1);
+  assert.match(formatText(staged, { color: false }), /1 file skipped: binary or non-UTF-8 in diff\./);
+
+  git(dir, 'commit', '-q', '-m', 'feat: add utf16 notebook');
+  const committed = runCheck({ cwd: dir, mode: 'branch', committedOnly: true, notebooks: true });
+  assert.equal(committed.files, 0);
+  assert.equal(committed.skippedBinary, 1);
+  assert.match(formatText(committed, { color: false }), /1 file skipped: binary or non-UTF-8 in diff\./);
+
+  // Genuine binary notebook on disk in branch mode is counted too.
+  writeFileSync(join(dir, 'bad.ipynb'), Buffer.from([0x00, 0x01, 0x02, 0x03]));
+  git(dir, 'add', 'bad.ipynb');
+  git(dir, 'commit', '-q', '-m', 'feat: add binary notebook');
+  const branch = runCheck({ cwd: dir, mode: 'branch', notebooks: true });
+  assert.equal(branch.skippedBinary, 1);
+  assert.deepEqual(branch.findings.map(({ file, rule }) => [file, rule]), [['nb.ipynb', 'debug-leftover']]);
+});
+
+test('git diff --binary piped to stdin counts eligible skipped source files (#449)', (t) => {
+  const dir = makeRepo(t);
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  writeFileSync(join(dir, 'utf16.js'), encodeUtf16Le('try {\n  work();\n} catch (err) {}\n'));
+  writeFileSync(join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0x02]));
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ ignore: ['ignored.js'] }));
+  writeFileSync(join(dir, 'ignored.js'), encodeUtf16Le('debugger;\n'));
+  git(dir, 'add', '.');
+
+  const diffText = git(dir, 'diff', '--cached', '--binary');
+  assert.match(diffText, /^GIT binary patch$/m);
+  const stdin = runCheck({ cwd: dir, mode: 'stdin', diffText });
+  assert.equal(stdin.files, 0);
+  assert.equal(stdin.addedLines, 0);
+  assert.equal(stdin.skippedBinary, 1);
+  assert.match(formatText(stdin, { color: false }), /Nothing to check\./);
+  assert.match(formatText(stdin, { color: false }), /1 file skipped: binary or non-UTF-8 in diff\./);
+  assert.equal(JSON.parse(formatJson(stdin)).skippedBinary, 1);
 });
 
 test('placeholder-test sees an unchanged Python test header and body lines (#450)', (t) => {

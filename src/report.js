@@ -41,9 +41,9 @@ function describeScope(result) {
   return result.base ? `changes since ${result.base}` : 'uncommitted changes';
 }
 
-function findingRow(lineNumber, finding, useColor) {
+function findingRow(lineNumber, finding, useColor, width) {
   const warnTag = finding.level === 'warn' ? `${paint('[warn]', 'yellow', useColor)} ` : '';
-  return `${lineNumber}  ${paint(finding.rule.padEnd(RULE_COLUMN), 'dim', useColor)}${warnTag}${finding.message}`;
+  return `${lineNumber}  ${paint(finding.rule.padEnd(width), 'dim', useColor)}${warnTag}${finding.message}`;
 }
 
 function byFileThenLine(a, b) {
@@ -182,8 +182,13 @@ function skippedLargeNote(result) {
   return [`${result.skippedLarge} ${result.skippedLarge === 1 ? 'file' : 'files'} skipped: over 1 MiB.`];
 }
 
+function skippedBinaryNote(result) {
+  if (!(result.skippedBinary > 0)) return [];
+  return [`${result.skippedBinary} ${result.skippedBinary === 1 ? 'file' : 'files'} skipped: binary or non-UTF-8 in diff.`];
+}
+
 function reportNotes(result) {
-  return [...baselineNote(result), ...suppressedNote(result), ...suppressedFilesNote(result), ...skippedLargeNote(result)];
+  return [...baselineNote(result), ...suppressedNote(result), ...suppressedFilesNote(result), ...skippedLargeNote(result), ...skippedBinaryNote(result)];
 }
 
 export function formatText(result, options) {
@@ -202,6 +207,7 @@ export function formatText(result, options) {
     }
     out.push(...suppressedNote(result));
     out.push(...skippedLargeNote(result));
+    out.push(...skippedBinaryNote(result));
     out.push(...formatUnusedIgnores(result));
     out.push('');
     return out.join('\n');
@@ -234,6 +240,7 @@ export function formatText(result, options) {
 }
 
 function appendFindings(out, findings, useColor) {
+  const width = findings.reduce((size, finding) => Math.max(size, finding.rule.length + 1), RULE_COLUMN);
   const fileFindings = findings.filter((finding) => finding.file);
   fileFindings.sort(byFileThenLine);
   let currentFile = null;
@@ -248,7 +255,7 @@ function appendFindings(out, findings, useColor) {
     const location = finding.cell
       ? `  cell ${finding.cell}, line ${finding.line}`
       : String(finding.line).padStart(4);
-    out.push(findingRow(location, finding, useColor));
+    out.push(findingRow(location, finding, useColor, width));
   }
 
   let currentCommit = null;
@@ -261,7 +268,7 @@ function appendFindings(out, findings, useColor) {
       out.push(paint(heading, 'bold', useColor));
       currentCommit = heading;
     }
-    out.push(findingRow('    ', finding, useColor));
+    out.push(findingRow('    ', finding, useColor, width));
   }
 }
 
@@ -515,6 +522,7 @@ export function jsonFields(result, options = {}) {
     mode: result.mode,
     files: result.files,
     skippedLarge: result.skippedLarge ?? 0,
+    skippedBinary: result.skippedBinary ?? 0,
     suppressedFiles: result.suppressedFiles ?? 0,
     baselined: result.baselined,
     staleBaseline: result.staleBaseline,

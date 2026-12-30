@@ -364,7 +364,8 @@ Run `slop-check --init` to create a starter file in the repository root. It neve
 ```
 
 The `$schema` line is optional. It gives completion and typo warnings in editors that read JSON
-Schema, and it works from v1.6.0 on.
+Schema, and it works from v1.6.0 on. Rule ids no longer get a typo warning from the schema so
+custom rules work there, but slop-check still warns about unknown ids.
 
 `base` names the branch to compare with when no base or range is given on the command line, for a team
 that does not merge into `main`: `"base": "develop"`. When there is no local `develop`, `origin/develop`
@@ -445,6 +446,8 @@ usage error. `--list-rules --config <file>` shows which rules the file turns on.
 `config` input does the same, with relative paths read from `working-directory`.
 
 Files over 1 MiB are skipped in `--all` and untracked scans, and the report names how many.
+Source files encoded as UTF-16 LE or BE with a byte order mark are decoded and checked in `--all` and untracked scans.
+In diff modes (`branch`, `--staged`, and `--stdin`), Git marks UTF-16 files as binary without text hunks, so they are not decoded there; the report names how many supported source files were skipped (including `GIT binary patch` records and unreadable notebooks) while genuine binary assets stay silent.
 Dependencies, build output, lockfiles, minified files and generated code (`*.pb.go`, `*_pb2.py`, `*_pb2_grpc.py` and their `.pyi` stubs, `*.g.dart`, `*.freezed.dart`, `*.pb.dart`, `*.pbenum.dart`, `*.pbgrpc.dart`, `*.pbjson.dart`) are skipped already.
 Files that `.gitattributes` marks `linguist-generated` or `linguist-vendored` (bare or `=true`) are skipped as well. `=false` on a narrower pattern takes a file back out of that mark, but not out of the built-in list above. `--stdin` does not read `.gitattributes`. In the GitHub Action a pull request check needs Git 2.40 or later for this; with an older Git the marked files are still checked.
 A Go file whose header holds the [generated-code marker](https://go.dev/s/generatedcode) (`// Code generated ... DO NOT EDIT.`) is skipped too, whatever its name.
@@ -802,7 +805,8 @@ is a diff with no changes and passes, so let the pipeline fail when the command 
 editor plugin or an agent hook that checks text before it is saved. The name picks the language, `ignore`
 patterns and `overrides`; the file does not need to exist, but its path must be inside the repository. It works with `--json`, `--fail-on` and
 `--max-score`, and cannot be combined with `--stdin`, `--staged`, `--all`, `--commit-msg` or a base.
-Needs v1.11.0 or later.
+Needs v1.11.0 or later. From v1.12.0 on it skips paths that `.gitattributes` marks `linguist-generated` or
+`linguist-vendored`, when it runs inside a repository.
 
 `--path` keeps only the files under the paths you give, in branch, `--staged` and `--all` mode. Paths are read
 from the folder you run the command in, and the report still shows repo-relative names. Repeat it for several
@@ -829,10 +833,15 @@ it to skip more than one. An unknown rule id exits `2`, and so does `--skip-rule
 file out, such as the `ignore` pattern and the config file it is in, or every rule with its setting and the part
 of the config that sets it. No rule runs, and the exit code is `0`. Only `--config` and `--ignore` work with it.
 Needs v1.11.0 or later.
+From v1.12.0 on it also prints `maxScore`, `failOn`, `base` and `baseline`, each with the config file that sets it or `not set`.
 
 ```console
 $ slop-check --print-config dist/app.js
 dist/app.js is not checked: "**/dist/**" in the built-in ignore list
+maxScore 20 from .slopcheckrc.json
+failOn not set
+base not set
+baseline not set
 ```
 
 `--quiet` prints nothing when a run has no findings, for example in a Git hook. Findings print as usual, and
@@ -863,7 +872,7 @@ Exit codes: `0` done, `1` score above `--max-score` or a finding at or above `--
 Use `--exit-zero` to turn exit 1 into 0 for one run. The report still shows which
 limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 
-`--json` prints `{ score, label, maxScore, failOn, passed, base, mode, files, skippedLarge, suppressedFiles, suppressed, addedLines, findings }`,
+`--json` prints `{ score, label, maxScore, failOn, passed, base, mode, files, skippedLarge, skippedBinary, suppressedFiles, suppressed, addedLines, findings }`,
 `baselined`, the number of hidden findings, when a baseline is read, `staleBaseline`, the number of baseline entries that match nothing, `unusedIgnores` with `--report-unused-ignores`, and `range` when you give one.
 `suppressed` counts findings hidden by `slop-check-ignore` markers, and `suppressedFiles` counts files skipped by whole-file markers.
 `maxScore` is the active score limit (`number` or `null`), `failOn` is the active severity
@@ -952,11 +961,17 @@ branch's own findings are not listed. `--output` also shows the findings in the 
 Commit-level findings have no file and line, so they are not in the report. `--format` cannot be combined
 with `--json` or `--badge`; use one of them per run.
 
-## GitHub code scanning (SARIF)
+## Markdown report
 
 `--format markdown` prints the report the Action writes to the job summary: the score, the findings, a link
 to each rule and the badge. Use it to post a comment on GitLab, Bitbucket, Azure DevOps or Gitea. A report over
 60,000 characters is cut to fit in a comment, with the heaviest findings first.
+
+```sh
+npx @tisankan/slop-check --format markdown --output slop-check.md
+```
+
+## GitHub code scanning (SARIF)
 
 `--format sarif` prints a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log
 that GitHub code scanning reads: one result per file finding, with the rule id, the message, the file and the

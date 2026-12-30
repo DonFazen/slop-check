@@ -94,7 +94,9 @@ function contentReason(root, path, lines) {
 // `rulePaths` names the languages of a notebook's cells. The settings match the path of the notebook.
 function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
   const settings = ruleSettings(config, path);
-  return allRules(config).map((rule) => {
+  const rules = allRules(config);
+  const width = rules.reduce((size, rule) => Math.max(size, rule.id.length + 1), 24);
+  return rules.map((rule) => {
     const { value, from } = settings.get(rule.id);
     const notes = [ruleSource(rule.id, from, config)];
     if (ignoredByMarker?.has(rule.id)) {
@@ -104,18 +106,26 @@ function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
     } else if (value !== 'off' && !rulePaths.some((rulePath) => ruleRunsOn(rule, rulePath, firstLine))) {
       notes.push('does not run on this kind of file');
     }
-    return `${value.padEnd(5)}${rule.id.padEnd(24)}${notes.filter(Boolean).join('; ')}`.trimEnd();
+    return `${value.padEnd(5)}${rule.id.padEnd(width)}${notes.filter(Boolean).join('; ')}`.trimEnd();
   });
 }
 
 // `path` is relative to the repository root. The rules do not run.
+// The settings that decide the exit code and the base. JSON keeps a value with a line break on one line.
+function settingRows(config) {
+  return ['maxScore', 'failOn', 'base', 'baseline'].map((key) => {
+    const part = config.parts.findLast((item) => (item[key] ?? null) !== null);
+    return part ? `${key} ${JSON.stringify(part[key])} from ${part.name}` : `${key} not set`;
+  });
+}
+
 export function describeFile(root, path, config) {
   const stats = statOf(root, path);
   const exists = stats !== undefined;
   if (stats?.isDirectory()) {
     throw new SlopCheckError(`--print-config "${path}" is a folder. Give it a file.`);
   }
-  const notChecked = (reason) => `${path} is not checked: ${reason}\n`;
+  const notChecked = (reason) => `${[`${path} is not checked: ${reason}`, ...settingRows(config)].join('\n')}\n`;
   const checkShebang = exists && isExtensionlessPath(path);
   let lines = null;
   let firstLine = '';
@@ -168,5 +178,5 @@ export function describeFile(root, path, config) {
   }
   const languages = rulePaths.map((name) => getRuleExtension(name, firstLine) || 'dockerfile');
   const heading = `${path} is checked as ${languages.join(', ')}${exists ? '' : ' (there is no such file, so only its path was read)'}`;
-  return `${[heading, ...ruleRows(path, rulePaths, config, ignored, firstLine)].join('\n')}\n`;
+  return `${[heading, ...settingRows(config), ...ruleRows(path, rulePaths, config, ignored, firstLine)].join('\n')}\n`;
 }

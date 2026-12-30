@@ -2,7 +2,7 @@
 import { constants, lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { allRules, CONFIG_FILE, enabledRules, loadConfig, loadConfigFile, loadConfigIfInRepo, warnRules } from '../src/config.js';
+import { allRules, CONFIG_FILE, enabledRules, loadConfig, loadConfigFile, loadConfigIfInRepo, suggestKey, warnRules } from '../src/config.js';
 import { commitExists, findRepoRoot, parseRange, SlopCheckError } from '../src/git.js';
 import { checkLimits, SEVERITY_RANK } from '../src/limits.js';
 import { describeFile } from '../src/print-config.js';
@@ -164,10 +164,11 @@ function listRules(json, config) {
     }));
     return `${JSON.stringify(list, null, 2)}\n`;
   }
+  const width = rules.reduce((size, rule) => Math.max(size, rule.id.length + 1), 24);
   const rows = [];
   for (const rule of rules) {
     const status = warned.has(rule.id) ? 'warn' : (enabled.has(rule.id) ? 'on' : 'off');
-    rows.push(`${rule.id.padEnd(24)}${weightName(rule.weight).padEnd(8)}${status.padEnd(5)}${rule.message}`);
+    rows.push(`${rule.id.padEnd(width)}${weightName(rule.weight).padEnd(8)}${status.padEnd(5)}${rule.message}`);
   }
   return `${rows.join('\n')}\n`;
 }
@@ -291,6 +292,15 @@ function parseCliArgs(argv) {
   try {
     parsed = parseArgs({ args, options: OPTIONS, allowPositionals: true, strict: true });
   } catch (error) {
+    if (error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') {
+      const match = /^Unknown option '--([^']+)'/.exec(error.message);
+      if (match) {
+        const name = match[1];
+        const suggestion = suggestKey(name.replaceAll('_', '-'), Object.keys(OPTIONS));
+        const hint = suggestion ? ` Did you mean --${suggestion}?` : '';
+        throw new SlopCheckError(`Unknown option --${name}.${hint} Run slop-check --help.`);
+      }
+    }
     throw new SlopCheckError(`${error.message}. Run slop-check --help.`);
   }
   return { flags: parsed.values, positionals: parsed.positionals, inlineCommitMsg };

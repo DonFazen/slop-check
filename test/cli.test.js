@@ -2078,7 +2078,8 @@ test('--print-config lists each rule with the setting that decides it (#385)', (
   const { stdout } = run(join(dir, 'sub'), ['--print-config', 'a.js']);
   const [heading, ...rows] = stdout.trimEnd().split('\n');
   assert.equal(heading, 'sub/a.js is checked as js');
-  assert.deepEqual(rows.map((row) => row.split(/\s+/)[1]), RULES.map((rule) => rule.id));
+  assert.deepEqual(rows.slice(0, 4), ['maxScore not set', 'failOn not set', 'base not set', 'baseline not set']);
+  assert.deepEqual(rows.slice(4).map((row) => row.split(/\s+/)[1]), RULES.map((rule) => rule.id));
   const row = (id) => rows.find((line) => line.split(/\s+/)[1] === id).replace(/ +/g, ' ');
   assert.equal(row('em-dash'), 'warn em-dash overrides for "sub/**" of .slopcheckrc.json');
   assert.equal(row('empty-catch'), 'off empty-catch overrides for "sub/**" of .slopcheckrc.json');
@@ -2223,4 +2224,64 @@ test('checks extensionless scripts by shebang across --all, --staged, branch and
   const printLicense = run(dir, ['--print-config', 'LICENSE']);
   assert.equal(printLicense.code, 0);
   assert.match(printLicense.stdout, /LICENSE is not checked: slop-check does not read this type of file/);
+});
+
+test('--list-rules and --print-config separate and align long custom rule ids (#905)', (t) => {
+  const dir = makeTempDir(t, 'slop-check-wide-');
+  initRepo(dir);
+  const longId = 'no-direct-database-access';
+  const builtIn = RULES.find((rule) => rule.id === 'empty-catch');
+  const defaultList = run(dir, ['--list-rules']);
+  assert.equal(defaultList.code, 0, defaultList.stderr);
+  assert.ok(defaultList.stdout.split('\n').includes(
+    builtIn.id.padEnd(24) + 'high'.padEnd(8) + 'on'.padEnd(5) + builtIn.message,
+  ));
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({
+    customRules: [{ id: longId, pattern: 'dbQuery', message: 'Use the repository layer.', weight: 'medium' }],
+    rules: { 'empty-catch': 'warn' },
+  }));
+  const listed = run(dir, ['--list-rules']);
+  assert.equal(listed.code, 0, listed.stderr);
+  const listRows = listed.stdout.split('\n');
+  const shortList = listRows.find((row) => row.startsWith('empty-catch '));
+  const longList = listRows.find((row) => row.startsWith(longId));
+  assert.match(longList, /no-direct-database-access +medium +on +Use the repository layer\./);
+  assert.equal(shortList.indexOf(builtIn.message), longList.indexOf('Use the repository layer.'));
+
+  const printed = run(dir, ['--print-config', 'a.js']);
+  assert.equal(printed.code, 0, printed.stderr);
+  const configRows = printed.stdout.split('\n');
+  const shortConfig = configRows.find((row) => row.startsWith('warn empty-catch '));
+  const longConfig = configRows.find((row) => row.startsWith('on   ' + longId));
+  assert.match(longConfig, /no-direct-database-access +customRules of \.slopcheckrc\.json/);
+  assert.equal(shortConfig.indexOf('rules of .slopcheckrc.json'), longConfig.indexOf('customRules of .slopcheckrc.json'));
+});
+
+test('print-config explains inherited and overridden gate settings', t => {
+  const cwd = makeRepo(t);
+  writeFileSync(join(cwd, 'shared.json'), JSON.stringify({ maxScore: 80, failOn: 'high', base: 'main' }));
+  writeFileSync(join(cwd, '.slopcheckrc.json'), JSON.stringify({ extends: './shared.json', maxScore: 20 }));
+  const result = run(cwd, ['--print-config', 'a.js']);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /maxScore 20 from .*slopcheckrc.json/);
+  assert.match(result.stdout, /failOn "high" from .*shared.json/);
+  assert.match(result.stdout, /base "main" from .*shared.json/);
+  assert.match(result.stdout, /^baseline not set$/m);
+
+  writeFileSync(join(cwd, '.slopcheckrc.json'), JSON.stringify({ baseline: 'a\n::error::b' }));
+  const skipped = run(cwd, ['--print-config', 'photo.png']);
+  assert.equal(skipped.code, 0, skipped.stderr);
+  assert.match(skipped.stdout, /^photo\.png is not checked: .*\nmaxScore not set\n/);
+  assert.ok(skipped.stdout.includes('baseline "a\\n::error::b" from .slopcheckrc.json'), skipped.stdout);
+});
+
+test('unknown options suggest nearby names only', () => {
+  for (const [option, expected] of [['--max-scor', '--max-score'], ['--fail_on', '--fail-on']]) {
+    const result = run(process.cwd(), [option]);
+    assert.equal(result.code, 2);
+    assert.ok(result.stderr.includes('Did you mean ' + expected + '?'));
+  }
+  assert.doesNotMatch(run(process.cwd(), ['--xyz']).stderr, /Did you mean/);
+  assert.doesNotMatch(run(process.cwd(), ['--max-score']).stderr, /Did you mean/);
 });
