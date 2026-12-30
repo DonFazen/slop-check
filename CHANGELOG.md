@@ -7,6 +7,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `ai-attribution` also flags tool trailers for Aider (`aider@aider.chat`), Amp (`amp@ampcode.com`), Warp
+  (`agent@warp.dev`, `oz-agent@warp.dev`), `google-labs-jules[bot]`, and `Assisted-by:` lines that name a tool, while
+  leaving human names with private addresses quiet
+  ([#1001](https://github.com/tisankanj/slop-check/pull/1001), [@viditjain25](https://github.com/viditjain25)).
 - The Action shows the checked paths, the folder and the config file in its comment and in the job summary
   ([#871](https://github.com/tisankanj/slop-check/pull/871), [@aprasad-atlassian](https://github.com/aprasad-atlassian)).
 - The Action accepts `stats: true` to show the two tables of `--stats`, by rule and by file, in the log, the job

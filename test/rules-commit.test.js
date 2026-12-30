@@ -130,6 +130,13 @@ test('ai-attribution flags tool credit when enabled', () => {
     'Co-authored-by: Gemini 2.5 Pro <noreply@google.com>',
     'Co-authored-by: OpenAI Codex <codex@openai.com>',
     'Co-authored-by: Claude',
+    'Co-authored-by: aider (gpt-4o) <aider@aider.chat>',
+    'Co-authored-by: Amp <amp@ampcode.com>',
+    'Co-Authored-By: Warp <agent@warp.dev>',
+    'Co-authored-by: Oz <oz-agent@warp.dev>',
+    'Co-authored-by: google-labs-jules[bot]',
+    'Assisted-by: Claude:claude-opus-4',
+    'Assisted-by: aider:gpt-4o',
   ]) {
     assert.deepEqual(ruleIds(`feat: a\n\n${trailer}`, ALL_RULES), ['ai-attribution'], trailer);
   }
@@ -141,6 +148,10 @@ test('ai-attribution leaves human co-authors alone', () => {
     'Co-authored-by: Kapishan Yogarasa <240426761+kapishan-2005@users.noreply.github.com>',
     'Co-authored-by: Devin Moreno <devin.moreno@example.com>',
     'Co-authored-by: Claude Martin <claude.martin@example.fr>',
+    'Assisted-by: Claude Martin <claude@example.org>',
+    'Co-authored-by: Amp <amp@example.com>',
+    'Co-authored-by: Aider <aider@example.org>',
+    'Co-authored-by: Jules <jules@example.org>',
     'Co-authored-by: Ana Silva <ana@cursor.example>',
     'Co-authored-by: Jane Doe <jane@anthropic.com>',
     'Co-authored-by: Priya Shah <priya@cursor.com>',
