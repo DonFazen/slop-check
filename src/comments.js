@@ -26,9 +26,10 @@ const TERRAFORM_EXTENSIONS = new Set(['tf', 'tfvars', 'hcl']);
 const FSHARP_EXTENSIONS = ['fs', 'fsx', 'fsi'];
 const HEREDOC_EXTENSIONS = new Set(['rb', 'cr', ...SHELL_EXTENSIONS, ...PERL_EXTENSIONS]);
 // Ruby heredocs take no space after `<<`, since `a << b` is a shift. Shell allows one,
-// and a backslash before the word, as in `cat << EOF` and `cat <<\EOF`.
+// and a backslash before the word, as in `cat << EOF` and `cat <<\EOF`. Its word can also hold
+// `-` and `.`, as in `cat <<END-SQL`.
 const RUBY_HEREDOC = /^<<([-~]?)(?:'(\w+)'|"(\w+)"|([A-Za-z_]\w*))/;
-const SHELL_HEREDOC = /^<<(-?)[ \t]*(?:'(\w+)'|"(\w+)"|\\?([A-Za-z_]\w*))/;
+const SHELL_HEREDOC = /^<<(-?)[ \t]*(?:'([\w.-]+)'|"([\w.-]+)"|\\?([A-Za-z_][\w.-]*))/;
 // Perl allows a space only before a quoted word, and a quoted word can hold spaces.
 const PERL_HEREDOC = /^<<(~?)(?:[ \t]*'([^']+)'|[ \t]*"([^"]+)"|([A-Za-z_]\w*))/;
 // Crystal heredocs always have the `-`.

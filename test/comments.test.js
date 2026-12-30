@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getComment, readHtmlComments, readTestCode, scanSlashBlock } from '../src/comments.js';
+import { consumeHeredocLine, getComment, readHtmlComments, readTestCode, scanSlashBlock } from '../src/comments.js';
 import { checkFile } from '../src/check.js';
 import { RULES } from '../src/rules.js';
 
@@ -385,6 +385,33 @@ test("a shell $'...' string takes backslash escapes", () => {
     assert.deepEqual(scan(["echo 'C:\\' # keep me", '# me too']), ['keep me', 'me too']);
     assert.deepEqual(scan(["echo $$'C:\\' # keep me", '# me too']), ['keep me', 'me too']);
     assert.deepEqual(scan(["echo $'a' 'C:\\' # keep me", '# me too']), ['keep me', 'me too']);
+  }
+});
+
+test('a shell heredoc word can hold a hyphen or a dot (#889)', () => {
+  const comments = (extension, lines) => {
+    const state = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+    return lines
+      .map((line) => (consumeHeredocLine(line, extension, state) ? null : getComment(line, 'hash', extension, state)))
+      .filter((comment) => comment !== null);
+  };
+  for (const [open, close] of [
+    ['cat <<END-SQL', 'END-SQL'],
+    ["cat <<'END-SQL'", 'END-SQL'],
+    ['cat <<"END-SQL"', 'END-SQL'],
+    ['cat <<\\END-SQL', 'END-SQL'],
+    ['cat <<-END.1', '\tEND.1'],
+    ['cat <<END-SQL | psql', 'END-SQL'],
+    ['x=$(cat <<EOF)', 'EOF'],
+  ]) {
+    for (const extension of ['sh', 'bash', 'zsh']) {
+      assert.deepEqual(comments(extension, [open, '# text', 'END', close, '# keep me']), ['keep me'], open);
+    }
+  }
+  assert.deepEqual(comments('sh', ['echo $((1<<n-1))', '# keep me']), ['keep me']);
+  // The word of the other languages ends at the hyphen.
+  for (const [extension, open] of [['rb', 'x = <<~EOS-1'], ['pl', 'print <<EOS-1;'], ['cr', 'x = <<-EOS-1']]) {
+    assert.deepEqual(comments(extension, [open, '# text', 'EOS', '# keep me']), ['keep me'], extension);
   }
 });
 
