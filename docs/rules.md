@@ -634,6 +634,7 @@ Medium. On by default.
 
 Catches comments where the assistant talks to the person who prompted it:
 `// Let me ...`, `// I've added ...`, `// I'll add ...`, `// As requested, ...`,
+`// You're absolutely right ...`, `// Great catch!`, `// Absolutely!`, `// Of course! Here ...`,
 `// Now let's ...`, `// Here's the updated ...`, `// Hope this helps`.
 A label such as `// Note: I've added ...` or `// NOTE: As requested, ...` does not hide the sentence after it.
 

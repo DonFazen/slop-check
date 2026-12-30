@@ -1099,6 +1099,11 @@ describe('narration-comment', () => {
     assertFlags('narration-comment', 'a.py', '# Here is the corrected code');
     assertFlags('narration-comment', 'a.js', '// Feel free to modify this as needed');
     assertFlags('narration-comment', 'a.js', "// I'll now add the retry");
+    assertFlags('narration-comment', 'a.js', "// You're absolutely right, the loop skips the last item");
+    assertFlags('narration-comment', 'a.js', '// Great catch! The index was off by one');
+    assertFlags('narration-comment', 'a.js', '// Great question! This avoids the race');
+    assertFlags('narration-comment', 'a.js', '// Absolutely! Here is the code');
+    assertFlags('narration-comment', 'a.js', "// Of course! Here's the code");
   });
   test('flags the AI talking after a label such as Note: (#708)', () => {
     assertFlags('narration-comment', 'a.js', "// Note: I've added error handling");
@@ -1115,6 +1120,10 @@ describe('narration-comment', () => {
     assertClean('narration-comment', 'a.js', "// I've also seen this fail on Windows");
     assertClean('narration-comment', 'Overloads.java', '// Let method M be the most specific overload');
     assertClean('narration-comment', 'Overloads.java', '// Let metadata stay empty until the header is read.');
+    assertClean('narration-comment', 'a.js', '// Of course, this is optional');
+    assertClean('narration-comment', 'a.js', '// Absolutely positioned, so no layout shift');
+    assertClean('narration-comment', 'a.js', '// Great circle distance');
+    assertClean('narration-comment', 'a.js', '// You are right of the divider');
   });
   test('leaves common human phrasing alone (calibration)', () => {
     assertClean('narration-comment', 'a.go', "// Let's add the --help and --version flag ourselves");
