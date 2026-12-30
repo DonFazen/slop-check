@@ -5,7 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
-- Show inherited limits and base settings in print-config. [@binaryguru101](https://github.com/binaryguru101)
+- Show inherited limits and base settings in print-config.
+  ([#999](https://github.com/tisankanj/slop-check/pull/999), [@binaryguru101](https://github.com/binaryguru101)).
 
 ### Added
 
