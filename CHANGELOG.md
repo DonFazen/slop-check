@@ -168,6 +168,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 - A shell heredoc word with a hyphen or a dot, such as `<<END-SQL`, no longer hides the comments below the heredoc or
   shows its text as comments
+  ([#1038](https://github.com/tisankanj/slop-check/pull/1038), [@IamWasee](https://github.com/IamWasee)).
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
   ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).
