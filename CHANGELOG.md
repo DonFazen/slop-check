@@ -5,7 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
-- Recognize short edit notes about validation and guards. [@binaryguru101](https://github.com/binaryguru101)
+- Recognize short edit notes about validation and guards.
+  ([#991](https://github.com/tisankanj/slop-check/pull/991), [@binaryguru101](https://github.com/binaryguru101)).
 
 ### Added
 
