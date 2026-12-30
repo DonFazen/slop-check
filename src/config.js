@@ -187,7 +187,7 @@ function editDistance(a, b) {
 }
 
 // The known key a mistyped key most likely meant, or null if none is close.
-function suggestKey(key, knownKeys = KNOWN_KEYS) {
+export function suggestKey(key, knownKeys = KNOWN_KEYS) {
   const lower = key.toLowerCase();
   let best = null;
   let bestDistance = 3;

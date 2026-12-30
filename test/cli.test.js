@@ -2267,3 +2267,13 @@ test('print-config explains inherited and overridden gate settings', t => {
   assert.match(result.stdout, /failOn high from .*shared.json/);
   assert.match(result.stdout, /base main from .*shared.json/);
 });
+
+test('unknown options suggest nearby names only', () => {
+  for (const [option, expected] of [['--max-scor', '--max-score'], ['--fail_on', '--fail-on']]) {
+    const result = run(process.cwd(), [option]);
+    assert.equal(result.code, 2);
+    assert.ok(result.stderr.includes('Did you mean ' + expected + '?'));
+  }
+  assert.doesNotMatch(run(process.cwd(), ['--xyz']).stderr, /Did you mean/);
+  assert.doesNotMatch(run(process.cwd(), ['--max-score']).stderr, /Did you mean/);
+});
