@@ -1869,7 +1869,7 @@ function isLintEscape(ctx) {
   return JVM_SUPPRESS_ALL.test(code);
 }
 
-const FOCUSED_CALL = /(?<![\p{ID_Continue}$\u200c\u200d])(?:(?:test\s*\.\s*describe|describe|it|test|context|suite)(?:\s*\.\s*(?:concurrent|serial|parallel))*\s*\.\s*only(?:\s*\.\s*each)?|(fit|fdescribe))\s*\(/gu;
+const FOCUSED_CALL = /(?<![\p{ID_Continue}$\u200c\u200d])(?:(?:Deno\s*\.\s*test|test\s*\.\s*describe|describe|it|test|context|suite|specify)(?:\s*\.\s*(?:concurrent|serial|parallel))*\s*\.\s*only(?:\s*\.\s*each)?|(fit|fdescribe))\s*\(/gu;
 // `{ only: true }` as the first argument or right after the name of the test, so an object in the
 // test body does not count.
 const FOCUSED_OPTION = /(?<![\p{ID_Continue}$\u200c\u200d.#])(?:Deno\s*\.\s*test|it|test|describe|suite)\s*\(\s*(?:(?:""|[\w$.]+)\s*,\s*)?\{[^{}]*\bonly\s*:\s*true\b/u;

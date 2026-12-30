@@ -116,6 +116,8 @@ explaining why the error is ignored. These are usually deliberate choices.
 
 ## focused-test
 
+The check includes Deno and Mocha focused calls in test files.
+
 High. On by default.
 
 Catches `describe.only()`, `it.only()`, `test.only()`, `context.only()`,
