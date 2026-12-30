@@ -181,7 +181,7 @@ test('text report says when files were skipped by slop-check-ignore-file (#49)',
 
 test('json report has the documented keys', () => {
   const parsed = JSON.parse(formatJson(RESULT));
-  assert.deepEqual(Object.keys(parsed), ['score', 'label', 'maxScore', 'failOn', 'passed', 'base', 'mode', 'files', 'skippedLarge', 'skippedBinary', 'suppressedFiles', 'suppressed', 'addedLines', 'findings']);
+  assert.deepEqual(Object.keys(parsed), ['score', 'label', 'maxScore', 'maxFindings', 'failOn', 'passed', 'base', 'mode', 'files', 'skippedLarge', 'skippedBinary', 'suppressedFiles', 'suppressed', 'addedLines', 'findings']);
   assert.equal(parsed.maxScore, null);
   assert.equal(parsed.failOn, null);
   assert.equal(parsed.passed, true);
@@ -370,6 +370,13 @@ test('shortened Markdown counts the unused markers that it does not list', () =>
   assert.match(formatMarkdown({ ...RESULT, findings, unusedIgnores: [marker] }), /^1 unused slop-check-ignore marker not shown\.$/m);
   assert.match(formatMarkdown({ ...RESULT, findings, unusedIgnores: [marker, marker] }), /^2 unused slop-check-ignore markers not shown\.$/m);
   assert.doesNotMatch(formatMarkdown({ ...RESULT, findings, unusedIgnores: [] }), /unused/);
+});
+
+test('Markdown lists three failed limits in one sentence (#946)', () => {
+  const report = formatMarkdown(RESULT, {
+    maxScore: 5, scoreLimitHit: true, maxFindings: 1, findingsLimitHit: true, failOn: 'low', failOnHit: true,
+  });
+  assert.match(report, /^Failed `max-score 5`, `max-findings 1` and `fail-on low`\.$/m);
 });
 
 test('failed limits survive both ways of shortening Markdown', () => {

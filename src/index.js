@@ -79,9 +79,9 @@ function runWith(options) {
   if (paths?.length > 0 && result.files === 0) {
     warnings.push('paths selected no files to check');
   }
-  const { maxScore, failOn } = config;
-  const { passed } = checkLimits(result, { maxScore, failOn });
-  return { ...jsonFields(result, { maxScore, failOn, passed }), warnings };
+  const { maxScore, maxFindings, failOn } = config;
+  const { passed } = checkLimits(result, { maxScore, maxFindings, failOn });
+  return { ...jsonFields(result, { maxScore, maxFindings, failOn, passed }), warnings };
 }
 
 // Runs a check and returns the fields of `--json`, plus `warnings` with what the command line prints

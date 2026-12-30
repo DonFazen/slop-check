@@ -133,6 +133,11 @@
       "maximum": 100,
       "description": "Fail with exit code 1 when the score is above this limit."
     },
+    "maxFindings": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Fail with exit code 1 when there are more findings than this, whatever the score. Rules set to warn do not count."
+    },
     "failOn": {
       "type": "string",
       "enum": [

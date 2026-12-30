@@ -7,7 +7,7 @@ import { basename, dirname, isAbsolute, normalize, relative, resolve, sep } from
 import { CONFIG_FILE, customRulesOf, enabledRules, loadConfig, loadConfigFile, warnRules } from './config.js';
 import { checkPullRequestText } from './check.js';
 import { changedPaths, commitExists, findBaseFromSha, findRepoRoot, git, headContains, isShallowRepository, SlopCheckError } from './git.js';
-import { checkedInputs, codeFence, countSeverities, docsUrl, escapeMessage, formatAnnotations, formatMarkdown, formatSarif, formatText } from './report.js';
+import { checkedInputs, codeFence, countSeverities, docsUrl, escapeMessage, findingsAre, formatAnnotations, formatMarkdown, formatSarif, formatText } from './report.js';
 import { runCheck, tagWarnings } from './run.js';
 import { scoreFindings } from './score.js';
 
@@ -43,6 +43,7 @@ function parseScopeInput(raw) {
 function readInputs(env) {
   const comment = (env.INPUT_COMMENT || '').trim().toLowerCase();
   const maxScoreText = (env['INPUT_MAX-SCORE'] || '').trim();
+  const maxFindingsText = (env['INPUT_MAX-FINDINGS'] || '').trim();
   const pullRequestText = (env['INPUT_PULL-REQUEST-TEXT'] || '').trim().toLowerCase();
   const stats = (env.INPUT_STATS || '').trim().toLowerCase();
   const strictConfig = (env['INPUT_STRICT-CONFIG'] || '').trim().toLowerCase();
@@ -50,6 +51,7 @@ function readInputs(env) {
     // Number('0x1e') is 30 and Number('1e1') is 10, so only digits count. An
     // empty input leaves the choice of limit to the project configuration.
     maxScore: maxScoreText === '' ? null : (/^\d+$/.test(maxScoreText) ? Number(maxScoreText) : NaN),
+    maxFindings: maxFindingsText === '' ? null : (/^\d+$/.test(maxFindingsText) ? Number(maxFindingsText) : NaN),
     failOn: (env['INPUT_FAIL-ON'] || '').trim().toLowerCase() || null,
     comment: comment === 'on-findings' ? comment : parseBooleanInput(comment),
     annotations: parseBooleanInput(env.INPUT_ANNOTATIONS),
@@ -638,6 +640,9 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     if (inputs.maxScore !== null && !validMaxScore) {
       throw new SlopCheckError('max-score must be a whole number from 0 to 100');
     }
+    if (inputs.maxFindings !== null && !Number.isInteger(inputs.maxFindings)) {
+      throw new SlopCheckError('max-findings must be a whole number, 0 or more');
+    }
     if (inputs.failOn !== null && !['high', 'medium', 'low'].includes(inputs.failOn)) {
       throw new SlopCheckError('fail-on must be high, medium or low');
     }
@@ -774,11 +779,12 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
   for (const warning of result.notebookWarnings) {
     process.stdout.write(`::warning::slop-check: ${escapeMessage(warning)}\n`);
   }
-  const usesConfigLimit = inputs.maxScore === null;
-  const maxScore = usesConfigLimit ? config.maxScore : inputs.maxScore;
+  const maxScore = inputs.maxScore ?? config.maxScore;
+  const maxFindings = inputs.maxFindings ?? config.maxFindings;
   const scoreLimitHit = maxScore !== null && result.score > maxScore;
   const failOn = inputs.failOn ?? config.failOn;
   const enforced = result.findings.filter((finding) => finding.level !== 'warn');
+  const findingsLimitHit = maxFindings !== null && enforced.length > maxFindings;
   const counts = countSeverities(enforced);
   const worst = counts.high > 0 ? 'high' : counts.medium > 0 ? 'medium' : counts.low > 0 ? 'low' : null;
   const findingsAtOrAbove = {
@@ -792,7 +798,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
   const reportOptions = {
     checked: checkedInputs(inputs),
     marker, docsUrl: docsUrl(), fullReport: 'in the job log',
-    maxScore, scoreLimitHit, failOn, failOnHit, configChanged, linkBase, stats: inputs.stats,
+    maxScore, scoreLimitHit, maxFindings, findingsLimitHit, failOn, failOnHit, configChanged, linkBase, stats: inputs.stats,
   };
   if (env.GITHUB_STEP_SUMMARY) {
     appendFileSync(env.GITHUB_STEP_SUMMARY, formatMarkdown(result, { ...reportOptions, maxBytes: MAX_STEP_SUMMARY_BYTES }));
@@ -820,16 +826,24 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     }
   }
 
+  const sourceOf = (input) => escapeMessage(input === null ? (inputs.config || '.slopcheckrc.json') : 'action input');
+  const limitErrors = [];
   if (scoreLimitHit) {
-    const source = usesConfigLimit ? (inputs.config || '.slopcheckrc.json') : 'action input';
-    process.stdout.write(`::error::Slop score ${result.score} is above max-score ${maxScore} (from ${escapeMessage(source)}).\n`);
+    limitErrors.push(`Slop score ${result.score} is above max-score ${maxScore} (from ${sourceOf(inputs.maxScore)}).`);
+  }
+  if (findingsLimitHit) {
+    limitErrors.push(`${findingsAre(enforced.length)} above max-findings ${maxFindings} (from ${sourceOf(inputs.maxFindings)}).`);
+  }
+  // One line for both, since GitHub shows only 10 errors and up to 8 of them are findings.
+  if (limitErrors.length > 0) {
+    process.stdout.write(`::error::${limitErrors.join(' ')}\n`);
   }
 
   if (failOnHit) {
     process.stdout.write(`::error::A ${worst} finding is at or above fail-on ${failOn}.\n`);
   }
 
-  const passed = !scoreLimitHit && !failOnHit;
+  const passed = !scoreLimitHit && !findingsLimitHit && !failOnHit;
   if (env.GITHUB_OUTPUT) {
     const outputs = [
       `score=${result.score}`,

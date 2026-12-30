@@ -13,6 +13,10 @@ inputs:
     description: Fail the job when the slop score is above this number (0 to 100). An empty input uses maxScore from .slopcheckrc.json if set.
     required: false
     default: ''
+  max-findings:
+    description: Fail the job when there are more findings than this whole number, whatever the score. Findings of rules set to warn do not count. An empty input uses maxFindings from .slopcheckrc.json if set.
+    required: false
+    default: ''
   fail-on:
     description: Fail the job when any finding is at or above this severity (`high`, `medium` or `low`), whatever the score. An empty input uses failOn from .slopcheckrc.json if set.
     required: false
@@ -77,7 +81,7 @@ outputs:
   low:
     description: The number of low findings, without rules set to warn.
   passed:
-    description: true or false, whether the run passed the max-score and fail-on gates.
+    description: true or false, whether the run passed the max-score, max-findings and fail-on gates.
   suppressed:
     description: The number of findings a slop-check-ignore marker hid.
   suppressed-files:

@@ -103,6 +103,9 @@ worth 5 points, a medium one 3, a low one 1. Changes under 20 lines count as 20,
 so one small slip does not score like a disaster. Any change with a finding scores
 at least 1, so `--max-score 0` always catches it.
 
+A large change can hold many findings and still get a low score. `--max-findings <n>` limits their number instead.
+Needs v1.12.0 or later.
+
 ## GitHub Action: check every pull request
 
 ```yaml
@@ -136,6 +139,7 @@ on the [GitHub Marketplace](https://github.com/marketplace/actions/slop-check).
 | `scope` | `diff` | What to check. `diff` checks the changes since the base, as on a pull request. `all` checks every tracked file, which a `schedule` or `workflow_dispatch` run needs, since there is no diff there. |
 | `baseline` | empty | With `scope: all`, hide findings recorded in this file relative to the repository root. An empty input uses `baseline` from `.slopcheckrc.json`. A missing file or a path outside the repository fails the job. Needs v1.8.0 or later. |
 | `max-score` | empty | Fail the job when the score is above this whole number from 0 to 100. An empty input uses `maxScore` from `.slopcheckrc.json` if set. With neither limit set, scores do not fail the job. |
+| `max-findings` | empty | Fail the job when there are more findings than this whole number, whatever the score. Findings that a marker or the baseline hides do not count, and neither do those of rules set to `"warn"`. An empty input uses `maxFindings` from `.slopcheckrc.json` if set. Needs v1.12.0 or later. |
 | `fail-on` | empty | Fail the job when any finding is at or above this severity: `high`, `medium` or `low`, whatever the score. An empty input uses `failOn` from `.slopcheckrc.json` if set. Any other value fails the job. |
 | `working-directory` | empty | Folder inside the workspace that holds the repository to check, for a repository checked out with `actions/checkout` `path:`. It does not narrow the check to part of a repository: the whole repository that holds the folder is checked. A path outside the workspace fails the job. |
 | `config` | empty | Path inside the repository to a config file to read instead of `.slopcheckrc.json`, with the same meaning as `--config`. Relative paths are read from `working-directory`. A missing file or a path outside the repository fails the job. Needs v1.11.0 or later. |
@@ -143,7 +147,7 @@ on the [GitHub Marketplace](https://github.com/marketplace/actions/slop-check).
 | `sarif-file` | empty | Write the results as a SARIF report to this path, for [code scanning](#github-code-scanning-sarif). The path is relative to the workspace, not to `working-directory`, and its folder must exist. A path outside the workspace fails the job. Notebook findings are not in the report. Needs v1.8.0 or later. |
 | `comment` | `true` | Post one PR comment and update it on every push. Use `on-findings` to skip creating a comment on clean PRs while updating earlier reports, or `false` to disable comments. Takes `true`, `false` or `on-findings`, in any case; any other value fails the job. |
 | `stats` | `false` | Show the `--stats` tables by rule and file in the log, job summary and PR comment instead of individual findings. Annotations, outputs and limits do not change. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.12.0 or later. |
-| `annotations` | `true` | Show up to 8 high findings as errors, 10 medium as warnings and 10 low as notices on the diff. Notebook findings get no annotation. The log reports any truncation. Only `max-score` and `fail-on` can fail the step for findings. Takes `true` or `false`, in any case; any other value fails the job. |
+| `annotations` | `true` | Show up to 8 high findings as errors, 10 medium as warnings and 10 low as notices on the diff. Notebook findings get no annotation. The log reports any truncation. Only `max-score`, `max-findings` and `fail-on` can fail the step for findings. Takes `true` or `false`, in any case; any other value fails the job. |
 | `pull-request-text` | `false` | Check the pull request title and description with the commit message rules. Lines inside code fences and HTML comments are skipped, and so are collapsed `<details>` blocks in a description from `renovate[bot]` or `dependabot[bot]` (since v1.12.0). `paths` does not limit it. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.11.0 or later. |
 | `github-token` | `github.token` | Token used for the comment. |
 
@@ -153,7 +157,7 @@ To check an edited title or description, add `edited` to the workflow's `pull_re
 Outputs: `score`, `findings` (the number of findings), `label` (for example
 `Mostly human`) and, when `sarif-file` is set, `sarif-file` (the absolute path of the report).
 Since v1.9.0: `high`, `medium` and `low` (the number of findings of each level, without `"warn"` rules) and `passed`
-(`true` or `false`, after `max-score` and `fail-on`). Since v1.12.0: `suppressed` (findings that `slop-check-ignore`
+(`true` or `false`, after `max-score`, `max-findings` and `fail-on`). Since v1.12.0: `suppressed` (findings that `slop-check-ignore`
 markers hid), `suppressed-files` (files that a `slop-check-ignore-file` marker skipped) and `baselined` (findings that
 the baseline hid, empty without a baseline). Give the step an `id`, such as `id: slop`, to
 read them in later steps as `${{ steps.slop.outputs.score }}`. A later step runs after a failed check only
@@ -346,7 +350,7 @@ also why AI credit lines in commits are off by default: many teams require them.
 
 ## Config
 
-Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `failOn` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning.
+Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `maxFindings`, `failOn` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning.
 
 With `--strict-config`, or `strict-config: true` in the Action, any config warning exits `2` too. Needs v1.12.0 or later.
 
@@ -375,11 +379,14 @@ that does not merge into `main`: `"base": "develop"`. When there is no local `de
 is used. A name that does not exist exits `2`. In the Action, a pull request keeps its own base. `base`
 needs v1.12.0 or later.
 
+`maxFindings` fails the run when there are more findings than this number, whatever the score, like
+`--max-findings`. It needs v1.12.0 or later.
+
 Each rule in `rules` or `overrides` accepts `"on"`, `"off"` or `"warn"`. Setting a rule to
 `"warn"` keeps it running and reports its findings (marked `[warn]` in text, `"level": "warn"` in
 JSON, `note` in SARIF, `info` in GitLab, and `::notice` in GitHub Actions), without counting them
-toward the score, `--max-score` or `--fail-on`. In the Action, the same holds for `max-score` and
-`fail-on`, and `comment: on-findings` still posts a comment for a warning. `"warn"` needs v1.11.0 or later.
+toward the score, `--max-score`, `--max-findings` or `--fail-on`. In the Action, the same holds for `max-score`,
+`max-findings` and `fail-on`, and `comment: on-findings` still posts a comment for a warning. `"warn"` needs v1.11.0 or later.
 
 `ignore` supports `**`, `*` and `?` glob patterns. You can use folder names such as
 `docs` or `docs/` to ignore a folder and its contents at any depth, or explicit
@@ -507,7 +514,7 @@ per recorded copy. A copy of a file is still reported, because the old path
 is still there. Run `--update-baseline` once so an older file keeps each path.
 An older file still loads and still matches by path. The text report shows how
 many findings were hidden, and `--json` includes that count in `baselined`.
-Both `--max-score` and `--fail-on` check the remaining findings.
+`--max-score`, `--max-findings` and `--fail-on` check the remaining findings.
 
 When a recorded finding is fixed, its entry stays in the file and would hide the
 same line if it came back. The report counts such entries (`1 baseline entry no
@@ -781,6 +788,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --format <name>          print a report in gitlab, github, sarif, markdown or junit format
   --output <file>          save the selected report and print text on stdout
   --max-score <n>          exit 1 if the score is above n
+  --max-findings <n>       exit 1 if there are more than n findings
   --fail-on <level>        exit 1 if a finding is at or above high, medium or low
   --exit-zero              report failed limits but exit 0
   --config <file>          read this config file, not .slopcheckrc.json in the root
@@ -822,8 +830,8 @@ is a diff with no changes and passes, so let the pipeline fail when the command 
 
 `--stdin-filename <path>` reads the whole file from standard input and checks every line as added, for an
 editor plugin or an agent hook that checks text before it is saved. The name picks the language, `ignore`
-patterns and `overrides`; the file does not need to exist, but its path must be inside the repository. It works with `--json`, `--fail-on` and
-`--max-score`, and cannot be combined with `--stdin`, `--staged`, `--all`, `--commit-msg` or a base.
+patterns and `overrides`; the file does not need to exist, but its path must be inside the repository. It works with `--json`, `--fail-on`,
+`--max-score` and `--max-findings`, and cannot be combined with `--stdin`, `--staged`, `--all`, `--commit-msg` or a base.
 Needs v1.11.0 or later. From v1.12.0 on it skips paths that `.gitattributes` marks `linguist-generated` or
 `linguist-vendored`, when it runs inside a repository.
 
@@ -856,12 +864,13 @@ it to skip more than one. An unknown rule id exits `2`, and so does `--skip-rule
 file out, such as the `ignore` pattern and the config file it is in, or every rule with its setting and the part
 of the config that sets it. No rule runs, and the exit code is `0`. Only `--config` and `--ignore` work with it.
 Needs v1.11.0 or later.
-From v1.12.0 on it also prints `maxScore`, `failOn`, `base` and `baseline`, each with the config file that sets it or `not set`.
+From v1.12.0 on it also prints `maxScore`, `maxFindings`, `failOn`, `base` and `baseline`, each with the config file that sets it or `not set`.
 
 ```console
 $ slop-check --print-config dist/app.js
 dist/app.js is not checked: "**/dist/**" in the built-in ignore list
 maxScore 20 from .slopcheckrc.json
+maxFindings not set
 failOn not set
 base not set
 baseline not set
@@ -891,16 +900,16 @@ A range such as `main..feat` works without checking out `feat`. `main...feat` me
 the markers in them and `.gitattributes` (with Git 2.41 or later) are read from `feat`, but the config file is read from
 the working tree.
 
-Exit codes: `0` done, `1` score above `--max-score`, a finding at or above `--fail-on`, or an unused ignore marker with `--fail-on-unused-ignores`, `2` usage, git error, or a broken config file.
+Exit codes: `0` done, `1` score above `--max-score`, more findings than `--max-findings`, a finding at or above `--fail-on`, or an unused ignore marker with `--fail-on-unused-ignores`, `2` usage, git error, or a broken config file.
 Use `--exit-zero` to turn exit 1 into 0 for one run. The report still shows which
 limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 
-`--json` prints `{ score, label, maxScore, failOn, passed, base, mode, files, skippedLarge, skippedBinary, suppressedFiles, suppressed, addedLines, findings }`,
+`--json` prints `{ score, label, maxScore, maxFindings, failOn, passed, base, mode, files, skippedLarge, skippedBinary, suppressedFiles, suppressed, addedLines, findings }`,
 `baselined`, the number of hidden findings, when a baseline is read, `staleBaseline`, the number of baseline entries that match nothing, `unusedIgnores` with `--report-unused-ignores`, and `range` when you give one.
 `suppressed` counts findings hidden by `slop-check-ignore` markers, and `suppressedFiles` counts files skipped by whole-file markers.
-`maxScore` is the active score limit (`number` or `null`), `failOn` is the active severity
+`maxScore` and `maxFindings` are the active limits (`number` or `null`), `failOn` is the active severity
 level (`"high"`, `"medium"`, `"low"` or `null`), and `passed` is `true` when the score does
-not exceed `maxScore` and no finding is at or above `failOn`. Each finding has `rule`, `weight`, `severity` (`"high"`, `"medium"` or `"low"`),
+not exceed `maxScore`, there are at most `maxFindings` findings and no finding is at or above `failOn`. Each finding has `rule`, `weight`, `severity` (`"high"`, `"medium"` or `"low"`),
 `message`, and either `file` and `line` or `commit`. `severity` needs v1.10.0 or later.
 A finding of a rule set to `"warn"` also has `level: "warn"`.
 
@@ -925,7 +934,7 @@ console.log(result.score, result.findings);
 | `diffText` | none | With `stdin`, the unified diff to check |
 
 The result has the same fields as `--json`, plus `warnings`, a list of the messages the command prints as warnings.
-`maxScore` and `failOn` come from `.slopcheckrc.json` and decide `passed`. `check()` prints nothing and sets no exit
+`maxScore`, `maxFindings` and `failOn` come from `.slopcheckrc.json` and decide `passed`. `check()` prints nothing and sets no exit
 code. A broken config, a wrong option and a Git error throw a `SlopCheckError`, which the package exports too. The
 call blocks until the check is done. Other files in the package are internal and can change in any version.
 
@@ -1052,7 +1061,7 @@ comes out empty. Commit-level findings have no file and line, so they are not in
 
 Each failing case has one `<failure>` so Jenkins shows every finding. A single finding keeps its rule in `type` and its message in `message`. For several findings, `type` is `slop-check` and `message` gives the count. The text lists each location, rule and message on its own line. A `"warn"` finding goes in `<system-out>` and does not fail the case or count toward the failure message.
 
-A run with no findings includes one passing test case named `slop-check` so Jenkins sees a nonempty report. The exit code still comes from `--max-score` and `--fail-on`.
+A run with no findings includes one passing test case named `slop-check` so Jenkins sees a nonempty report. The exit code still comes from `--max-score`, `--max-findings` and `--fail-on`.
 
 ```bash
 npx @tisankan/slop-check --all --format junit --output slop-check.xml
@@ -1104,7 +1113,8 @@ instead of it.
 ### Can I fail a pull request when the slop score is too high?
 
 Yes. Set `max-score` in the GitHub Action, or pass `--max-score` on the command
-line. The check fails when the score is above that number.
+line. The check fails when the score is above that number. To limit the number of
+findings instead, use `max-findings` or `--max-findings`.
 
 ### Does slop-check send my code anywhere?
 

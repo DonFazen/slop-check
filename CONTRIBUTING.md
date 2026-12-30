@@ -46,7 +46,7 @@ way.
 | `src/check.js` | Runs the enabled rules over each file and commit |
 | `src/rules.js` | Every rule, one plain object each |
 | `src/score.js` | Score, label and badge |
-| `src/limits.js` | Checks the score and finding severity against `maxScore` and `failOn` |
+| `src/limits.js` | Checks the score and findings against `maxScore`, `maxFindings` and `failOn` |
 | `src/report.js` | Text and JSON output |
 | `src/config.js` | `.slopcheckrc.json` and ignore patterns |
 | `src/print-config.js` | Explains which settings apply to a file and why it is checked or skipped |
