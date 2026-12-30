@@ -7,6 +7,11 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+### Fixed
+
+- `chat-reply-markdown` catches `Sure, here's the updated README` and `Of course! Here's the updated file`, while leaving ordinary `Sure, ...` prose alone.
+
+
 - `--stdin-filename` reads `--baseline` or the configured baseline so editors hide the same known findings as `--all`
   ([#1022](https://github.com/tisankanj/slop-check/pull/1022), [@Enrilefty](https://github.com/Enrilefty)).
 - New option `--all --prune-baseline <file>` removes fixed entries from a baseline and adds no new ones
