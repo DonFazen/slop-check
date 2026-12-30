@@ -211,6 +211,8 @@ High. On by default. Skips test files, fixture files, Markdown and the page part
 
 Catches edit blocks and unresolved Git conflict markers left in a file:
 
+- Cline's `------- SEARCH` and `+++++++ REPLACE` on a line of their own.
+  In SQL, Lua and Haskell, `--` starts a comment, so only the replacement marker is flagged for this pair;
 - `<<<<<<<` or `>>>>>>>`, exactly seven, then a space and a word;
 - `*** Begin Patch`, `*** End Patch`, `*** Update File: `, `*** Add File: ` and `*** Delete File: `.
 
