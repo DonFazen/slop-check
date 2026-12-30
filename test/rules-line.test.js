@@ -194,6 +194,22 @@ describe('placeholder-code', () => {
 });
 
 describe('edit-marker', () => {
+  test('matches complete Cline markers unless the search line is a comment', () => {
+    assertFlags('edit-marker', 'src/a.js', '------- SEARCH');
+    assertFlags('edit-marker', 'src/a.js', '+++++++ REPLACE');
+    for (const ext of ['sql', 'lua', 'hs']) {
+      assertClean('edit-marker', `src/a.${ext}`, '------- SEARCH');
+      assertFlags('edit-marker', `src/a.${ext}`, '+++++++ REPLACE');
+    }
+    for (const line of ['-------', '-------- SEARCH', '------- SEARCH -------', '// ------- SEARCH -------', '+++++++ REPLACEMENT']) {
+      assertClean('edit-marker', 'src/a.js', line);
+    }
+    for (const file of ['test/a.js', 'test/fixtures/a.js', 'README.md']) {
+      assertClean('edit-marker', file, '------- SEARCH');
+      assertClean('edit-marker', file, '+++++++ REPLACE');
+    }
+  });
+
   test('flags edit blocks and conflict markers in code files', () => {
     for (const line of [
       '<<<<<<< SEARCH',
