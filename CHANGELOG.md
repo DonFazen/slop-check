@@ -5,7 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
-- Detect focused Capybara feature and scenario specs. [@binaryguru101](https://github.com/binaryguru101)
+- Detect focused Capybara feature and scenario specs.
+  ([#990](https://github.com/tisankanj/slop-check/pull/990), [@binaryguru101](https://github.com/binaryguru101)).
 
 ### Added
 
