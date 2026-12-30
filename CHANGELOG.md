@@ -103,6 +103,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- Node API: `check()` now throws `SlopCheckError` with `cwd "<path>" is not a folder` when `cwd` does not exist or
+  points to a file (including in `stdin` mode), instead of failing with `spawnSync git ENOENT` / `ENOTDIR`
+  ([#930](https://github.com/tisankanj/slop-check/issues/930)).
 - `empty-catch` allows an expected exception in a Java or PHP test: the variable is named `expected`, or the line above
   calls `fail()`
   ([#875](https://github.com/tisankanj/slop-check/pull/875), [@binaryguru101](https://github.com/binaryguru101)).
