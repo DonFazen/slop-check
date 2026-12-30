@@ -166,6 +166,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
+  ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).
 - A backslash or a quote inside a Swift raw string such as `#"C:\"#` no longer hides the comment after it
   ([#1017](https://github.com/tisankanj/slop-check/pull/1017), [@viditjain25](https://github.com/viditjain25)).
 - Source files saved as UTF-16 with a byte order mark are checked with `--all` and when they are untracked
