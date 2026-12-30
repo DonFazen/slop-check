@@ -2610,3 +2610,13 @@ test('expected exceptions in Java and PHP tests (#666)', () => {
   }
   assertFlags('empty-catch', 'src/test/java/CartTest.java', '} catch (Exception unexpected) {}');
 });
+
+test('Capybara focus forms and ordinary scenarios', () => {
+  const path = 'spec/login_spec.rb';
+  for (const text of ["ffeature 'login' do", "fscenario 'works' do", "scenario 'fails', :focus do", "feature 'login', focus: true do"]) {
+    assertFlags('focused-test', path, text);
+  }
+  for (const text of ["feature 'login' do", "scenario 'works' do", "xscenario 'works' do", 'ffeature = 1']) {
+    assertClean('focused-test', path, text);
+  }
+});

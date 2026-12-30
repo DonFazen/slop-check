@@ -116,6 +116,8 @@ explaining why the error is ignored. These are usually deliberate choices.
 
 ## focused-test
 
+Ruby feature and scenario specs support focused names and focus metadata.
+
 High. On by default.
 
 Catches `describe.only()`, `it.only()`, `test.only()`, `context.only()`,
