@@ -512,15 +512,18 @@ Both `--max-score` and `--fail-on` check the remaining findings.
 When a recorded finding is fixed, its entry stays in the file and would hide the
 same line if it came back. The report counts such entries (`1 baseline entry no
 longer matches.`), and `--json` has the number in `staleBaseline`. Run
-`--prune-baseline <file>` with `--all` to remove fixed entries without adding new
-findings (preserving renamed entries and keeping version 1 files in version 1), or
-`--update-baseline` to replace the list with all current findings. Both refuse
-`--path`, `--ignore`, `--rule`, `--skip-rule` for `--prune-baseline` (as well as
-`--format github`, `sarif`, or `gitlab`), and skipped large or missing files
-remove nothing. The count does not change the score or the exit code. A run
-with `--path`, `--ignore`, `--rule` or `--skip-rule` does not show it.
+`--all --prune-baseline <file>` to remove them. New findings are still reported and
+still count for the limits, but they are not added to the file. When a file could
+not be read, for example because it is over 1 MiB, nothing is removed and a line on
+stderr says so. `--prune-baseline` exits `2` with `--path`, `--ignore`, `--rule`,
+`--skip-rule` and `--format github`, `sarif` or `gitlab`. Needs v1.12.0 or later.
 
-Both flags need `--all`, since a diff cannot tell an old copy of a line from a
+`--update-baseline` removes fixed entries too, but it also records every new finding.
+
+The count does not change the score or the exit code. A run with `--path`,
+`--ignore`, `--rule` or `--skip-rule` does not show it.
+
+All baseline flags need `--all`, since a diff cannot tell an old copy of a line from a
 new one. Use the same `--path` and `--ignore` values for both runs. Running
 `--update-baseline` again replaces the recorded list with the current findings
 and prints the full report. A score limit still applies to that run, so it can
@@ -529,8 +532,8 @@ and record it again.
 
 To use the same file for every full check, add `"baseline": ".slop-baseline.json"`
 to `.slopcheckrc.json`. The path is relative to the repository root, even when
-you run from a subfolder. `--baseline` overrides it and `--update-baseline`
-ignores it.
+you run from a subfolder. `--baseline` overrides it. `--update-baseline` and
+`--prune-baseline` ignore it.
 
 The GitHub Action reads the same setting with `scope: all` and shows how many
 findings the baseline hid in the job summary. To choose a different file for

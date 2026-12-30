@@ -473,6 +473,7 @@ export function runCheck(options) {
     suppressedFiles,
     ...(readsBaseline && { baselined: baseline.hidden }),
     ...(readsBaseline && checksAll && { staleBaseline: baseline.countStale() }),
+    ...(options.pruneBaseline !== undefined && !checksAll && { pruneSkipped: true }),
     suppressed: stats.suppressed,
     ...(unusedIgnores && { unusedIgnores }),
     ignoredFiles,

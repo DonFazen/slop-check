@@ -612,6 +612,9 @@ function main() {
   if (result.emptyRange) {
     process.stderr.write(`slop-check: ${emptyRangeMessage(result.emptyRange)}\n`);
   }
+  if (result.pruneSkipped) {
+    process.stderr.write('slop-check: --prune-baseline removed nothing, because some files could not be read\n');
+  }
   // A typo in `--path` would otherwise give a green gate that checked nothing.
   if ((flags.path || []).length > 0 && result.files === 0) {
     process.stderr.write('slop-check: --path selected no files to check\n');

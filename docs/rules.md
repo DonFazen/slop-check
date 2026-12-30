@@ -374,7 +374,8 @@ how many published Dart tests mark that a point was reached.
 
 Medium. On by default.
 
-Catches a catch block whose only statement throws the same error again (including bare `catch` blocks that rethrow with `throw;` in C#, `throw` or `throw $_` in PowerShell, and `throw error` in Swift).
+Catches a catch block whose only statement throws the same error again. A `catch` without a name counts too:
+`throw;` in C#, `throw` or `throw $_` in PowerShell and `throw error` in Swift.
 
 Why: it does nothing except add noise and a stack frame.
 
@@ -514,7 +515,8 @@ Ruby, Rust, PHP and Swift files only. Skips test files.
 
 Catches lint suppressions that name no rule: bare `// eslint-disable-next-line`,
 `// eslint-disable-line` and `/* eslint-disable */` in JavaScript and TypeScript,
-bare `# noqa`, `# pylint: disable=all`, `# pylint: disable-next=all` and `# pylint: skip-file` in Python, bare `//nolint` in Go,
+bare `# noqa`, `# pylint: disable=all`, `# pylint: disable-next=all` and
+`# pylint: skip-file` in Python, bare `//nolint` in Go,
 `@SuppressWarnings("all")` in Java and Kotlin, `@Suppress("ALL")` and
 `@file:Suppress("ALL")` in Kotlin (also as one item of a list), and bare
 `#pragma warning disable` in C#.

@@ -1446,6 +1446,8 @@ test('catch-rethrow flags bare catch rethrows in C#, PowerShell and Swift (#950)
   assert.deepEqual(ruleIds('a.ps1', lines('try {', '  Run', '} catch {', '  throw', '}')), ['catch-rethrow']);
   assert.deepEqual(ruleIds('a.ps1', lines('try {', '  Run', '} catch {', '  throw $_', '}')), ['catch-rethrow']);
   assert.deepEqual(ruleIds('a.swift', lines('do {', '  try run()', '} catch {', '  throw error', '}')), ['catch-rethrow']);
+  assert.deepEqual(ruleIds('a.ps1', lines('Try {', '  Run', '} Catch {', '  Throw $_', '}')), ['catch-rethrow']);
+  assert.deepEqual(ruleIds('a.ps1', lines('Try', '{', '  Run', '}', 'Catch', '{', '  Throw', '}')), ['catch-rethrow']);
 
   assert.deepEqual(ruleIds('A.cs', lines('try {', '  Run();', '} catch {', '  Log();', '  throw;', '}')), []);
   assert.deepEqual(ruleIds('A.cs', lines('try {', '  Run();', '} catch {', '  throw new InvalidOperationException();', '}')), []);

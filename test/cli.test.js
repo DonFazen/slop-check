@@ -2401,3 +2401,16 @@ test('--strict-config --list-rules stops on a warning in the root config (#956)'
   assert.equal(strict.stdout, '');
   assert.match(strict.stderr, /unknown key "maxscore"/);
 });
+
+test('--prune-baseline says when it removed nothing because a file was not read (#964)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'old.js', 'debugger;\n');
+  assert.equal(run(dir, ['--all', '--update-baseline', 'base.json']).code, 0);
+  const before = readFileSync(join(dir, 'base.json'), 'utf8');
+  commitFile(dir, 'old.js', 'const ok = 1;\n');
+  commitFile(dir, 'huge.js', 'a'.repeat(1024 * 1024 + 1));
+  const { code, stderr } = run(dir, ['--all', '--prune-baseline', 'base.json']);
+  assert.equal(code, 0);
+  assert.match(stderr, /--prune-baseline removed nothing, because some files could not be read/);
+  assert.equal(readFileSync(join(dir, 'base.json'), 'utf8'), before);
+});

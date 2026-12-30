@@ -1554,7 +1554,9 @@ function isCatchRethrow(ctx) {
     const name = /\bas\s+(\w+)\s*$/.exec(opens[1]);
     return nextLine === 'raise' || (name !== null && nextLine === `raise ${name[1]}`);
   }
-  if (!rethrowsTheSameError(ctx, code, nextLine)) {
+  // PowerShell keywords can be written in any case.
+  const isPowerShell = ['ps1', 'psm1', 'psd1'].includes(ctx.file.extension);
+  if (!(isPowerShell ? rethrowsTheSameError(ctx, code.toLowerCase(), nextLine.toLowerCase()) : rethrowsTheSameError(ctx, code, nextLine))) {
     return false;
   }
   // A catch that only rethrows still matters when another catch follows it:
@@ -1589,7 +1591,7 @@ function rethrowsTheSameError(ctx, code, nextLine) {
 
 function isBareRethrow(ext, line) {
   if (ext === 'cs' || ext === 'csx') return line === 'throw;';
-  if (ext === 'ps1' || ext === 'psm1' || ext === 'psd1') return line === 'throw' || line === 'throw $_';
+  if (ext === 'ps1' || ext === 'psm1' || ext === 'psd1') return /^throw(?:\s+\$_)?\s*;?$/i.test(line);
   if (ext === 'swift') return line === 'throw error';
   return false;
 }
