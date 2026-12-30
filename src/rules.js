@@ -223,6 +223,7 @@ const HOME_PATH_SERVICE_USERS = new Set([
   'ec2-user', 'azureuser', 'debian', 'alpine', 'centos', 'fedora', 'linuxbrew',
   'vagrant', 'builder', 'build', 'ci', 'deploy', 'dev', 'test', 'worker', 'service',
   'system', 'username', 'yourname', 'your-name', 'your_name', 'example',
+  'me', 'you', 'foo', 'youruser', 'yourusername', 'your-username', 'xxx',
 ]);
 const FILE_URL_PREFIX = /^file:\/\/(?:localhost)?/i;
 const FILE_URL_TOKEN = /\bfile:\/\/(?:localhost)?[^\s"'`<>()[\]{};,]+/gi;
