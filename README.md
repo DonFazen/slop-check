@@ -787,6 +787,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --ignore <glob>          skip paths matching glob (repeatable)
   --path <path>            check only this file or folder, or a glob (repeatable)
   --rule <id>              run only this rule, ignoring config and overrides (repeatable)
+  --skip-rule <id>         turn off this rule, ignoring config and overrides (repeatable)
   --list-rules             print every rule with its weight and status (supports --json)
   --print-config <path>    say whether a file is checked, or why not, and which rules are on for it
   --init                   create a starter .slopcheckrc.json in the repository root
