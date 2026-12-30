@@ -159,6 +159,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `debug-leftover` flags debug prints such as `print("here")` in Swift, Dart, Scala and PowerShell too, so a score
   can go up
   ([#657](https://github.com/tisankanj/slop-check/pull/657), [@volkan-creator](https://github.com/volkan-creator)).
+- Tests check that parentheses in file paths are encoded in Markdown comment links
+  ([#1008](https://github.com/tisankanj/slop-check/pull/1008), [@Michelle632](https://github.com/Michelle632)).
 
 ### Fixed
 
