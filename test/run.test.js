@@ -90,6 +90,23 @@ test('branch, staged and all scans skip generated and vendored paths', (t) => {
   assert.equal(check('branch').ignoredFiles, 0);
 });
 
+test('--stdin-filename follows Git attributes from the repository root, even for unsaved files', (t) => {
+  const dir = makeRepo(t);
+  const sub = join(dir, 'gen');
+  mkdirSync(sub);
+  writeFileSync(join(dir, '.gitattributes'), 'gen/lib.js linguist-generated\nvendor.js linguist-vendored=true\n');
+  writeFileSync(join(sub, 'lib.js'), 'const a = 1;\n');
+  const check = (cwd, stdinFilename) => runCheck({ cwd, mode: 'stdin-file', stdinFilename, stdinText: 'debugger;\n' });
+
+  for (const result of [check(dir, 'gen/lib.js'), check(sub, 'lib.js'), check(dir, 'vendor.js')]) {
+    assert.equal(result.ignoredFiles, 1);
+    assert.deepEqual(result.findings, []);
+  }
+  assert.deepEqual(check(dir, 'clean.js').findings.map(f => f.file), ['clean.js']);
+  assert.deepEqual(check(sub, 'new.js').findings.map(f => f.file), ['gen/new.js']);
+  assert.deepEqual(check(makeTempDir(t, 'slop-check-no-git-'), 'new.js').findings.map(f => f.file), ['new.js']);
+});
+
 test('a Git without check-attr --source still checks the marked files', { skip: process.platform === 'win32' }, (t) => {
   const dir = makeRepo(t);
   git(dir, 'checkout', '-q', '-b', 'feature');
