@@ -100,7 +100,7 @@ export function scanSlashBlock(text, start, extension, depth = 1) {
 
 // Languages where a string or block can start on one line and end on a later one.
 const TRACKED_EXTENSIONS = new Set([
-  'py', 'gd', 'star', 'nim', 'fish', 'cmake', 'lua', 'hs', 'bicep', 'graphql', 'gql', 'toml', 'jl', 'sql', 'java', 'swift', 'rs',
+  'py', 'gd', 'star', 'nim', 'fish', 'cmake', 'lua', 'hs', 'bicep', 'graphql', 'gql', 'toml', 'jl', 'sql', 'java', 'swift', 'rs', 'r',
   ...RAW_TRIPLE_QUOTE_EXTENSIONS, ...GROOVY_EXTENSIONS, ...POWERSHELL_EXTENSIONS, ...BACKTICK_EXTENSIONS,
   ...HEREDOC_EXTENSIONS, ...TERRAFORM_EXTENSIONS,
 ]);
@@ -114,7 +114,7 @@ const QUOTES = ['"', "'", '`'];
 const LONG_BRACKET = /^\[(=*)\[/;
 const GRAPHQL_EXTENSIONS = new Set(['graphql', 'gql']);
 // A plain string in these languages can run over several lines.
-const MULTILINE_STRING_EXTENSIONS = new Set([...SHELL_EXTENSIONS, 'fish', ...FSHARP_EXTENSIONS, 'cmake']);
+const MULTILINE_STRING_EXTENSIONS = new Set([...SHELL_EXTENSIONS, 'fish', ...FSHARP_EXTENSIONS, 'cmake', 'r']);
 const ESCAPE_OUTSIDE_STRINGS = new Set(['fish', 'cmake']);
 const CHAR_LITERAL = /^'(?:\\[^']+|[^\\'])'/u;
 
@@ -710,6 +710,7 @@ function readJsxText(text) {
 function findInlineMarker(text, marker, extension, state, code) {
   let quote = state?.quote ?? null;
   let rustRaw = state?.rustRaw ?? false;
+  let rRaw = state?.rRaw ?? false;
   let swiftRaw = state?.swiftRaw ?? false;
   let dartRaw = false;
   let verbatim = state?.verbatim ?? false;
@@ -736,7 +737,7 @@ function findInlineMarker(text, marker, extension, state, code) {
     if (quote) {
       // A backslash is plain text in a Go raw string and in shell single quotes, but not in `$'...'`.
       const literal = char === '\\' && ((extension === 'go' && quote === '`') || (quote === "'" && SHELL_EXTENSIONS.has(extension) && !shellEscapes)
-        || quote === '*)' || (quote.startsWith('"""') && RAW_TRIPLE_QUOTE_EXTENSIONS.has(extension)) || (quote[0] === "'" && extension === 'toml') || (quote === "'''" && extension === 'bicep') || quote[0] === ']' || rustRaw || dartRaw || swiftRaw || verbatim);
+        || quote === '*)' || (quote.startsWith('"""') && RAW_TRIPLE_QUOTE_EXTENSIONS.has(extension)) || (quote[0] === "'" && extension === 'toml') || (quote === "'''" && extension === 'bicep') || quote[0] === ']' || rustRaw || rRaw || dartRaw || swiftRaw || verbatim);
       if (char === '\\' && !literal) {
         continuedQuote = i === text.length - 1;
         i += 1;
@@ -751,6 +752,7 @@ function findInlineMarker(text, marker, extension, state, code) {
         }
         quote = null;
         rustRaw = false;
+        rRaw = false;
         dartRaw = false;
         swiftRaw = false;
         verbatim = false;
@@ -808,6 +810,19 @@ function findInlineMarker(text, marker, extension, state, code) {
       if (raw) {
         quote = '"' + raw[1];
         rustRaw = true;
+        i += raw[0].length - 1;
+        continue;
+      }
+    }
+
+    // R raw strings open with `r"(`, `r"[` or `r"{` and close with the matching bracket, the same
+    // number of dashes and the quote: `r"--(a " b)--"` is one string, and its `"` closes nothing.
+    if (extension === 'r' && (char === 'r' || char === 'R') && !/[\w.]/.test(text[i - 1] || '')) {
+      const raw = /^[rR]("|')(-*)([[({])/.exec(text.slice(i));
+      if (raw) {
+        const close = { '(': ')', '[': ']', '{': '}' }[raw[3]];
+        quote = close + raw[2] + raw[1];
+        rRaw = true;
         i += raw[0].length - 1;
         continue;
       }
@@ -965,6 +980,7 @@ function findInlineMarker(text, marker, extension, state, code) {
       || quote?.[0] === ']' || verbatim;
     state.quote = multiline || (code && continuedQuote) ? quote : null;
     if (extension === 'rs') state.rustRaw = rustRaw;
+    if (extension === 'r') state.rRaw = rRaw;
     if (extension === 'swift') state.swiftRaw = Boolean(state.quote && swiftRaw);
     state.verbatim = verbatim;
     state.shellEscapes = shellEscapes;
