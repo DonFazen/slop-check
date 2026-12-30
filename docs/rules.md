@@ -1042,6 +1042,8 @@ Ordinary sentences starting with `Let me explain` or `I have added` are fine.
 
 ## ai-attribution
 
+Recognizes specific tool addresses, Jules bot trailers and Assisted-by lines naming supported tools.
+
 High. **Off by default.**
 
 Catches tool credit in commit messages, such as `Co-Authored-By: Claude`,
