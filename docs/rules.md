@@ -1017,7 +1017,9 @@ Good: // Retry once, then wait 5s
 
 The rule recognizes suggested, concise and personalized introductions to a commit message.
 
-Medium. On by default. Reads commit messages only.
+Pull request descriptions and titles are also checked for pasted introductions.
+
+Medium. On by default. Reads commit messages and pull request text.
 
 Catches the same line openings as [chat-reply-markdown](#chat-reply-markdown),
 plus introductions such as `Here is the commit message` and
