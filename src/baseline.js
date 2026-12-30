@@ -75,8 +75,11 @@ export function openBaseline({ cwd, mode, baseline, updateBaseline, pruneBaselin
     );
   }
   // A diff shows added lines only, so an old copy of a line cannot be told from a new one.
-  if (mode !== 'all') {
-    throw new SlopCheckError('--baseline, --update-baseline and --prune-baseline only work with --all');
+  if (mode !== 'all' && (updateBaseline !== undefined || pruneBaseline !== undefined)) {
+    throw new SlopCheckError('--update-baseline and --prune-baseline only work with --all');
+  }
+  if (mode !== 'all' && mode !== 'stdin-file') {
+    throw new SlopCheckError('--baseline only works with --all or --stdin-filename');
   }
   const path = resolve(cwd, baseline ?? updateBaseline ?? pruneBaseline);
   const updating = updateBaseline !== undefined;

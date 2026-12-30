@@ -1636,7 +1636,26 @@ test('--prune-baseline drops fixed entries, reports new findings, and rejects pa
   }
 });
 
-test('the baseline flags need --all and a run that checked something', (t) => {
+test('an editor baseline can be overridden but never updated or pruned (#960)', (t) => {
+  const dir = makeDirtyBranch(t);
+  const file = 'known.json';
+  run(dir, ['--all', '--update-baseline', file]);
+  const saved = readFileSync(join(dir, file), 'utf8');
+  const text = readFileSync(join(dir, 'b.js'), 'utf8');
+  const check = (...flags) => run(dir, ['--stdin-filename', 'b.js', '--max-score', '0', ...flags], {}, text);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"baseline":"missing.json"}');
+  assert.equal(check().code, 2);
+  assert.equal(check('--baseline', 'missing.json').code, 2);
+  const result = check('--baseline', file);
+  assert.equal(result.code, 0);
+  assert.match(result.stdout, /Baseline hid 1 finding\./);
+  for (const flag of ['--update-baseline', '--prune-baseline']) {
+    assert.equal(check(flag, file).code, 2);
+  }
+  assert.equal(readFileSync(join(dir, file), 'utf8'), saved);
+});
+
+test('the baseline flags reject diffs and updates need a run that checked something', (t) => {
   const dir = makeDirtyBranch(t);
   const file = '.slop-baseline.json';
   run(dir, ['--all', '--update-baseline', file]);
@@ -1645,7 +1664,7 @@ test('the baseline flags need --all and a run that checked something', (t) => {
     for (const args of [[], ['--staged'], ['--stdin'], ['--commit-msg', 'b.js']]) {
       const result = run(dir, [flag, file, ...args]);
       assert.equal(result.code, 2);
-      assert.match(result.stderr, /only work with --all/);
+      assert.match(result.stderr, flag === '--baseline' ? /only works with --all or --stdin-filename/ : /only work with --all/);
     }
   }
   const typo = run(dir, ['--all', '--path', 'typo', '--update-baseline', file]);

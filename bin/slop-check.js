@@ -25,7 +25,7 @@ Options:
   --ignore-whitespace      ignore whitespace-only edits in git diffs
   --commit-msg <file>      check a commit message file (for a commit-msg hook)
   --all                    check every tracked file
-  --baseline <file>        with --all, hide findings recorded in a baseline
+  --baseline <file>        hide known findings with --all or --stdin-filename
   --update-baseline <file> with --all, save the current findings as a baseline
   --prune-baseline <file>  with --all, drop fixed entries without adding new findings
   --report-unused-ignores  with --all, list slop-check-ignore markers that hide nothing
