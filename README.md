@@ -307,7 +307,8 @@ Ruby checks also cover `Rakefile`, `Gemfile`, `Vagrantfile`, `Podfile`, `Fastfil
 files, and PHP checks also cover `.phtml` templates. Files in other languages
 are skipped.
 
-For Jupyter notebooks (`.ipynb`), the CLI checks every code and Markdown cell with `--all` or `--staged`, and only
+For Jupyter notebooks (`.ipynb`), the CLI checks every code and Markdown cell with `--all`, `--staged` or
+`--stdin-filename`, and only
 cells whose type or source changed when it checks a branch or a range. The GitHub Action does the same:
 both kinds with `scope: all`, and the changed ones with `scope: diff`. A notebook that was renamed and
 run again in the same change can count as new. `--path` works in all of them.

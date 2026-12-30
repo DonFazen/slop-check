@@ -874,6 +874,29 @@ test('--stdin-filename checks one unsaved file from standard input (#456)', (t) 
   assert.deepEqual(JSON.parse(marker.stdout).findings, []);
 });
 
+test('--stdin-filename reads the cells of a notebook as --all does (#924)', (t) => {
+  const dir = makeRepo(t);
+  const notebook = (source, outputs = []) => JSON.stringify({
+    cells: [{ cell_type: 'code', source, outputs, metadata: {} }], metadata: {}, nbformat: 4,
+  }, null, 1);
+  const dirty = notebook(['try:\n', '    run()\n', 'except Exception:\n', '    pass']);
+  const check = (text, ...flags) => run(dir, ['--stdin-filename', 'n.ipynb', '--fail-on', 'high', ...flags], {}, text);
+  const found = check(dirty, '--json');
+  assert.equal(found.code, 1);
+  commitFile(dir, 'n.ipynb', dirty);
+  const all = JSON.parse(run(dir, ['--all', '--json']).stdout);
+  assert.deepEqual(all.findings.map(({ rule, cell, line }) => [rule, cell, line]), [['empty-catch', 1, 3]]);
+  assert.deepEqual(JSON.parse(found.stdout).findings, all.findings);
+
+  const output = { output_type: 'stream', name: 'stdout', text: ['# rest of the code remains the same\n'] };
+  const clean = check(notebook(['total = 1'], [output]));
+  assert.equal(clean.code, 0);
+  assert.match(clean.stdout, /1 file, 1 added line\b/);
+  const broken = check('{');
+  assert.equal(broken.code, 0);
+  assert.equal(broken.stderr, 'slop-check: warning: n.ipynb: not valid notebook JSON\n');
+});
+
 test('--stdin-filename rejects other modes and bases (#456)', (t) => {
   const dir = makeRepo(t);
   for (const args of [
