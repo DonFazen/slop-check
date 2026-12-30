@@ -449,7 +449,8 @@ pulls it in with `extends`, and running from that folder warns on stderr about i
 usage error. `--list-rules --config <file>` shows which rules the file turns on. Needs v1.9.0 or later. The Action's
 `config` input does the same, with relative paths read from `working-directory`.
 
-Files over 1 MiB are skipped in `--all` and untracked scans, and the report names how many.
+Files over 1 MiB are skipped in `--all` and untracked scans, and the report names how many. With `--format gitlab`,
+`github`, `sarif` or `junit` that note goes to stderr.
 Source files encoded as UTF-16 LE or BE with a byte order mark are decoded and checked in `--all` and untracked scans.
 In diff modes (`branch`, `--staged`, and `--stdin`), Git marks UTF-16 files as binary without text hunks, so they are not decoded there; the report names how many supported source files were skipped (including `GIT binary patch` records and unreadable notebooks) while genuine binary assets stay silent.
 Dependencies, build output, lockfiles, minified files and generated code (`*.pb.go`, `*_pb2.py`, `*_pb2_grpc.py` and their `.pyi` stubs, `*.g.dart`, `*.freezed.dart`, `*.pb.dart`, `*.pbenum.dart`, `*.pbgrpc.dart`, `*.pbjson.dart`) are skipped already.
