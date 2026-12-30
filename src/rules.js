@@ -539,7 +539,7 @@ const LINT_ESCAPE_EXTENSIONS = [
 const PHP_BLANKET_IGNORE = /^(?:phpcs:(?:disable|ignore)(?:\s+--.*)?$|phpcs:ignoreFile\b|@phpstan-ignore-(?:next-)?line\b)/;
 const OTHER_BARE_DISABLE = /^(?:biome-ignore(?:-all|-start)?\s+lint\s*:|oxlint-disable(?:-(?:next-)?line)?(?:\s+--.*)?$|deno-lint-ignore(?:-file)?\s*$)/;
 const ESLINT_BARE_DISABLE = /^eslint-disable(?:-(?:next-)?line)?(?:\s+--.*)?$/;
-const PYTHON_BARE_LINT_DISABLE = /^(?:noqa(?:\s*:)?\s*$|pylint:\s*disable\s*=\s*all(?:\s|$|,))/i;
+const PYTHON_BARE_LINT_DISABLE = /^(?:noqa(?:\s*:)?\s*$|pylint:\s*(?:disable(?:-next)?\s*=\s*all|skip-file)(?:\s|$|,))/i;
 const PYTHON_FILE_NOQA = /^\s*#\s*(?:flake8|ruff):\s*noqa\s*$/i;
 const MYPY_IGNORE_ERRORS = /^\s*#\s*mypy:\s*ignore-errors(?:\s*=\s*true)?\s*$/i;
 const RUBOCOP_DISABLE_ALL = /^rubocop\s*:\s*disable\s+all(?:\s+--.*)?$/;
@@ -549,7 +549,7 @@ const RUST_ALLOW_ALL = /^\s*#!?\s*\[\s*allow\s*\((?=(?:[^)]*,)?\s*(?:warnings|cl
 const PYTHON_DIRECTIVES = [
   /^type:\s*ignore(?:\s*\[[\w,\s-]+\])?$/,
   /^noqa(?:\s*:\s*(?:[a-z]+\d+(?:[,\s]+[a-z]+\d+)*)?)?$/i,
-  /^pylint:\s*disable\s*=\s*[\w-]+(?:\s*,\s*[\w-]+)*$/i,
+  /^pylint:\s*(?:disable(?:-next)?\s*=\s*[\w-]+(?:\s*,\s*[\w-]+)*|skip-file)$/i,
 ];
 const GO_BARE_NOLINT = /^nolint(?::all)?(?:\s*\/\/.*)?$/;
 const KOTLIN_SUPPRESS_ALL = /@(?:file:)?Suppress\s*\(\s*(?:"[^"]*"\s*,\s*)*"ALL"\s*[,)]/;
@@ -582,7 +582,7 @@ const NARRATION_NOTE_LABEL = String.raw`(?:note:\s*)?`;
 // but "here's the thing ..." and "here is the complete description" are ordinary
 // writing. "Sure," alone also starts a wrapped line such as "(make) sure, ...".
 const NARRATION = new RegExp(
-  String.raw`^${NARRATION_NOTE_LABEL}(?:let me\b|now let[’']s|as requested|as you requested|(?:i[’']ve|i have)\s+${NARRATION_FILLER}(?:${NARRATION_PAST_VERBS})\b|i[’']ll\s+${NARRATION_FILLER}(?:${NARRATION_FUTURE_VERBS})\b|here(?:[’']s| is) the (?:updated|fixed|corrected|complete|full|final|refactored) (?:code|version|function|file|implementation|component|class|method|script|snippet)\b|sure(?:!|,\s+here\b)|certainly[!,]|hope this helps\b|feel free to (?:modify|adjust|change)\b)`,
+  String.raw`^${NARRATION_NOTE_LABEL}(?:let me\b|now let[’']s|as requested|as you requested|you[’']re absolutely right\b|great (?:catch|question)!|absolutely!|of course!\s*here\b|(?:i[’']ve|i have)\s+${NARRATION_FILLER}(?:${NARRATION_PAST_VERBS})\b|i[’']ll\s+${NARRATION_FILLER}(?:${NARRATION_FUTURE_VERBS})\b|here(?:[’']s| is) (?:the|your|an?) (?:updated|fixed|corrected|complete|full|final|refactored|modified|improved) (?:code|version|function|file|implementation|component|class|method|script|snippet)\b|sure(?:!|,\s+here\b)|certainly[!,]|hope this helps\b|feel free to (?:modify|adjust|change)\b)`,
   'i',
 );
 
@@ -1165,10 +1165,10 @@ const RUBY_RESCUE_OPENS = new RegExp(String.raw`^\s*${RUBY_BROAD_RESCUE}\s*$`);
 const RUBY_RESCUE_SAME_LINE = new RegExp(String.raw`(?:^|[\s;])${RUBY_BROAD_RESCUE}\s*;\s*end\b`);
 const RUBY_END_LINE = /^end\s*(?:#.*)?$/;
 
-const RETHROW_SAME_LINE = /\bcatch\s*\(([^)]*)\)\s*\{\s*throw\s+(\$?\w+)\s*;?\s*\}/;
+const RETHROW_SAME_LINE = /\bcatch\s*(?:\(([^)]*)\)\s*)?\{\s*(throw(?:\s+(?:\$_\b|\$?\w+))?\s*;?)\s*\}/;
 const RETHROW_BARE_SAME_LINE = /\bcatch\s*\([^)]*\)\s*\{\s*throw\s*;\s*\}/;
-const CATCH_NAME_OPENS = /\bcatch\s*\(([^)]*)\)\s*\{\s*$/;
-const CATCH_NAME_NO_BRACE = /\bcatch\s*\(([^)]*)\)\s*$/;
+const CATCH_NAME_OPENS = /\bcatch\s*(?:\(([^)]*)\)\s*)?\{\s*$/;
+const CATCH_NAME_NO_BRACE = /\bcatch\s*(?:\(([^)]*)\)\s*)?$/;
 const NEXT_CATCH_LINE = /^\}?\s*catch\b/;
 const NEXT_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*catch\b/;
 
@@ -1554,7 +1554,9 @@ function isCatchRethrow(ctx) {
     const name = /\bas\s+(\w+)\s*$/.exec(opens[1]);
     return nextLine === 'raise' || (name !== null && nextLine === `raise ${name[1]}`);
   }
-  if (!rethrowsTheSameError(ctx, code, nextLine)) {
+  // PowerShell keywords can be written in any case.
+  const isPowerShell = ['ps1', 'psm1', 'psd1'].includes(ctx.file.extension);
+  if (!(isPowerShell ? rethrowsTheSameError(ctx, code.toLowerCase(), nextLine.toLowerCase()) : rethrowsTheSameError(ctx, code, nextLine))) {
     return false;
   }
   // A catch that only rethrows still matters when another catch follows it:
@@ -1563,31 +1565,42 @@ function isCatchRethrow(ctx) {
 }
 
 function rethrowsTheSameError(ctx, code, nextLine) {
-  const sameLine = RETHROW_SAME_LINE.exec(code);
-  if (sameLine) {
-    // Java writes `Type name` with a space and no `:` or `$`. Leave that same-line form alone.
-    if (/\s/.test(sameLine[1].trim()) && !/[:$]/.test(sameLine[1])) {
-      return false;
-    }
-    return isRethrowOf(`throw ${sameLine[2]}`, sameLine[1]);
-  }
   if (RETHROW_BARE_SAME_LINE.test(code)) {
     return true;
   }
+  const ext = ctx.blockExtension || ctx.file.extension;
+  const sameLine = RETHROW_SAME_LINE.exec(code);
+  if (sameLine) {
+    // Java writes `Type name` with a space and no `:` or `$`. Leave that same-line form alone.
+    if (sameLine[1] !== undefined && /\s/.test(sameLine[1].trim()) && !/[:$]/.test(sameLine[1])) {
+      return false;
+    }
+    return isRethrowOf(sameLine[2].trim(), sameLine[1], ext);
+  }
   const opens = CATCH_NAME_OPENS.exec(code);
   if (opens !== null) {
-    return isRethrowOf(nextLine, opens[1]);
+    return isRethrowOf(nextLine, opens[1], ext);
   }
   const allman = CATCH_NAME_NO_BRACE.exec(code);
   const following = ctx.lookahead || [];
   if (allman !== null && nextLine === '{' && following[1]) {
-    return isRethrowOf(following[1].text.trim(), allman[1]);
+    return isRethrowOf(following[1].text.trim(), allman[1], ext);
   }
   return false;
 }
 
-// `params` is the text between the catch brackets. PHP writes the name as `$e` in both places.
-function isRethrowOf(line, params) {
+function isBareRethrow(ext, line) {
+  if (ext === 'cs' || ext === 'csx') return line === 'throw;';
+  if (ext === 'ps1' || ext === 'psm1' || ext === 'psd1') return /^throw(?:\s+\$_)?\s*;?$/i.test(line);
+  if (ext === 'swift') return line === 'throw error';
+  return false;
+}
+
+// `params` is the text between the catch brackets (undefined for bare catch). PHP writes the name as `$e` in both places.
+function isRethrowOf(line, params, ext) {
+  if (params === undefined) {
+    return isBareRethrow(ext, line);
+  }
   if (line === 'throw;') {
     return true;
   }

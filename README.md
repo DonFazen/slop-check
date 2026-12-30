@@ -246,7 +246,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `catch-rethrow` | medium | A catch block that only rethrows |
 | `debug-leftover` | medium | `debugger`, `console.log('user:', user)`, `breakpoint()`, `ipdb.set_trace()`, `dbg!`, `binding.pry`, `binding.break`, `var_dump()`, `print(f"{x=}")` |
 | `type-escape` | medium | `as any`, `: any`, `Promise<any>`, `as unknown as T`, `@ts-ignore`, `@ts-nocheck`, bare `# type: ignore` |
-| `lint-escape` | low | Bare `eslint-disable`, `biome-ignore lint:`, `oxlint-disable`, `deno-lint-ignore`, `# noqa`, `# flake8: noqa`, `# ruff: noqa`, `# pylint: disable=all`, `//nolint`, `@SuppressWarnings("all")`, `@Suppress("ALL")`, `#pragma warning disable`, `# rubocop:disable all`, `// swiftlint:disable all`, `# mypy: ignore-errors`, `#![allow(warnings)]`, `#[allow(clippy::all)]`, `phpcs:disable`, `@phpstan-ignore-line` |
+| `lint-escape` | low | Bare `eslint-disable`, `biome-ignore lint:`, `oxlint-disable`, `deno-lint-ignore`, `# noqa`, `# flake8: noqa`, `# ruff: noqa`, `# pylint: disable=all`, `# pylint: disable-next=all`, `# pylint: skip-file`, `//nolint`, `@SuppressWarnings("all")`, `@Suppress("ALL")`, `#pragma warning disable`, `# rubocop:disable all`, `// swiftlint:disable all`, `# mypy: ignore-errors`, `#![allow(warnings)]`, `#[allow(clippy::all)]`, `phpcs:disable`, `@phpstan-ignore-line` |
 | `change-history-comment` | medium | `// Updated to use ...`, `// Added error handling` |
 | `pointer-comment` | medium | `// <-- add this line`, `# <-- CHANGED`, `// ← fixed`, `// 👈 new` |
 | `filepath-comment` | medium | `// filepath: src/cart/total.js`, `# filepath: app/models/cart.py` |
@@ -419,8 +419,8 @@ matching entry wins over the top-level `rules`. Commit messages have no path, so
 
 Each entry needs `id` (lowercase letters, digits and hyphens, not matching a built-in rule),
 `pattern` (a JavaScript regular expression) and `message`. `weight` (`"high"`, `"medium"` or
-`"low"`, default `"medium"`), `files` (the same glob list as `overrides`) and `in` (`"code"`,
-`"comment"` or `"commit"`) are optional. Without `in`, a custom rule checks every added line of
+`"low"`, default `"medium"`), `files` (the same glob list as `overrides`), `in` (`"code"`,
+`"comment"` or `"commit"`) and `ignoreCase` (boolean, default `false`) are optional. Without `in`, a custom rule checks every added line of
 matching files; `"code"` skips comments and docstrings, `"comment"` checks comment text only, and
 `"commit"` checks commit messages and pull request text. Custom rules work with
 `slop-check-ignore` markers, `rules`, `overrides`, `--fail-on`, `--rule`, `--list-rules`,
@@ -512,10 +512,18 @@ Both `--max-score` and `--fail-on` check the remaining findings.
 When a recorded finding is fixed, its entry stays in the file and would hide the
 same line if it came back. The report counts such entries (`1 baseline entry no
 longer matches.`), and `--json` has the number in `staleBaseline`. Run
-`--update-baseline` to remove them. The count does not change the score or the
-exit code. A run with `--path`, `--ignore`, `--rule` or `--skip-rule` does not show it.
+`--all --prune-baseline <file>` to remove them. New findings are still reported and
+still count for the limits, but they are not added to the file. When a file could
+not be read, for example because it is over 1 MiB, nothing is removed and a line on
+stderr says so. `--prune-baseline` exits `2` with `--path`, `--ignore`, `--rule`,
+`--skip-rule` and `--format github`, `sarif` or `gitlab`. Needs v1.12.0 or later.
 
-Both flags need `--all`, since a diff cannot tell an old copy of a line from a
+`--update-baseline` removes fixed entries too, but it also records every new finding.
+
+The count does not change the score or the exit code. A run with `--path`,
+`--ignore`, `--rule` or `--skip-rule` does not show it.
+
+All baseline flags need `--all`, since a diff cannot tell an old copy of a line from a
 new one. Use the same `--path` and `--ignore` values for both runs. Running
 `--update-baseline` again replaces the recorded list with the current findings
 and prints the full report. A score limit still applies to that run, so it can
@@ -524,8 +532,8 @@ and record it again.
 
 To use the same file for every full check, add `"baseline": ".slop-baseline.json"`
 to `.slopcheckrc.json`. The path is relative to the repository root, even when
-you run from a subfolder. `--baseline` overrides it and `--update-baseline`
-ignores it.
+you run from a subfolder. `--baseline` overrides it. `--update-baseline` and
+`--prune-baseline` ignore it.
 
 The GitHub Action reads the same setting with `scope: all` and shows how many
 findings the baseline hid in the job summary. To choose a different file for
@@ -758,6 +766,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --all                    check every tracked file
   --baseline <file>        with --all, hide findings recorded in a baseline
   --update-baseline <file> with --all, save the current findings as a baseline
+  --prune-baseline <file>  with --all, drop fixed entries without adding new findings
   --report-unused-ignores  with --all, list slop-check-ignore markers that hide nothing
   --fail-on-unused-ignores with --all, list unused markers and exit 1 when any are found
   --no-untracked           skip untracked files in branch mode

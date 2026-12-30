@@ -13,7 +13,7 @@ export const KNOWN_KEYS = ['extends', 'rules', 'customRules', 'ignore', 'overrid
 // Allowed so a config can point at schema/slopcheckrc.schema.json for editor completion.
 export const ALLOWED_KEYS = ['$schema'];
 const OVERRIDE_KEYS = ['files', 'rules'];
-const CUSTOM_RULE_KEYS = ['id', 'pattern', 'message', 'weight', 'files', 'in'];
+const CUSTOM_RULE_KEYS = ['id', 'pattern', 'message', 'weight', 'files', 'in', 'ignoreCase'];
 const WEIGHT_VALUES = { high: 5, medium: 3, low: 1 };
 const CUSTOM_RULE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CUSTOM_RULE_IN = new Set(['code', 'comment', 'commit']);
@@ -463,6 +463,11 @@ function readCustomRules(rawCustomRules, builtInIds, warnings, errors, name) {
       warnings.push(`"files" in ${location} has no effect when "in" is "commit"`);
     }
 
+    if (entry.ignoreCase !== undefined && typeof entry.ignoreCase !== 'boolean') {
+      errors.push(`"ignoreCase" in ${location} must be true or false`);
+      valid = false;
+    }
+
     if (valid) {
       customRules.push({
         id: entry.id,
@@ -471,6 +476,7 @@ function readCustomRules(rawCustomRules, builtInIds, warnings, errors, name) {
         weight,
         ...(entry.files !== undefined && { files: [...entry.files] }),
         ...(entry.in !== undefined && { in: entry.in }),
+        ...(entry.ignoreCase && { ignoreCase: true }),
       });
     }
   }
@@ -849,7 +855,7 @@ function compileCustomRule(entry) {
   if (compiled) {
     return compiled;
   }
-  const regex = new RegExp(entry.pattern);
+  const regex = new RegExp(entry.pattern, entry.ignoreCase ? 'i' : '');
   const isFast = isFastPattern(entry.pattern);
   const matches = (text, file) => text.length <= MAX_CUSTOM_RULE_TEXT
     && (isFast ? regex.test(text) : testWithTimeLimit(regex, text, entry.id, file.path || 'a commit message or pull request text'));

@@ -374,7 +374,8 @@ how many published Dart tests mark that a point was reached.
 
 Medium. On by default.
 
-Catches a catch block whose only statement throws the same error again.
+Catches a catch block whose only statement throws the same error again. A `catch` without a name counts too:
+`throw;` in C#, `throw` or `throw $_` in PowerShell and `throw error` in Swift.
 
 Why: it does nothing except add noise and a stack frame.
 
@@ -514,7 +515,8 @@ Ruby, Rust, PHP and Swift files only. Skips test files.
 
 Catches lint suppressions that name no rule: bare `// eslint-disable-next-line`,
 `// eslint-disable-line` and `/* eslint-disable */` in JavaScript and TypeScript,
-bare `# noqa` and `# pylint: disable=all` in Python, bare `//nolint` in Go,
+bare `# noqa`, `# pylint: disable=all`, `# pylint: disable-next=all` and
+`# pylint: skip-file` in Python, bare `//nolint` in Go,
 `@SuppressWarnings("all")` in Java and Kotlin, `@Suppress("ALL")` and
 `@file:Suppress("ALL")` in Kotlin (also as one item of a list), and bare
 `#pragma warning disable` in C#.
@@ -634,7 +636,8 @@ Medium. On by default.
 
 Catches comments where the assistant talks to the person who prompted it:
 `// Let me ...`, `// I've added ...`, `// I'll add ...`, `// As requested, ...`,
-`// Now let's ...`, `// Here's the updated ...`, `// Hope this helps`.
+`// You're absolutely right ...`, `// Great catch!`, `// Absolutely!`, `// Of course! Here ...`,
+`// Now let's ...`, `// Here's the updated ...`, `// Here's your modified ...`, `// Hope this helps`.
 A label such as `// Note: I've added ...` or `// NOTE: As requested, ...` does not hide the sentence after it.
 
 Why: the comment was written for the chat, not for the next reader.

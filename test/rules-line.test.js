@@ -948,6 +948,8 @@ describe('lint-escape', () => {
     assertFlags('lint-escape', 'a.py', 'from cart import *  # noqa');
     assertFlags('lint-escape', 'a.py', 'import os  # NOQA');
     assertFlags('lint-escape', 'a.py', '# pylint: disable=all');
+    assertFlags('lint-escape', 'a.py', '# pylint: disable-next=all');
+    assertFlags('lint-escape', 'a.py', '# pylint: skip-file');
     assertFlags('lint-escape', 'a.go', 'x := run() //nolint');
     assertFlags('lint-escape', 'a.go', 'x := run() // nolint // legacy');
     assertFlags('lint-escape', 'a.go', 'x := run() //nolint:all');
@@ -965,6 +967,9 @@ describe('lint-escape', () => {
     assertClean('lint-escape', 'a.py', 'from cart import *  # noqa: F403');
     assertClean('lint-escape', 'a.py', 'x = 1  # noqa: E501');
     assertClean('lint-escape', 'a.py', '# pylint: disable=too-many-arguments');
+    assertClean('lint-escape', 'a.py', '# pylint: disable=unused-import');
+    assertClean('lint-escape', 'a.py', '# pylint: disable-next=no-member');
+    assertClean('lint-escape', 'a.py', '# Avoid skip-file comments when a rule name works.');
     assertClean('lint-escape', 'a.go', 'x := run() //nolint:errcheck');
     assertClean('lint-escape', 'A.java', '@SuppressWarnings("unchecked")');
     assertClean('lint-escape', 'A.java', '// @SuppressWarnings("all")');
@@ -1088,12 +1093,21 @@ describe('narration-comment', () => {
     assertFlags('narration-comment', 'a.js', "// I've also added a null check");
     assertFlags('narration-comment', 'a.js', '// I have now renamed the handler');
     assertFlags('narration-comment', 'a.js', "// Here's the updated function");
+    assertFlags('narration-comment', 'a.js', "// Here's your updated component");
+    assertFlags('narration-comment', 'a.js', "// Here's the modified code");
+    assertFlags('narration-comment', 'a.js', '// Here is an updated version of the function');
+    assertFlags('narration-comment', 'a.js', "// Here's the improved version:");
     assertFlags('narration-comment', 'a.js', '// Sure! Here is the fixed version');
     assertFlags('narration-comment', 'a.js', '// Certainly, this handles the edge case');
     assertFlags('narration-comment', 'a.js', '// Hope this helps');
     assertFlags('narration-comment', 'a.py', '# Here is the corrected code');
     assertFlags('narration-comment', 'a.js', '// Feel free to modify this as needed');
     assertFlags('narration-comment', 'a.js', "// I'll now add the retry");
+    assertFlags('narration-comment', 'a.js', "// You're absolutely right, the loop skips the last item");
+    assertFlags('narration-comment', 'a.js', '// Great catch! The index was off by one');
+    assertFlags('narration-comment', 'a.js', '// Great question! This avoids the race');
+    assertFlags('narration-comment', 'a.js', '// Absolutely! Here is the code');
+    assertFlags('narration-comment', 'a.js', "// Of course! Here's the code");
   });
   test('flags the AI talking after a label such as Note: (#708)', () => {
     assertFlags('narration-comment', 'a.js', "// Note: I've added error handling");
@@ -1110,6 +1124,10 @@ describe('narration-comment', () => {
     assertClean('narration-comment', 'a.js', "// I've also seen this fail on Windows");
     assertClean('narration-comment', 'Overloads.java', '// Let method M be the most specific overload');
     assertClean('narration-comment', 'Overloads.java', '// Let metadata stay empty until the header is read.');
+    assertClean('narration-comment', 'a.js', '// Of course, this is optional');
+    assertClean('narration-comment', 'a.js', '// Absolutely positioned, so no layout shift');
+    assertClean('narration-comment', 'a.js', '// Great circle distance');
+    assertClean('narration-comment', 'a.js', '// You are right of the divider');
   });
   test('leaves common human phrasing alone (calibration)', () => {
     assertClean('narration-comment', 'a.go', "// Let's add the --help and --version flag ourselves");
@@ -1124,6 +1142,9 @@ describe('narration-comment', () => {
     assertClean('narration-comment', 'Bounds.h', '/// sure, this function returns "false".');
     assertClean('narration-comment', 'gstdio.h', '* Sure, it would be nicer to use a struct here');
     assertClean('narration-comment', 'extractdoc.go', '// Here is the complete description of the tool.');
+    assertClean('narration-comment', 'a.js', '// Here is the complete list of options');
+    assertClean('narration-comment', 'a.js', '// Here is an example of the wire format');
+    assertClean('narration-comment', 'a.js', "// Here's the new value after the swap");
   });
 });
 

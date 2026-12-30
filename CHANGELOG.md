@@ -7,6 +7,19 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- New option `--all --prune-baseline <file>` removes fixed entries from a baseline and adds no new ones
+  ([#1007](https://github.com/tisankanj/slop-check/pull/1007), [@viditjain25](https://github.com/viditjain25)).
+- Custom rules accept `"ignoreCase": true`
+  ([#1010](https://github.com/tisankanj/slop-check/pull/1010), [@viditjain25](https://github.com/viditjain25)).
+- `narration-comment` flags more chat openers, such as `// Great catch!`, `// You're absolutely right` and
+  `// Here's your updated component`, so a score can go up
+  ([#1016](https://github.com/tisankanj/slop-check/pull/1016), [@viditjain25](https://github.com/viditjain25),
+  [#1015](https://github.com/tisankanj/slop-check/pull/1015), [@viditjain25](https://github.com/viditjain25)).
+- `catch-rethrow` flags a `catch` without a name that only throws again in C#, PowerShell and Swift, so a score can go
+  up
+  ([#1011](https://github.com/tisankanj/slop-check/pull/1011), [@viditjain25](https://github.com/viditjain25)).
+- `lint-escape` flags `# pylint: skip-file` and `# pylint: disable-next=all`, so a score can go up
+  ([#1009](https://github.com/tisankanj/slop-check/pull/1009), [@viditjain25](https://github.com/viditjain25)).
 - New option `--strict-config`, and `strict-config` in the Action: any config warning exits 2
   ([#1006](https://github.com/tisankanj/slop-check/pull/1006), [@viditjain25](https://github.com/viditjain25)).
 - New option `--fail-on-unused-ignores` lists unused ignore markers with `--all` and exits 1 when there are any
@@ -146,12 +159,15 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `debug-leftover` flags debug prints such as `print("here")` in Swift, Dart, Scala and PowerShell too, so a score
   can go up
   ([#657](https://github.com/tisankanj/slop-check/pull/657), [@volkan-creator](https://github.com/volkan-creator)).
+- Tests check that parentheses in file paths are encoded in Markdown comment links
+  ([#1008](https://github.com/tisankanj/slop-check/pull/1008), [@Michelle632](https://github.com/Michelle632)).
 
 ### Fixed
 
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
-
+- A backslash or a quote inside a Swift raw string such as `#"C:\"#` no longer hides the comment after it
+  ([#1017](https://github.com/tisankanj/slop-check/pull/1017), [@viditjain25](https://github.com/viditjain25)).
 - Source files saved as UTF-16 with a byte order mark are checked with `--all` and when they are untracked
   ([#587](https://github.com/tisankanj/slop-check/pull/587), [@surya57596](https://github.com/surya57596)).
 - `--stdin-filename` skips files that `.gitattributes` marks as generated or vendored
