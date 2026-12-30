@@ -1227,8 +1227,16 @@ Thank you to everyone who has made slop-check better:
 [Satya Srinivas Anandh](https://github.com/SatyaA27),
 [Dhanuja Thishakya Samaranayake](https://github.com/thisha-me),
 [NutF4n](https://github.com/ccsdsg2001),
-[aprasad-atlassian](https://github.com/aprasad-atlassian) and
-[Rockdrigo0806](https://github.com/Rockdrigo0806).
+[aprasad-atlassian](https://github.com/aprasad-atlassian),
+[Rockdrigo0806](https://github.com/Rockdrigo0806),
+[Alan Qiang](https://github.com/AlaaanQiang),
+[Daniel1231](https://github.com/daniellizhengdong),
+[Enri Oseguera](https://github.com/Enrilefty),
+[Jero](https://github.com/JuanWithJunJie),
+[Vidit Jain](https://github.com/viditjain25),
+[Michelle632](https://github.com/Michelle632),
+[ggtom1](https://github.com/ggtom1) and
+[surya57596](https://github.com/surya57596).
 
 Want your name here? Pick up a [good first issue](https://github.com/tisankanj/slop-check/labels/good%20first%20issue).
 If you have already contributed, starring the repo also helps other developers find it.
