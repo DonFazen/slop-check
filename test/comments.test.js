@@ -677,6 +677,38 @@ test('Rust ordinary multiline strings still escape quotes', () => {
   assert.equal(state.quote, null);
 });
 
+test('R strings carry over lines, and a # inside one is text (#953)', () => {
+  const plain = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+  assert.equal(getComment('text <- "', 'hash', 'r', plain), null);
+  assert.equal(getComment('# rest of the code remains the same', 'hash', 'r', plain), null);
+  assert.equal(getComment('"', 'hash', 'r', plain), null);
+  assert.equal(plain.quote, null);
+  assert.equal(getComment('# after the string', 'hash', 'r', plain), 'after the string');
+
+  // A raw string ends at its own bracket and quote, so an inner quote closes nothing.
+  const raw = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+  assert.equal(getComment('sql <- r"(SELECT 1', 'hash', 'r', raw), null);
+  assert.equal(getComment('# not a comment', 'hash', 'r', raw), null);
+  assert.equal(getComment(')"', 'hash', 'r', raw), null);
+  assert.equal(raw.quote, null);
+  assert.equal(raw.rRaw, false);
+
+  // With dashes, the same number of them has to come back before the quote.
+  const dashed = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+  assert.equal(getComment('x <- r"--(a " b)--"', 'hash', 'r', dashed), null);
+  assert.equal(dashed.quote, null);
+  assert.equal(getComment('# rest of the code remains the same', 'hash', 'r', dashed), 'rest of the code remains the same');
+
+  // Other brackets close on their own partner.
+  for (const [open, close] of [['r"[a', ']"'], ["r'{b", "}'"]]) {
+    const state = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+    assert.equal(getComment(open, 'hash', 'r', state), null);
+    assert.equal(getComment('# inside', 'hash', 'r', state), null);
+    assert.equal(getComment(close, 'hash', 'r', state), null);
+    assert.equal(state.quote, null, open);
+  }
+});
+
 test('Swift raw strings keep markers, backslashes and inner quotes inside matching hash delimiters (#948)', () => {
   const single = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
   assert.equal(getComment(String.raw`let a = #"C:\"# // rest of the code remains the same`, 'slash', 'swift', single), 'rest of the code remains the same');
