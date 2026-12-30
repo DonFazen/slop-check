@@ -1007,18 +1007,31 @@ function hasSecretFallback(ctx) {
   return (isJs && hasDestructuredSecretFallback(ctx.text, ctx.startsInString)) || isWrappedSecretFallback(ctx);
 }
 
-// True when a formatter put the fallback of a secret on the next line. The two lines are read as
-// one, so the same patterns decide.
+// True when a formatter put the fallback of a secret on a line below. The lines are read as one, so
+// the same patterns decide. Python can put the name and the default on two lines.
 function isWrappedSecretFallback(ctx) {
-  if (!ctx.next || !JAVASCRIPT_EXTENSIONS.includes(ctx.blockExtension || ctx.file.extension)) {
+  if (!ctx.next) {
     return false;
   }
-  if (!ENDS_WITH_FALLBACK_OPERATOR.test(ctx.text) && !STARTS_WITH_FALLBACK_OPERATOR.test(ctx.next.text)) {
+  const extension = ctx.blockExtension || ctx.file.extension;
+  const isPy = extension === 'py';
+  if (isPy) {
+    if (!/[(,]\s*$/.test(ctx.text) || ctx.next.isCommentLine) {
+      return false;
+    }
+  } else if (!JAVASCRIPT_EXTENSIONS.includes(extension)
+    || (!ENDS_WITH_FALLBACK_OPERATOR.test(ctx.text) && !STARTS_WITH_FALLBACK_OPERATOR.test(ctx.next.text))) {
     return false;
   }
-  const joined = `${ctx.text} ${ctx.next.text}`;
-  const isCodeAt = createCodeReader(joined, '//', ctx.startsInString);
-  return SECRET_FALLBACKS.some((pattern) => [...joined.matchAll(pattern)].some((match) => (
+  const parts = [ctx.text, ctx.next.text];
+  const third = ctx.lookahead?.[1];
+  if (isPy && /,\s*$/.test(ctx.next.text) && third && !third.isCommentLine) {
+    parts.push(third.text);
+  }
+  const joined = parts.join(' ');
+  const isCodeAt = createCodeReader(joined, isPy ? '#' : '//', ctx.startsInString);
+  const patterns = isPy ? [...SECRET_FALLBACKS, PYTHON_SECRET_FALLBACK] : SECRET_FALLBACKS;
+  return patterns.some((pattern) => [...joined.matchAll(pattern)].some((match) => (
     match.index < ctx.text.length && match.index + match[0].length > ctx.text.length && isCodeAt(match.index)
   )));
 }
@@ -1642,7 +1655,7 @@ function codeWords(code) {
 
 // RDoc and YARD read the comment above a declaration.
 function isRubyDocComment(ctx) {
-  return ctx.file.extension === 'rb' && /^\s*(?:def|class|module|attr_reader|attr_writer|attr_accessor)\b/.test(ctx.next.text);
+  return ctx.file.extension === 'rb' && /^\s*(?:(?:private|public|protected|module_function|private_class_method)\s+)?(?:def|class|module|attr_reader|attr_writer|attr_accessor)\b/.test(ctx.next.text);
 }
 
 // Go requires doc comments to start with the name they describe.

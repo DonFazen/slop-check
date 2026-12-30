@@ -164,6 +164,13 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `restating-comment` skips Ruby documentation comments above visibility forms such as
+  `private def`, `module_function def` and `private attr_reader`
+  ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).
+- `secret-fallback` reads a Python default that a formatter put on a line below the call, so a score can go up
+  ([#1020](https://github.com/tisankanj/slop-check/pull/1020), [@Michelle632](https://github.com/Michelle632)).
+- The README "All options" list includes `--skip-rule`, and a test fails when a flag from `--help` is missing from it
+  ([#1018](https://github.com/tisankanj/slop-check/pull/1018), [@MalcolmChen97](https://github.com/MalcolmChen97)).
 - A backslash or a quote inside a Swift raw string such as `#"C:\"#` no longer hides the comment after it
   ([#1017](https://github.com/tisankanj/slop-check/pull/1017), [@viditjain25](https://github.com/viditjain25)).
 - Source files saved as UTF-16 with a byte order mark are checked with `--all` and when they are untracked

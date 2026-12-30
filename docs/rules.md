@@ -809,8 +809,8 @@ Python `or 'x'`, bytes defaults (`os.getenv('SECRET_KEY', b'x')`), and `django-e
 `python-decouple` calls with `default=` (`env('SECRET_KEY', default='x')`,
 `env.str('API_KEY', default='x')`, `config('SECRET_KEY', default='x')`), and Ruby's
 `ENV.fetch('NAME') { 'x' }` count too. In JavaScript and TypeScript the fallback can also sit on
-the next line, after or before the `||` or `??`. Vue and Svelte templates, comments, or messages
-that only name the code do not.
+the next line, after or before the `||` or `??`. In Python the name and the default can sit on the
+two lines below the call. Vue and Svelte templates, comments, or messages that only name the code do not.
 A template value such as `'changeme'` belongs to `placeholder-value`, also when that rule is off.
 
 Why: when the variable is missing in production, the app starts anyway and signs its tokens

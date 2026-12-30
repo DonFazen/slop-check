@@ -16,6 +16,30 @@ function lines(...texts) {
   return texts.map((text, index) => [index + 1, text]);
 }
 
+describe('secret-fallback', () => {
+  test('reports a wrapped Python fallback once', () => {
+    for (const call of ['os.getenv', 'os.environ.get', 'env', 'config']) {
+      const start = 'key = ' + call + '(';
+      const arg = '    "SECRET_KEY",';
+      const value = call.startsWith('os.') ? '    "django-insecure-local",' : '    default="django-insecure-local",';
+      for (const input of [lines(start, arg + value, ')'), lines(start, arg, value, ')'), lines(start + arg, value, ')')]) {
+        assert.deepEqual(ruleIds('settings.py', input), ['secret-fallback']);
+      }
+    }
+  });
+
+  test('does not join separate statements or flag absent and empty defaults', () => {
+    for (const arg of ['"SECRET_KEY"', '"SECRET_KEY", ""', '"SECRET_KEY", None']) {
+      assert.deepEqual(ruleIds('settings.py', lines('key = os.getenv(', arg, ')', 'other = "local"')), []);
+    }
+  });
+
+  test('does not read a comment inside a wrapped Python call as its default', () => {
+    assert.deepEqual(ruleIds('settings.py', lines('key = env(', '    "SECRET_KEY",', '    # not used, default="local"', ')')), []);
+    assert.deepEqual(ruleIds('settings.py', lines('key = env("SECRET_KEY",', '    # not used, default="local"', ')')), []);
+  });
+});
+
 describe('empty-catch', () => {
   test('checks Python windowed scripts and stubs with Python rules', () => {
     for (const path of ['app.pyw', 'api.pyi']) {

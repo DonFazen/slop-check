@@ -37,6 +37,27 @@ test('--help lists every flag', () => {
   }
 });
 
+// Collect the flags each option line starts with, such as ['-h', '--help'].
+function optionFlags(text) {
+  const flags = [];
+  for (const line of text.split('\n')) {
+    const match = /^ {2}(-[a-z], )?(--[a-z-]+)/.exec(line);
+    if (match) flags.push(match[2]);
+  }
+  return flags;
+}
+
+test('the README option list names every flag in --help', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const block = /## All options\n\n```text\n([\s\S]*?)\n```/.exec(readme);
+  assert.ok(block, 'README has an "All options" text block');
+  const inReadme = new Set(optionFlags(block[1]));
+  const inHelp = optionFlags(run(tmpdir(), ['--help']).stdout);
+  assert.ok(inHelp.length > 30, `found only ${inHelp.length} flags in --help`);
+  const missing = inHelp.filter((flag) => !inReadme.has(flag));
+  assert.deepEqual(missing, [], 'add these flags to "All options" in README.md');
+});
+
 test('--all --stats replaces the details and keeps the score, counts and gates', (t) => {
   const dir = makeDirtyBranch(t);
   const args = ['--all', '--max-score', '0', '--fail-on', 'high'];
