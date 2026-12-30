@@ -1007,18 +1007,28 @@ function hasSecretFallback(ctx) {
   return (isJs && hasDestructuredSecretFallback(ctx.text, ctx.startsInString)) || isWrappedSecretFallback(ctx);
 }
 
-// True when a formatter put the fallback of a secret on the next line. The two lines are read as
-// one, so the same patterns decide.
 function isWrappedSecretFallback(ctx) {
-  if (!ctx.next || !JAVASCRIPT_EXTENSIONS.includes(ctx.blockExtension || ctx.file.extension)) {
+  if (!ctx.next) {
     return false;
   }
-  if (!ENDS_WITH_FALLBACK_OPERATOR.test(ctx.text) && !STARTS_WITH_FALLBACK_OPERATOR.test(ctx.next.text)) {
+  const extension = ctx.blockExtension || ctx.file.extension;
+  const isPy = extension === 'py';
+  if (isPy) {
+    if (!/[(,]\s*$/.test(ctx.text)) {
+      return false;
+    }
+  } else if (!JAVASCRIPT_EXTENSIONS.includes(extension)
+    || (!ENDS_WITH_FALLBACK_OPERATOR.test(ctx.text) && !STARTS_WITH_FALLBACK_OPERATOR.test(ctx.next.text))) {
     return false;
   }
-  const joined = `${ctx.text} ${ctx.next.text}`;
-  const isCodeAt = createCodeReader(joined, '//', ctx.startsInString);
-  return SECRET_FALLBACKS.some((pattern) => [...joined.matchAll(pattern)].some((match) => (
+  const parts = [ctx.text, ctx.next.text];
+  if (isPy && /,\s*$/.test(ctx.next.text) && ctx.lookahead[1]) {
+    parts.push(ctx.lookahead[1].text);
+  }
+  const joined = parts.join(' ');
+  const isCodeAt = createCodeReader(joined, isPy ? '#' : '//', ctx.startsInString);
+  const patterns = isPy ? [...SECRET_FALLBACKS, PYTHON_SECRET_FALLBACK] : SECRET_FALLBACKS;
+  return patterns.some((pattern) => [...joined.matchAll(pattern)].some((match) => (
     match.index < ctx.text.length && match.index + match[0].length > ctx.text.length && isCodeAt(match.index)
   )));
 }
