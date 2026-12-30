@@ -998,6 +998,7 @@ function openPowerShellQuote(code, open) {
     } else if (quote) {
       if (char === quote) quote = null;
     } else if (char === '"' || char === "'") {
+      if (code[i - 1] === '@' && i === code.length - 1) return null;
       quote = char;
     } else if (char === '#' && /[\s;(){}|]/.test(code[i - 1] || ' ')) {
       return null;
@@ -1060,7 +1061,7 @@ function scanBlockLine(line, extension, state) {
     }
     return isSql ? text.trim().replace(/^(?:\*+|-{2,})/, '').trimStart() : text.trim();
   };
-  let quote = state?.quote ?? null;
+  let quote = state?.quote ?? (isPowerShell ? state?.openQuote : null);
   const openStrings = state?.interpolation ?? [];
   const text = line.trimStart();
   let i = 0;
