@@ -433,6 +433,9 @@ export function runCheck(options) {
   // An entry for a file or a rule this run left out looks stale and is not.
   const checksAll = !hasPaths && !options.extraIgnores && !config.onlyRules && !config.skipRules?.length && options.notebooks
     && !scanStats.skippedLarge && !scanStats.missing && notebookWarnings.length === 0;
+  if (readsBaseline) {
+    baseline.prune(checksAll);
+  }
   const score = scoreFindings(findings, addedLines);
   return {
     base: base ? base.name : null,

@@ -27,6 +27,7 @@ Options:
   --all                    check every tracked file
   --baseline <file>        with --all, hide findings recorded in a baseline
   --update-baseline <file> with --all, save the current findings as a baseline
+  --prune-baseline <file>  with --all, drop fixed entries without adding new findings
   --report-unused-ignores  with --all, list slop-check-ignore markers that hide nothing
   --no-untracked           skip untracked files in branch mode
   --no-commits             skip commit messages in branch and range mode
@@ -64,6 +65,7 @@ const OPTIONS = {
   all: { type: 'boolean' },
   baseline: { type: 'string' },
   'update-baseline': { type: 'string' },
+  'prune-baseline': { type: 'string' },
   'report-unused-ignores': { type: 'boolean' },
   'no-untracked': { type: 'boolean' },
   'no-commits': { type: 'boolean' },
@@ -235,7 +237,7 @@ function parseMaxScore(value) {
   return number;
 }
 
-const VALUE_OPTIONS = new Set(['--max-score', '--config', '--ignore', '--rule', '--skip-rule', '--fail-on', '--baseline', '--update-baseline', '--output', '--stdin-filename', '--print-config']);
+const VALUE_OPTIONS = new Set(['--max-score', '--config', '--ignore', '--rule', '--skip-rule', '--fail-on', '--baseline', '--update-baseline', '--prune-baseline', '--output', '--stdin-filename', '--print-config']);
 
 // `--commit-msg` takes the file as a positional so pre-commit can run
 // `slop-check --commit-msg <user-args...> <file>`, while still allowing
@@ -377,7 +379,7 @@ function main() {
     throw new SlopCheckError('--output only works with a check, not with --init, --list-rules or --explain');
   }
   // The report is written last, so it would replace the baseline this run reads or saves.
-  const baselineFile = flags.baseline ?? flags['update-baseline'];
+  const baselineFile = flags.baseline ?? flags['update-baseline'] ?? flags['prune-baseline'];
   if (flags.output !== undefined && baselineFile !== undefined && resolve(flags.output) === resolve(baselineFile)) {
     throw new SlopCheckError('--output and the baseline must be two different files');
   }
@@ -457,6 +459,23 @@ function main() {
   }
   if (flags['skip-rule'] && flags['update-baseline'] !== undefined) {
     throw new SlopCheckError('--skip-rule cannot be used with --update-baseline');
+  }
+  if (flags['prune-baseline'] !== undefined) {
+    if (flags.path?.length > 0) {
+      throw new SlopCheckError('--path cannot be used with --prune-baseline');
+    }
+    if (flags.ignore?.length > 0) {
+      throw new SlopCheckError('--ignore cannot be used with --prune-baseline');
+    }
+    if (flags.rule) {
+      throw new SlopCheckError('--rule cannot be used with --prune-baseline');
+    }
+    if (flags['skip-rule']) {
+      throw new SlopCheckError('--skip-rule cannot be used with --prune-baseline');
+    }
+    if (flags.format === 'github' || flags.format === 'sarif' || flags.format === 'gitlab') {
+      throw new SlopCheckError(`--format ${flags.format} cannot be used with --prune-baseline`);
+    }
   }
   let commitMsgFile = null;
   if (flags['commit-msg']) {
@@ -540,7 +559,7 @@ function main() {
   let result;
   try {
     result = runCheck({
-      baseline: flags.baseline, updateBaseline: flags['update-baseline'],
+      baseline: flags.baseline, updateBaseline: flags['update-baseline'], pruneBaseline: flags['prune-baseline'],
       cwd: process.cwd(), mode, ref: positionals[0], commitMsg: commitMsgFile, config, diffText, stdinText, stdinFilename: flags['stdin-filename'],
       ignoreWhitespace: flags['ignore-whitespace'],
       reportUnusedIgnores: flags['report-unused-ignores'], paths: flags.path, extraIgnores: Boolean(flags.ignore), untracked: !flags['no-untracked'], commits: !flags['no-commits'], output: flags.output,
