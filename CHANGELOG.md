@@ -7,6 +7,13 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `--print-config` also shows `maxScore`, `failOn`, `base` and `baseline`, each with the config file that sets it
+  ([#999](https://github.com/tisankanj/slop-check/pull/999), [@binaryguru101](https://github.com/binaryguru101)).
+- An unknown option gets a hint, such as `Did you mean --max-score?`
+  ([#998](https://github.com/tisankanj/slop-check/pull/998), [@binaryguru101](https://github.com/binaryguru101)).
+- The report names how many source files Git left out of the diff as binary, and `--json` has the number in
+  `skippedBinary`
+  ([#587](https://github.com/tisankanj/slop-check/pull/587), [@surya57596](https://github.com/surya57596)).
 - `focused-test` flags `Deno.test.only()`, `specify.only()` and focused Capybara specs such as `ffeature`, `fscenario`
   and `feature 'x', focus: true`, so a score can go up
   ([#990](https://github.com/tisankanj/slop-check/pull/990), [@binaryguru101](https://github.com/binaryguru101),
@@ -134,6 +141,22 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- Source files saved as UTF-16 with a byte order mark are checked with `--all` and when they are untracked
+  ([#587](https://github.com/tisankanj/slop-check/pull/587), [@surya57596](https://github.com/surya57596)).
+- `--stdin-filename` skips files that `.gitattributes` marks as generated or vendored
+  ([#958](https://github.com/tisankanj/slop-check/pull/958), [@Enrilefty](https://github.com/Enrilefty)).
+- A folder named `HEAD` no longer makes Git refuse the diff
+  ([#931](https://github.com/tisankanj/slop-check/pull/931), [@Debykyl88](https://github.com/Debykyl88)).
+- Long custom rule ids keep a space before the next column in the text report, `--list-rules` and `--print-config`
+  ([#988](https://github.com/tisankanj/slop-check/pull/988), [@ggtom1](https://github.com/ggtom1)).
+- The config schema accepts the ids of custom rules under `rules` and `overrides`
+  ([#987](https://github.com/tisankanj/slop-check/pull/987), [@amshivang](https://github.com/amshivang)).
+- Node API: `check()` refuses an empty string in `paths`, which used to select the whole current folder
+  ([#985](https://github.com/tisankanj/slop-check/pull/985), [@Enrilefty](https://github.com/Enrilefty)).
+- Node API: `check()` says `cwd "<path>" is not a folder` instead of failing with `spawnSync git ENOENT`
+  ([#942](https://github.com/tisankanj/slop-check/pull/942), [@daniellizhengdong](https://github.com/daniellizhengdong)).
+- The README has a section for the Markdown report, with a command that writes it to a file
+  ([#982](https://github.com/tisankanj/slop-check/pull/982), [@JuanWithJunJie](https://github.com/JuanWithJunJie)).
 - `buzzword` ignores words inside web addresses and names such as `@supercharge/promise-pool`. Plain pairs such as
   `fast/seamless` still count
   ([#1002](https://github.com/tisankanj/slop-check/pull/1002), [@monchorox](https://github.com/monchorox)).
