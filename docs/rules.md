@@ -164,8 +164,10 @@ people write those on purpose for methods that must never run. Rust `unimplement
 and calls inside `#[cfg(test)]` modules are also left alone.
 
 Also flags notes like `// error handling omitted for brevity`, `// imports elided
-for clarity`, `// (code unchanged)`, `// implementation same as above` and
-`// ... same as before ...`. These phrases are fine in documentation examples.
+for clarity`, `// (code unchanged)`, `// (rest unchanged)`, `// ... rest unchanged`,
+`// Remaining code remains unchanged`, `// Other methods remain the same`,
+`// implementation same as above` and `// ... same as before ...`. These phrases are
+fine in documentation examples.
 A sentence like `// The order is the same as before the sort`, or a prose
 continuation like `// ... other props are passed through`, stays quiet.
 
