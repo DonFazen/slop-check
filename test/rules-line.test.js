@@ -932,6 +932,22 @@ describe('type-escape', () => {
   });
 });
 
+test('checks Pyright and ty suppressions with or without another directive (#932)', () => {
+  const rules = new Set(['type-escape', 'lint-escape']);
+  const findings = (text) => ruleIds('a.py', [text], rules).sort();
+  for (const [tool, code] of [['pyright', 'reportAttributeAccessIssue'], ['ty', 'unresolved-attribute']]) {
+    const directive = `# ${tool}: ignore`;
+    assert.deepEqual(findings(`a = load()  ${directive}`), ['type-escape']);
+    assert.deepEqual(findings(`a = load()  ${directive}  # noqa`), ['lint-escape', 'type-escape']);
+    assert.deepEqual(findings(`a = load()  # noqa: E501  ${directive}`), ['type-escape']);
+    assert.deepEqual(findings(`a = load()  ${directive}[${code}]`), []);
+    assert.deepEqual(findings(`a = load()  ${directive} [${code}]  # noqa`), ['lint-escape']);
+    assert.deepEqual(findings(`a = "${directive}"`), []);
+    assert.deepEqual(findings(`# Avoid a bare ${directive}`), []);
+  }
+  assert.deepEqual(findings('# pyright: basic'), []);
+});
+
 test('checks each Python suppression on a line once per rule (#257)', () => {
   const rules = new Set(['type-escape', 'lint-escape']);
   const findings = (text) => ruleIds('a.py', [text], rules).sort();

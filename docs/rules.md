@@ -511,7 +511,7 @@ Medium. On by default. TypeScript and Python files, and `<script lang="ts">` or
 
 Catches `as any`, `: any`, `as unknown as T`, `any` as a type argument
 (`Promise<any>`, `Record<string, any>`), `// @ts-ignore`, `// @ts-nocheck` and
-Python `# type: ignore` with no error code.
+Python `# type: ignore`, `# pyright: ignore` or `# ty: ignore` with no error code.
 
 Why: the type checker found a problem and was told to be quiet.
 
@@ -530,6 +530,18 @@ either, since often no other type fits there. The rule reads one line, so it ski
 every type argument on a line with `extends`. Trailing comments and text inside
 multi-line template literals are ignored (while `// @ts-ignore`, `// @ts-nocheck`
 and real `any` casts inside `${...}` expressions are still flagged).
+
+The same distinction applies to Pyright and ty:
+
+```python
+# Bad
+name = user.name  # pyright: ignore
+name = user.name  # ty: ignore
+
+# Good
+name = user.name  # pyright: ignore[reportAttributeAccessIssue]
+name = user.name  # ty: ignore[unresolved-attribute]
+```
 
 In Python, `# type: ignore  # noqa` triggers both `type-escape` and
 [`lint-escape`](#lint-escape), in either order. A trailing reason like
