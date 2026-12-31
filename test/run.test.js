@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.js';
 import { makePathFilter, runCheck } from '../src/run.js';
 import { changedPaths, git as runGit, readFilesAtRevision, SlopCheckError } from '../src/git.js';
+import { createNpmScriptReader } from '../src/npm-scripts.js';
 import { formatJson, formatText } from '../src/report.js';
+import { ruleSection } from '../src/rule-docs.js';
 import { initRepo, makeTempDir } from './helpers.js';
 
 function git(cwd, ...args) {
@@ -2630,4 +2632,713 @@ test('a renamed file uses each baseline entry once, and the saved order is stabl
   const result = scan({ baseline: 'base.json' });
   assert.equal(result.baselined, 3);
   assert.deepEqual(result.findings.map(({ file, line: number }) => [file, number]), [['c.js', 3]]);
+});
+
+test('missing-npm-script flags literal npm run commands in added Markdown lines and stays quiet on declared scripts (#919)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'package.json', JSON.stringify({
+    name: 'sample',
+    scripts: { test: 'node --test', build: 'tsc' },
+  }));
+  commitFile(dir, 'README.md', '# Sample\n\n```bash\nnpm run old:missing\n```\n');
+  git(dir, 'checkout', '-q', '-b', 'feature');
+
+  const added = [
+    '# Sample',
+    '',
+    '```bash',
+    'npm run old:missing',
+    '```',
+    '',
+    '```bash',
+    'npm run migrate:all',
+    'npm run test',
+    '```',
+    '',
+    '```',
+    'npm ci && npm run migrate:all -- --dry-run',
+    'NODE_ENV=production npm run build',
+    '```',
+    '',
+    'Run `npm run migrate:all` to migrate.',
+    'Run npm run migrate:all before starting.',
+    'Run `npm run test` or `npm run env`.',
+    'Use `npm run` to list scripts.',
+    'The npm run command runs scripts.',
+    'Run `npm run migrate:all` <!-- slop-check-ignore missing-npm-script -->',
+    '',
+  ].join('\n');
+  commitFile(dir, 'README.md', added);
+
+  const branch = runCheck({ cwd: dir, mode: 'branch', committedOnly: true });
+  assert.deepEqual(
+    branch.findings.map(({ rule, file, line, weight }) => [rule, file, line, weight]),
+    [
+      ['missing-npm-script', 'README.md', 8, 3],
+      ['missing-npm-script', 'README.md', 13, 3],
+      ['missing-npm-script', 'README.md', 17, 3],
+      ['missing-npm-script', 'README.md', 18, 3],
+    ],
+  );
+  assert.equal(branch.suppressed, 1);
+
+  const unused = runCheck({ cwd: dir, mode: 'all', reportUnusedIgnores: true });
+  assert.deepEqual(unused.unusedIgnores, []);
+
+  // A valid manifest without a "scripts" field still flags missing scripts.
+  commitFile(dir, 'package.json', JSON.stringify({ name: 'no-scripts' }));
+  const noScripts = runCheck({ cwd: dir, mode: 'branch', committedOnly: true });
+  assert.ok(noScripts.findings.some((f) => f.rule === 'missing-npm-script' && f.line === 8));
+  assert.ok(noScripts.findings.some((f) => f.rule === 'missing-npm-script' && f.line === 9));
+});
+
+test('missing-npm-script resolves same directory and ancestor manifests through repository root only (#919)', (t) => {
+  const outer = makeTempDir(t, 'slop-check-919-boundary-');
+  writeFileSync(join(outer, 'package.json'), JSON.stringify({
+    scripts: { 'migrate:all': 'echo outside', 'outer-only': 'echo outside' },
+  }));
+  const repo = join(outer, 'repo');
+  mkdirSync(repo);
+  initRepo(repo);
+  commitFile(repo, 'clean.js', 'const ok = 1;\n');
+  git(repo, 'checkout', '-q', '-b', 'feature');
+
+  // No package.json inside the repository: never read outer/package.json and stay quiet.
+  commitFile(repo, 'README.md', 'Run `npm run migrate:all` and `npm run nope:cmd`.\n');
+  assert.deepEqual(runCheck({ cwd: repo, mode: 'branch', committedOnly: true }).findings, []);
+
+  mkdirSync(join(repo, 'packages', 'api', 'docs'), { recursive: true });
+  mkdirSync(join(repo, 'packages', 'web'), { recursive: true });
+  commitFile(repo, 'package.json', JSON.stringify({ scripts: { lint: 'eslint .' } }));
+  commitFile(repo, 'packages/api/package.json', JSON.stringify({ scripts: { 'migrate:all': 'node migrate.js' } }));
+  commitFile(repo, 'packages/web/package.json', JSON.stringify({ scripts: { build: 'vite build' } }));
+
+  commitFile(repo, 'packages/api/README.md', [
+    'Run `npm run migrate:all` and `npm run lint`.',
+    'Run `npm run build`.',
+    'Run `npm run outer-only`.',
+    '',
+  ].join('\n'));
+  commitFile(repo, 'packages/api/docs/guide.md', [
+    'Run `npm run migrate:all` and `npm run lint`.',
+    'Run `npm run missing:doc`.',
+    '',
+  ].join('\n'));
+  commitFile(repo, 'packages/web/README.md', [
+    'Run `npm run build` and `npm run lint`.',
+    'Run `npm run migrate:all`.',
+    '',
+  ].join('\n'));
+
+  const result = runCheck({ cwd: repo, mode: 'branch', committedOnly: true });
+  assert.deepEqual(
+    result.findings.map(({ rule, file, line }) => [rule, file, line]),
+    [
+      ['missing-npm-script', 'README.md', 1],
+      ['missing-npm-script', 'packages/api/README.md', 2],
+      ['missing-npm-script', 'packages/api/README.md', 3],
+      ['missing-npm-script', 'packages/api/docs/guide.md', 2],
+      ['missing-npm-script', 'packages/web/README.md', 2],
+    ],
+  );
+});
+
+test('missing-npm-script respects working tree, index, revision and sparse sources and reads each manifest once (#919)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'package.json', JSON.stringify({ scripts: { test: 'node --test' } }));
+  commitFile(dir, 'README.md', '# App\n');
+  git(dir, 'checkout', '-q', '-b', 'feature');
+
+  // Index lacks migrate:all while working tree declares it.
+  writeFileSync(join(dir, 'README.md'), '# App\n\n```bash\nnpm run migrate:all\n```\n');
+  git(dir, 'add', 'README.md');
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node --test', 'migrate:all': 'node m.js' } }));
+  assert.deepEqual(
+    runCheck({ cwd: dir, mode: 'staged' }).findings.map((f) => [f.rule, f.file, f.line]),
+    [['missing-npm-script', 'README.md', 4]],
+  );
+  assert.deepEqual(runCheck({ cwd: dir, mode: 'branch' }).findings, []);
+
+  // Index declares migrate:all while working tree drops it.
+  git(dir, 'add', 'package.json');
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
+  assert.deepEqual(runCheck({ cwd: dir, mode: 'staged' }).findings, []);
+  assert.deepEqual(
+    runCheck({ cwd: dir, mode: 'branch' }).findings.map((f) => [f.rule, f.file, f.line]),
+    [['missing-npm-script', 'README.md', 4]],
+  );
+
+  // Committed-only and range modes read the commit snapshot rather than working tree edits.
+  git(dir, 'add', 'package.json');
+  git(dir, 'commit', '-q', '-m', 'docs: add missing migrate script');
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node --test', 'migrate:all': 'node m.js' } }));
+  assert.deepEqual(
+    runCheck({ cwd: dir, mode: 'branch', committedOnly: true }).findings.map((f) => [f.rule, f.file, f.line]),
+    [['missing-npm-script', 'README.md', 4]],
+  );
+
+  git(dir, 'checkout', '-q', '--', 'package.json');
+  git(dir, 'checkout', '-q', '-b', 'feature-ok', 'main');
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node --test', 'migrate:all': 'node m.js' } }));
+  commitFile(dir, 'README.md', '# App\n\n```bash\nnpm run migrate:all\n```\n');
+  git(dir, 'checkout', '-q', 'main');
+
+  assert.deepEqual(
+    runCheck({ cwd: dir, mode: 'branch', ref: 'main..feature' }).findings.map((f) => [f.rule, f.file, f.line]),
+    [['missing-npm-script', 'README.md', 4]],
+  );
+  assert.deepEqual(runCheck({ cwd: dir, mode: 'branch', ref: 'main..feature-ok' }).findings, []);
+
+  // Each applicable package.json is read once per run across multiple Markdown files.
+  mkdirSync(join(dir, 'docs'), { recursive: true });
+  mkdirSync(join(dir, 'packages', 'a', 'docs'), { recursive: true });
+  mkdirSync(join(dir, 'packages', 'b'), { recursive: true });
+  commitFile(dir, 'packages/a/package.json', JSON.stringify({ scripts: { 'a:run': 'node a.js' } }));
+  const samplePaths = ['README.md', 'docs/guide.md', 'packages/a/README.md', 'packages/a/docs/api.md', 'packages/b/README.md'];
+
+  const diskReader = createNpmScriptReader({ root: dir });
+  diskReader.preload(samplePaths);
+  for (const path of samplePaths) {
+    assert.ok(diskReader.scriptsFor(path)?.has('test'), path);
+  }
+  assert.equal(diskReader.readCount, 2);
+
+  const revReader = createNpmScriptReader({ root: dir, revision: 'HEAD' });
+  revReader.preload(samplePaths);
+  for (const path of samplePaths) {
+    assert.ok(revReader.scriptsFor(path)?.has('test'), path);
+  }
+  assert.equal(revReader.readCount, 2);
+
+  // Sparse checkout reads absent manifests from index :0 (line 1 declared there, line 2 missing).
+  commitFile(dir, 'packages/a/README.md', 'Run `npm run a:run`.\nRun `npm run migrate:all`.\n');
+  git(dir, 'sparse-checkout', 'set', '--cone', 'docs');
+  assert.equal(existsSync(join(dir, 'packages', 'a', 'package.json')), false);
+  const sparseResult = runCheck({ cwd: dir, mode: 'all', paths: ['packages/a/README.md'] });
+  assert.deepEqual(
+    sparseResult.findings.map(({ rule, file, line }) => [rule, file, line]),
+    [['missing-npm-script', 'packages/a/README.md', 2]],
+  );
+});
+
+test('missing-npm-script stays quiet on malformed, oversized, symlinked and boundary-escaping manifests (#919)', (t) => {
+  const outer = makeTempDir(t, 'slop-check-919-outside-');
+  const outsideManifest = join(outer, 'package.json');
+  writeFileSync(outsideManifest, JSON.stringify({ scripts: { test: 'echo ok' } }));
+
+  const dir = makeRepo(t);
+  commitFile(dir, 'package.json', JSON.stringify({ scripts: { test: 'node --test' } }));
+  git(dir, 'checkout', '-q', '-b', 'feature');
+
+  // Malformed JSON in a subdirectory suppresses findings under it, not at root.
+  mkdirSync(join(dir, 'broken'));
+  writeFileSync(join(dir, 'broken', 'package.json'), '{ invalid json');
+  writeFileSync(join(dir, 'broken', 'README.md'), 'Run `npm run migrate:all`.\n');
+
+  // Non-object scripts field is treated as malformed.
+  mkdirSync(join(dir, 'bad-scripts'));
+  writeFileSync(join(dir, 'bad-scripts', 'package.json'), JSON.stringify({ scripts: ['migrate:all'] }));
+  writeFileSync(join(dir, 'bad-scripts', 'README.md'), 'Run `npm run migrate:all`.\n');
+
+  // Oversized manifest (> 1 MiB) respects read limits and stays quiet.
+  mkdirSync(join(dir, 'huge'));
+  writeFileSync(join(dir, 'huge', 'package.json'), JSON.stringify({ name: 'huge', pad: 'x'.repeat(1024 * 1024) }));
+  writeFileSync(join(dir, 'huge', 'README.md'), 'Run `npm run migrate:all`.\n');
+
+  // Directory named package.json is unsafe, not a manifest file.
+  mkdirSync(join(dir, 'dir-manifest', 'package.json'), { recursive: true });
+  writeFileSync(join(dir, 'dir-manifest', 'package.json', 'nested.txt'), 'not a manifest\n');
+  writeFileSync(join(dir, 'dir-manifest', 'README.md'), 'Run `npm run migrate:all`.\n');
+
+  // Root README still flags when only subdirectories have bad manifests.
+  writeFileSync(join(dir, 'README.md'), 'Run `npm run migrate:all`.\n');
+  git(dir, 'add', '.');
+
+  for (const mode of ['staged', 'branch']) {
+    const result = runCheck({ cwd: dir, mode });
+    assert.deepEqual(
+      result.findings.map(({ rule, file, line }) => [rule, file, line]),
+      [['missing-npm-script', 'README.md', 1]],
+      mode,
+    );
+  }
+
+  // Symlinked package.json blob (mode 120000) in index and committed revision stays quiet.
+  mkdirSync(join(dir, 'sym'));
+  writeFileSync(join(dir, 'sym', 'README.md'), 'Run `npm run migrate:all`.\n');
+  const targetBlob = execFileSync('git', ['hash-object', '-w', '--stdin'], {
+    cwd: dir,
+    input: '../outside/package.json',
+    encoding: 'utf8',
+  }).trim();
+  git(dir, 'update-index', '--add', '--cacheinfo', `120000,${targetBlob},sym/package.json`);
+  git(dir, 'add', 'sym/README.md');
+  assert.deepEqual(runCheck({ cwd: dir, mode: 'staged', paths: ['sym/README.md'] }).findings, []);
+  git(dir, 'commit', '-q', '-m', 'test: add malformed and symlinked manifests');
+  assert.deepEqual(
+    runCheck({ cwd: dir, mode: 'branch', committedOnly: true }).findings.map(({ rule, file, line }) => [rule, file, line]),
+    [['missing-npm-script', 'README.md', 1]],
+  );
+
+  // Symlinked folder pointing outside the repository stays quiet on working tree checks.
+  const linkDir = join(dir, 'linked-outside');
+  symlinkSync(outer, linkDir, process.platform === 'win32' ? 'junction' : 'dir');
+  const reader = createNpmScriptReader({ root: dir });
+  assert.equal(reader.scriptsFor('linked-outside/README.md'), null);
+
+  // Git failures on unavailable revisions fail quietly instead of throwing.
+  const unavailable = createNpmScriptReader({ root: dir, revision: 'missing-rev-919' });
+  unavailable.preload(['README.md']);
+  assert.equal(unavailable.scriptsFor('README.md'), null);
+
+  // File symlink on disk stays quiet when the host allows creating file symlinks.
+  mkdirSync(join(dir, 'disk-sym'));
+  writeFileSync(join(dir, 'disk-sym', 'README.md'), 'Run `npm run migrate:all`.\n');
+  let linked = false;
+  try {
+    symlinkSync(outsideManifest, join(dir, 'disk-sym', 'package.json'));
+    linked = true;
+  } catch (error) {
+    if (error.code !== 'EPERM' && error.code !== 'EACCES') throw error;
+  }
+  if (linked) {
+    const diskResult = runCheck({ cwd: dir, mode: 'branch', untracked: true, paths: ['disk-sym/README.md'] });
+    assert.deepEqual(diskResult.findings, []);
+  }
+});
+
+test('missing-npm-script skips JSON fences, folder changes, variables, placeholders, workspaces, stdin, CHANGELOG and exclusions (#919)', (t) => {
+  const dir = makeRepo(t);
+  const canary = join(dir, 'script-was-executed');
+  // Canary script verifies manifests are parsed as data and scripts are never executed.
+  commitFile(dir, 'package.json', JSON.stringify({
+    scripts: {
+      test: 'node --test',
+      canary: `node -e "require('node:fs').writeFileSync(${JSON.stringify(canary)}, '1')"`,
+    },
+  }));
+  // Pre-existing fence openers verify diff modes see unchanged JSON fences and folder changes.
+  commitFile(dir, 'existing.md', [
+    '```json',
+    '{',
+    '  "name": "app"',
+    '}',
+    '```',
+    '',
+    '```bash',
+    'cd bench',
+    'npm run test',
+    '```',
+    '',
+  ].join('\n'));
+  git(dir, 'checkout', '-q', '-b', 'feature');
+
+  commitFile(dir, 'existing.md', [
+    '```json',
+    '{',
+    '  "name": "app",',
+    '  "scripts": { "setup": "npm run migrate:all" }',
+    '}',
+    '```',
+    '',
+    '```bash',
+    'cd bench',
+    'npm run test',
+    'npm run migrate:all',
+    '```',
+    '',
+    '```bash',
+    'npm run bench:extra',
+    '```',
+    '',
+  ].join('\n'));
+
+  // Each folder-change block starts under its own heading so earlier `cd` lines do not mask it.
+  const folderChangesDoc = [
+    '# Folder changes',
+    '',
+    '## Same line cd',
+    '```bash',
+    'cd bench && npm run migrate:all',
+    '```',
+    '',
+    '## Subshell cd',
+    '```bash',
+    '(cd bench && npm run migrate:all)',
+    '```',
+    '',
+    '## pushd',
+    '```bash',
+    'pushd packages/api && npm run migrate:all',
+    '```',
+    '',
+    '## Set-Location',
+    '```bash',
+    'Set-Location packages/api; npm run migrate:all',
+    '```',
+    '',
+    '## Multiline cd',
+    '```sh',
+    'cd bench',
+    'npm run migrate:all',
+    '```',
+    '',
+    '## Indented cd',
+    '    cd bench',
+    '    npm run migrate:all',
+    '',
+    '## Continuation cd',
+    'cd bench && \\',
+    '  npm run migrate:all',
+    '',
+    '## Command substitution cd',
+    '```bash',
+    'cd $(git rev-parse --show-toplevel)/web',
+    'npm run dev',
+    '```',
+    '',
+    '## List item inline cd',
+    '- Run `cd client`',
+    '- Run `npm run dev`',
+    '',
+  ].join('\n');
+  commitFile(dir, 'folder-changes.md', folderChangesDoc);
+
+  // Each fresh context holds non-cd quiet cases and ends with a must-flag control line
+  // to prove nothing in the block accidentally suppresses later lines.
+  const quietDoc = [
+    '# Quiet cases with trailing controls',
+    '',
+    '```json',
+    '{ "scripts": { "setup": "npm run migrate:all" } }',
+    '```',
+    '',
+    '```jsonc',
+    '["npm run migrate:all"]',
+    '```',
+    '',
+    '```bash',
+    'npm run env',
+    'npm run restart',
+    'npm run start',
+    'npm run migrate:all',
+    '```',
+    '',
+    '```bash',
+    'npm --prefix bench run migrate:all',
+    'npm -C bench run migrate:all',
+    'npm run migrate:all --prefix=bench',
+    'npm run migrate:all',
+    '```',
+    '',
+    '```bash',
+    'npm run $NAME',
+    'npm run ${SCRIPT_NAME}',
+    'npm run "$NAME"',
+    'npm run migrate:$ENV',
+    'npm run $(get_script)',
+    'npm run %SCRIPT%',
+    'npm run $env:SCRIPT',
+    'npm run migrate:all',
+    '```',
+    '',
+    '```bash',
+    'npm run <script>',
+    'npm run <script-name>',
+    'npm run migrate:<target>',
+    'npm run [script]',
+    'npm run {script}',
+    'npm run ...',
+    'npm run script',
+    'npm run foo',
+    'npm run bar',
+    'npm run etc',
+    'npm run script-name',
+    'npm run migrate:all',
+    '```',
+    '',
+    '```bash',
+    'npm run migrate:all -w packages/db',
+    'npm run migrate:all --workspace=packages/db',
+    'npm run migrate:all --workspace packages/db',
+    'npm run migrate:all --workspaces',
+    'npm run migrate:all -ws',
+    'npm -w packages/db run migrate:all',
+    'npm --workspace=packages/db run migrate:all',
+    'npm run -w packages/db migrate:all',
+    'npm run --workspace packages/db migrate:all',
+    'npm run --if-present migrate:all',
+    'npm run migrate:all --if-present',
+    'npm run migrate:all',
+    '```',
+    '',
+    '```bash',
+    'npm run "migrate:all',
+    '# npm run migrate:all',
+    'echo "npm run migrate:all"',
+    'npm run canary',
+    'echo $(date) && npm run migrate:all',
+    'npm run migrate:all',
+    '```',
+    '',
+    '## Inline cd carried until heading',
+    'Run `cd bench && npm run migrate:all`.',
+    'Run `cd bench` and then `npm run migrate:all`.',
+    'Run `npm run dev` in the same section.',
+    '',
+    '## Prose quiet cases',
+    'Run npm run migrate:all -w packages/db to migrate.',
+    'Run npm run migrate:all --workspaces.',
+    'Run `npm run $NAME`, `npm run <script>`, `npm run script`, `npm run foo`, or `npm run etc`.',
+    'Use npm run all to check every target.',
+    'Use npm run any script in package.json.',
+    'Use npm run your script name.',
+    'Execute npm run via the CLI.',
+    'This wraps npm run which sets PATH.',
+    'Run npm run again after fixing.',
+    'Run npm run first before deploying.',
+    'npm run itself sets PATH.',
+    'Use npm run tasks in parallel.',
+    '<!-- npm run migrate:all -->',
+    '<!--',
+    'npm run migrate:all',
+    '-->',
+    'Run `npm run migrate:all` here.',
+    'Run npm run migrate:all now.',
+    '',
+  ].join('\n');
+  commitFile(dir, 'quiet.md', quietDoc);
+
+  // CHANGELOG.md, test/example/fixture docs, ignored paths and overrides stay quiet.
+  commitFile(dir, 'CHANGELOG.md', '- Removed `npm run migrate:all`.\n');
+  mkdirSync(join(dir, 'packages', 'sub'), { recursive: true });
+  commitFile(dir, 'packages/sub/CHANGELOG.md', '- Removed `npm run migrate:all`.\n');
+  mkdirSync(join(dir, 'examples'));
+  commitFile(dir, 'examples/README.md', 'Run `npm run migrate:all`.\n');
+  mkdirSync(join(dir, 'tests'));
+  commitFile(dir, 'tests/README.md', 'Run `npm run migrate:all`.\n');
+  mkdirSync(join(dir, 'fixtures'));
+  commitFile(dir, 'fixtures/README.md', 'Run `npm run migrate:all`.\n');
+  mkdirSync(join(dir, 'docs', 'muted'), { recursive: true });
+  commitFile(dir, 'docs/muted/guide.md', 'Run `npm run migrate:all`.\n');
+  commitFile(dir, '.slopcheckrc.json', JSON.stringify({
+    overrides: [{ files: ['docs/muted/**'], rules: { 'missing-npm-script': 'off' } }],
+  }));
+
+  // Control cases: a `cd` block applies to following blocks until the next heading,
+  // then resets for subsequent headings (ATX and Setext) and `CI/CD` prose still flags.
+  commitFile(dir, 'control.md', [
+    '```bash',
+    'cd bench',
+    'npm run bench',
+    '```',
+    '',
+    '```bash',
+    'npm run bench:extra',
+    '```',
+    '',
+    '## Migrations',
+    '',
+    '```bash',
+    'npm run migrate:all',
+    '```',
+    '',
+    'In CI/CD, run `npm run migrate:all`.',
+    '',
+    '```bash',
+    'cd tools',
+    '```',
+    '',
+    'Deploy',
+    '------',
+    '',
+    '```bash',
+    'npm run migrate:all',
+    '```',
+    '',
+    '- Run `cd client`',
+    '- Run `npm run dev`',
+    '',
+    '## After list cd',
+    '- Run `npm run migrate:all`',
+    '',
+  ].join('\n'));
+
+  const result = runCheck({ cwd: dir, mode: 'branch', committedOnly: true });
+  assert.deepEqual(
+    result.findings.map(({ rule, file, line }) => [rule, file, line]),
+    [
+      ['missing-npm-script', 'control.md', 13],
+      ['missing-npm-script', 'control.md', 16],
+      ['missing-npm-script', 'control.md', 26],
+      ['missing-npm-script', 'control.md', 33],
+      ['missing-npm-script', 'quiet.md', 15],
+      ['missing-npm-script', 'quiet.md', 22],
+      ['missing-npm-script', 'quiet.md', 33],
+      ['missing-npm-script', 'quiet.md', 48],
+      ['missing-npm-script', 'quiet.md', 63],
+      ['missing-npm-script', 'quiet.md', 71],
+      ['missing-npm-script', 'quiet.md', 72],
+      ['missing-npm-script', 'quiet.md', 97],
+      ['missing-npm-script', 'quiet.md', 98],
+    ],
+  );
+  assert.equal(existsSync(canary), false);
+
+  // Stdin diff and --stdin-filename stay quiet.
+  const diffText = 'diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -0,0 +1,1 @@\n+npm run migrate:all\n';
+  assert.deepEqual(runCheck({ cwd: dir, mode: 'stdin', diffText }).findings, []);
+  assert.deepEqual(runCheck({ cwd: dir, mode: 'stdin-file', stdinFilename: 'README.md', stdinText: 'npm run migrate:all\n' }).findings, []);
+});
+
+test('missing-npm-script covers .markdown, .mdx, and Markdown notebook cells including unchanged diffs (#919)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'package.json', JSON.stringify({ scripts: { test: 'node --test' } }));
+  commitFile(dir, 'guide.markdown', '# Guide\n\nRun `npm run old:missing`.\n');
+  commitFile(dir, 'page.mdx', '# Page\n\nRun `npm run old:missing`.\n');
+  const notebook = (...cells) => JSON.stringify({ cells }, null, 1);
+  const mdCell = (source) => ({ cell_type: 'markdown', source });
+  const codeCell = (source) => ({ cell_type: 'code', source });
+  commitFile(dir, 'notes.ipynb', notebook(
+    mdCell('Run `npm run old:missing`.'),
+    mdCell('Intro'),
+    codeCell('# npm run old:missing\nprint("ok")'),
+  ));
+
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  commitFile(dir, 'guide.markdown', [
+    '# Guide',
+    '',
+    'Run `npm run old:missing`.',
+    'Run `npm run test` or `npm run <script>`.',
+    '```json',
+    '{ "setup": "npm run migrate:all" }',
+    '```',
+    '```bash',
+    'npm run migrate:all',
+    '```',
+    '',
+  ].join('\n'));
+  commitFile(dir, 'page.mdx', [
+    '# Page',
+    '',
+    'Run `npm run old:missing`.',
+    'Run `npm run test` or `npm run migrate:all -w app`.',
+    '<Callout>Run `npm run migrate:all`</Callout>',
+    '',
+  ].join('\n'));
+  commitFile(dir, 'notes.ipynb', notebook(
+    mdCell('Run `npm run old:missing`.'),
+    mdCell('Intro'),
+    codeCell('# npm run old:missing\nprint("ok")'),
+    mdCell([
+      'Run `npm run test` or `npm run $NAME`.',
+      '```json',
+      '{ "setup": "npm run migrate:all" }',
+      '```',
+      '```bash',
+      'cd bench && npm run migrate:all',
+      '```',
+    ].join('\n')),
+    mdCell([
+      'Run `npm run test`.',
+      '',
+      '```bash',
+      'npm run migrate:all',
+      '```',
+    ].join('\n')),
+    codeCell('cmd = "npm run migrate:all"'),
+  ));
+
+  const branch = runCheck({ cwd: dir, mode: 'branch', ref: 'main', committedOnly: true, notebooks: true });
+  assert.deepEqual(
+    branch.findings.map(({ rule, file, cell, line }) => [rule, file, cell, line]),
+    [
+      ['missing-npm-script', 'guide.markdown', undefined, 9],
+      ['missing-npm-script', 'page.mdx', undefined, 5],
+      ['missing-npm-script', 'notes.ipynb', 5, 4],
+    ],
+  );
+
+  // Full scan checks both the existing and added Markdown cells while keeping quiet and code cells clean.
+  const allNotebook = runCheck({ cwd: dir, mode: 'all', paths: ['notes.ipynb'], notebooks: true });
+  assert.deepEqual(
+    allNotebook.findings.map(({ rule, file, cell, line }) => [rule, file, cell, line]),
+    [
+      ['missing-npm-script', 'notes.ipynb', 1, 1],
+      ['missing-npm-script', 'notes.ipynb', 5, 4],
+    ],
+  );
+
+  // Editing an unrelated cell leaves an unchanged Markdown cell with a missing script quiet on branch diff.
+  git(dir, 'checkout', '-q', '-b', 'feature-unchanged', 'main');
+  commitFile(dir, 'notes.ipynb', notebook(
+    mdCell('Run `npm run old:missing`.'),
+    mdCell('Intro updated with `npm run test`.'),
+    codeCell('# npm run old:missing\nprint("ok")'),
+  ));
+  const unchangedDiff = runCheck({ cwd: dir, mode: 'branch', ref: 'main', committedOnly: true, notebooks: true });
+  assert.deepEqual(unchangedDiff.findings, []);
+});
+
+test('missing-npm-script suppresses same-line relative folder hints without hiding current-dir or prose controls (#919)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'package.json', JSON.stringify({ scripts: { test: 'node --test' } }));
+  git(dir, 'checkout', '-q', '-b', 'feature');
+
+  // Quiet cases: explicit relative subfolder hints in prose or the same table cell.
+  commitFile(dir, 'README.md', [
+    'Runs `npm ci` and `npm run build` in `docs/` on Node.js 22.',
+    '| Docs | `npm ci` and `npm run build` in `docs/` |',
+    'Run `npm run build` inside `packages/web/` to bundle the site.',
+    'Run `npm run build` from `packages/web` on CI.',
+    'Run `npm run build` in `./docs` before deploying.',
+    'Run `npm run build` in `../other` first.',
+    'Run `npm run build` in the `docs` directory.',
+    'Run `npm run build` inside the `docs` folder.',
+    'In `docs/`, run `npm run build`.',
+    'Run `npm run build` in [`docs/`](docs/) on Node.js 22.',
+    // Controls that must still flag: current directory, ordinary prose, non-folders, other table cell, next line.
+    'Run `npm run migrate:all` on Node.js 22.',
+    'Run `npm run migrate:all` in production.',
+    'Run `npm run migrate:all` in CI.',
+    'Run `npm run migrate:all` in the root directory.',
+    'Run `npm run migrate:all` in `.`.',
+    'Run `npm run migrate:all` in `./`.',
+    'Run `npm run migrate:all` in the `.` directory.',
+    'Run `npm run migrate:all` in `./.`.',
+    'Run `npm run migrate:all` in `production`.',
+    'Run `npm run migrate:all` in `watch` mode.',
+    'Run `npm run migrate:all` in `package.json`.',
+    'Run `npm run migrate:all` in `src/index.js`.',
+    'Run `npm run migrate:all` in `CI/CD`.',
+    'Run `npm run migrate:all` in `/etc/app/`.',
+    'Run `npm run migrate:all` in `https://example.com/docs/`.',
+    '| `npm run migrate:all` | See examples in `docs/` |',
+    '| Docs | `npm ci` and `npm run build` in `docs/` | `npm run migrate:all` |',
+    '| `cd bench && npm run bench` | `npm run migrate:all` |',
+    '| Root | `npm run migrate:all` |',
+    '',
+  ].join('\n'));
+
+  const result = runCheck({ cwd: dir, mode: 'branch', committedOnly: true });
+  assert.deepEqual(
+    result.findings.map(({ rule, file, line }) => [rule, file, line]),
+    [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29].map((line) => [
+      'missing-npm-script', 'README.md', line,
+    ]),
+  );
+});
+
+test('missing-npm-script documentation section matches --explain and SARIF requirements (#919)', () => {
+  const section = ruleSection('missing-npm-script');
+  assert.ok(section, 'missing docs/rules.md section for missing-npm-script');
+  assert.ok(section.startsWith('## missing-npm-script\n'));
+  assert.deepEqual(section.match(/^## .+$/gm), ['## missing-npm-script']);
+  assert.match(section, /\bMedium\./);
+  assert.match(section, /On by default\./);
+  assert.match(section, /\n\nWhy:/);
+  assert.match(section, /\bBad[:\s]/);
+  assert.match(section, /\bGood[:\s]/);
+  assert.doesNotMatch(section, /\\u[0-9a-f]{4}/i);
 });

@@ -2,6 +2,7 @@
 
 import { BLOCK_LINE_STAR, PHP_EXTENSIONS, consumeHeredocLine, findHtmlCommentEnd, getBlockCommentSyntax, getComment, readBladeComments, readBlockLine, readHtmlComments, readSlashComments, readTestCode, scanSlashBlock, trackAfterBlock, tracksMultilineStrings } from './comments.js';
 import { getExtension, getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
+import { buildMarkdownNpmContext } from './npm-scripts.js';
 import { RULES, isMarkdownFile, withoutJsxTextLines } from './rules.js';
 import { readStringBlocks } from './string-blocks.js';
 
@@ -1528,6 +1529,15 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
     contextIndexByNumber = new Map(contextLines.map((line, index) => [line.number, index]));
   }
   const debugWrappers = info.extension === 'php' ? readPhpDebugWrappers(file, info, comments) : null;
+  let npmContext = null;
+  if (allEnabled.has('missing-npm-script') && file.npmScripts && file.fenceKnown !== false
+    && isMarkdownFile(info) && file.lines.some((line) => line.text.includes('npm'))) {
+    const wholeMatches = !file.markerLines
+      || file.lines.every(({ number, text }) => file.markerLines[number - 1]?.text === text);
+    if (wholeMatches) {
+      npmContext = buildMarkdownNpmContext(markerLines);
+    }
+  }
   const testLines = info.extension === 'rs' && !info.isTest
     ? new Set([...findRustTestLines(contextLines, contextComments)].map((index) => contextLines[index].number))
     : new Set();
@@ -1588,7 +1598,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
       ? readCommentBlock(file.lines, comments, i, isNewLine)
       : readCommentBlock(contextLines, contextComments, contextIndex, isNewLine));
     const text = isBoundaryMarkup ? line.text : (comments[i].markupText ?? line.text);
-    const baseCtx = { text, ...comments[i], previousIsComment, previous: above, next, lookahead, codeBelow, commentBlock, file: activeInfo, debugWrappers: debugWrappers ? debugWrappers[i] : null, inFence: Boolean(fenced && fenced.has(line.number)), fenceKnown: file.fenceKnown, isFileBoundary: boundaryLines.has(line.number), hasPairedThinking };
+    const baseCtx = { text, ...comments[i], previousIsComment, previous: above, next, lookahead, codeBelow, commentBlock, file: activeInfo, debugWrappers: debugWrappers ? debugWrappers[i] : null, inFence: Boolean(fenced && fenced.has(line.number)), fenceKnown: file.fenceKnown, isFileBoundary: boundaryLines.has(line.number), hasPairedThinking, npmScripts: file.npmScripts ?? null, npmLine: npmContext?.get(line.number) ?? null };
     const lineComments = comments[i].comments;
     const contexts = lineComments && lineComments.length > 1
       ? lineComments.map((comment) => ({ ...baseCtx, comment }))

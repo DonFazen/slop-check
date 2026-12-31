@@ -256,6 +256,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `filepath-comment` | medium | `// filepath: src/cart/total.js`, `# filepath: app/models/cart.py` |
 | `narration-comment` | medium | `// Let me ...`, `// I've added ...`, `// As requested` |
 | `chat-reply-markdown` | medium | `Certainly! Here is the updated README:`, `I hope this helps!` in a Markdown line, outside code fences |
+| `missing-npm-script` | medium | `npm run migrate:all` in a Markdown line when no `package.json` in the folder or ancestor through the repository root declares that script <!-- slop-check-ignore missing-npm-script --> |
 | `sandbox-path` | medium | `sandbox:/mnt/data/report.csv`, `'/mnt/data/report.csv'`, `'/mnt/user-data/outputs/...'` <!-- slop-check-ignore sandbox-path --> |
 | `home-path` | medium | `'/home/jane/projects/shop/data.csv'`, `'/Users/jane/shop'`, `'C:\\Users\\jane\\shop'`, `file:///Users/jane/shop` |
 | `disclaimer-comment` | medium | `// In a real application you would ...`, `// This is a placeholder` outside tests |
@@ -283,7 +284,7 @@ slop-check checks these languages and file types:
 | `#` | Python (also `.pyw` and `.pyi`), Ruby (including the build files below), Shell (sh, bash, zsh, ksh, `.bashrc`, `.zshrc`, `.zshenv`), PowerShell (`.ps1`, `.psm1`, `.psd1`), YAML, TOML, Terraform and HCL (also `//` and `/* */`), R, Perl, Elixir, Julia, Dockerfile, Containerfile, Makefile (.mk), Nim, Crystal, GDScript, fish, GraphQL, CMake, Bazel and Starlark (`BUILD`, `WORKSPACE`, `.bazel`, `.bzl`, `.star`) |
 | `--` | SQL (also `/* */`, except `/*+ */` hints), Lua (also `--[[ ]]`), Haskell (also `{- -}`) |
 | Extensionless scripts | Files without an extension whose first line is a `#!` shebang for `sh`, `bash`, `zsh`, `node`, `python`, `python3`, `ruby`, `perl`, `fish` or `pwsh` (with or without `env`) |
-| Text | Markdown (`.md`, `.markdown`), MDX, R Markdown (`.Rmd`), Quarto (`.qmd`), editor rules (`.mdc`), reStructuredText (`.rst`), AsciiDoc (`.adoc`) and plain text (buzzwords, chat citations (`chat-citation`), model control tags (`model-control-tag`) and sandbox paths (`sandbox-path`), plus template placeholders and chat replies (`chat-reply-markdown`) in Markdown) |
+| Text | Markdown (`.md`, `.markdown`), MDX, R Markdown (`.Rmd`), Quarto (`.qmd`), editor rules (`.mdc`), reStructuredText (`.rst`), AsciiDoc (`.adoc`) and plain text (buzzwords, chat citations (`chat-citation`), model control tags (`model-control-tag`) and sandbox paths (`sandbox-path`), plus template placeholders, chat replies (`chat-reply-markdown`) and missing npm scripts (`missing-npm-script`) in Markdown) |
 | Code and Markdown cells | Jupyter notebooks (`.ipynb`) |
 
 In HTML, Vue and Svelte files, a `<script>` block is read as JavaScript (TypeScript with
