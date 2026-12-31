@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `catch-rethrow` reads a Dart `rethrow;` as throwing the same error again, so a catch that only says it is
+  flagged ([#1063](https://github.com/tisankanj/slop-check/pull/1063), [@cxi09l](https://github.com/cxi09l)).
 - The built-in ignore list also skips `third_party/`, `Pods/`, `bower_components/` and `.yarn/releases/`, so a
   dependency update in one of them no longer fails the check ([#1058](https://github.com/tisankanj/slop-check/pull/1058), [@cxi09l](https://github.com/cxi09l)).
 - A custom rule can say why the team has it: `help` (plain text) and `url` (an `https` link) show in `--explain`,
