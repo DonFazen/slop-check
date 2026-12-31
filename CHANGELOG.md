@@ -5,6 +5,12 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Added
+
+- `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings` and `failOn`,
+  with the meaning and the validation of the command line options, so a script no longer has to start the command for
+  them.
+
 ## [1.12.0] - 2026-12-31
 
 ### Added

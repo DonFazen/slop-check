@@ -108,6 +108,118 @@ test('check() warns on an empty reversed range without warning on valid ranges o
   assert.deepEqual(check({ cwd: dir }).warnings, []);
 });
 
+// Each option changes the result here: the config turns a rule off, skips a folder and sets limits.
+function makeConfiguredRepo(t) {
+  const dir = makeRepo(t);
+  mkdirSync(join(dir, 'src'));
+  mkdirSync(join(dir, 'old'));
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ rules: { 'debug-leftover': 'off' }, ignore: ['skipped/**'], maxScore: 100, maxFindings: 9 }));
+  writeFileSync(join(dir, 'ci.json'), JSON.stringify({ rules: { 'empty-catch': 'off' }, failOn: 'high' }));
+  writeFileSync(join(dir, 'src', 'a.js'), 'try {\n  run();\n} catch (e) {}\ndebugger;\n');
+  writeFileSync(join(dir, 'old', 'b.js'), 'try {\n  run();\n} catch (e) {}\n');
+  mkdirSync(join(dir, 'skipped'));
+  writeFileSync(join(dir, 'skipped', 'c.js'), 'try {\n  run();\n} catch (e) {}\n');
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', 'add files');
+  return dir;
+}
+
+test('check() takes the run options of the command line with the same result (#968)', (t) => {
+  const dir = makeConfiguredRepo(t);
+  const cases = [
+    [{ ignore: ['old/**'] }, ['--ignore', 'old/**'], ['src/a.js empty-catch']],
+    [{ rules: ['debug-leftover'] }, ['--rule', 'debug-leftover'], ['src/a.js debug-leftover']],
+    [{ skipRules: ['empty-catch'] }, ['--skip-rule', 'empty-catch'], []],
+    [{ rules: ['debug-leftover', 'empty-catch', 'empty-catch'], skipRules: ['em-dash'], ignore: ['old/**'] },
+      ['--rule', 'debug-leftover', '--rule', 'empty-catch', '--skip-rule', 'em-dash', '--ignore', 'old/**'],
+      ['src/a.js debug-leftover', 'src/a.js empty-catch']],
+    [{ config: 'ci.json' }, ['--config', 'ci.json'], ['src/a.js debug-leftover']],
+    [{ maxScore: 0 }, ['--max-score', '0'], ['old/b.js empty-catch', 'src/a.js empty-catch']],
+    [{ maxFindings: 1 }, ['--max-findings', '1'], ['old/b.js empty-catch', 'src/a.js empty-catch']],
+    [{ failOn: 'low' }, ['--fail-on', 'low'], ['old/b.js empty-catch', 'src/a.js empty-catch']],
+    [{ config: 'ci.json', failOn: 'low', maxScore: 100 }, ['--config', 'ci.json', '--fail-on', 'low', '--max-score', '100'], ['src/a.js debug-leftover']],
+  ];
+  for (const [options, flags, expected] of cases) {
+    const { warnings, ...fields } = check({ cwd: dir, mode: 'all', ...options });
+    const cli = spawnSync(process.execPath, [BIN, '--all', '--json', ...flags], { cwd: dir, encoding: 'utf8' });
+    assert.deepEqual(fields, JSON.parse(cli.stdout), flags.join(' '));
+    assert.equal(fields.passed, cli.status === 0, flags.join(' '));
+    assert.deepEqual(fields.findings.map((f) => `${f.file} ${f.rule}`).sort(), expected, flags.join(' '));
+    assert.deepEqual(warnings, []);
+  }
+});
+
+test('the limits given to check() win over the config, and 0 is a limit (#968)', (t) => {
+  const dir = makeConfiguredRepo(t);
+  const limits = (options) => {
+    const { maxScore, maxFindings, failOn, passed } = check({ cwd: dir, mode: 'all', ...options });
+    return [maxScore, maxFindings, failOn, passed];
+  };
+  assert.deepEqual(limits({}), [100, 9, null, true]);
+  assert.deepEqual(limits({ maxScore: 0 }), [0, 9, null, false]);
+  assert.deepEqual(limits({ maxFindings: 0 }), [100, 0, null, false]);
+  assert.deepEqual(limits({ failOn: 'low' }), [100, 9, 'low', false]);
+  assert.deepEqual(limits({ maxScore: undefined, maxFindings: undefined, failOn: undefined, config: undefined }), [100, 9, null, true]);
+});
+
+test('an empty list filters nothing (#968)', (t) => {
+  const dir = makeConfiguredRepo(t);
+  const plain = check({ cwd: dir, mode: 'all' });
+  assert.equal(plain.findings.length, 2);
+  assert.deepEqual(check({ cwd: dir, mode: 'all', ignore: [], rules: [], skipRules: [] }), plain);
+});
+
+test('check() reads config from cwd, also for a diff outside a repository (#968)', (t) => {
+  const dir = makeConfiguredRepo(t);
+  assert.deepEqual(check({ cwd: join(dir, 'src'), mode: 'all', config: '../ci.json' }).findings.map((f) => f.rule), ['debug-leftover']);
+  assert.throws(() => check({ cwd: join(dir, 'src'), mode: 'all', config: 'ci.json' }), /could not read ci\.json/);
+
+  const plain = makeTempDir(t, 'slop-check-api-');
+  writeFileSync(join(plain, 'ci.json'), '{"rules":{"debug-leftover":"off"}}');
+  assert.equal(check({ cwd: plain, mode: 'stdin', diffText: DIFF }).findings.length, 1);
+  assert.equal(check({ cwd: plain, mode: 'stdin', diffText: DIFF, config: 'ci.json' }).findings.length, 0);
+});
+
+test('skipping files or rules in check() does not make the baseline look stale (#968)', (t) => {
+  const dir = makeConfiguredRepo(t);
+  execFileSync(process.execPath, [BIN, '--all', '--update-baseline', 'base.json'], { cwd: dir });
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"rules":{"debug-leftover":"off"},"baseline":"base.json"}');
+  const all = check({ cwd: dir, mode: 'all' });
+  assert.equal(all.staleBaseline, 0);
+  assert.equal(all.baselined, 2);
+  assert.equal(check({ cwd: dir, mode: 'all', ignore: [], rules: [], skipRules: [] }).staleBaseline, 0);
+  for (const options of [{ ignore: ['old/**'] }, { rules: ['debug-leftover'] }, { skipRules: ['empty-catch'] }]) {
+    const { staleBaseline } = check({ cwd: dir, mode: 'all', ...options });
+    assert.equal(staleBaseline, undefined, JSON.stringify(options));
+  }
+});
+
+test('check() rejects a wrong run option with its own name in the message (#968)', (t) => {
+  const dir = makeConfiguredRepo(t);
+  const wrong = [
+    [{ rules: ['nope'] }, /^unknown rule "nope"\. Valid rules: .*empty-catch/],
+    [{ skipRules: ['nope'] }, /^unknown rule "nope"/],
+    [{ rules: ['empty-catch'], skipRules: ['empty-catch'] }, /^rule "empty-catch" is in both rules and skipRules$/],
+    [{ config: 'missing.json' }, /^could not read missing\.json/],
+    [{ config: '' }, /^config needs a config file$/],
+    [{ config: {} }, /^config must be a string$/],
+    [{ failOn: 'critical' }, /^failOn must be high, medium or low$/],
+    [{ failOn: 'constructor' }, /^failOn must be/],
+    [{ failOn: null }, /^failOn must be/],
+    ...['ignore', 'rules', 'skipRules'].flatMap((name) => ['empty-catch', [1], null]
+      .map((value) => [{ [name]: value }, new RegExp(`^${name} must be a list of strings$`)])),
+    ...[-1, 101, 1.5, NaN, '10', null].map((maxScore) => [{ maxScore }, /^maxScore must be a whole number from 0 to 100$/]),
+    ...[-1, 1.5, Infinity, '10', null].map((maxFindings) => [{ maxFindings }, /^maxFindings must be a whole number, 0 or more$/]),
+  ];
+  for (const [options, message] of wrong) {
+    assert.throws(() => check({ cwd: dir, mode: 'all', ...options }), (error) => {
+      assert.ok(error instanceof SlopCheckError, error.stack);
+      assert.match(error.message, message);
+      return true;
+    });
+  }
+});
+
 test('check() throws SlopCheckError for a broken config, a wrong option and a Git error (#387)', (t) => {
   const dir = makeRepo(t);
   const wrong = [

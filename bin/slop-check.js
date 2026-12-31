@@ -2,9 +2,9 @@
 import { constants, lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { allRules, CONFIG_FILE, enabledRules, loadConfig, loadConfigFile, loadConfigIfInRepo, suggestKey, warnIgnoredSubfolderConfigs, warnRules } from '../src/config.js';
+import { allRules, CONFIG_FILE, enabledRules, filterRules, loadConfig, loadConfigIfInRepo, loadNamedConfig, suggestKey, warnIgnoredSubfolderConfigs, warnRules } from '../src/config.js';
 import { commitExists, findRepoRoot, parseRange, SlopCheckError } from '../src/git.js';
-import { checkLimits, SEVERITY_RANK } from '../src/limits.js';
+import { checkLimits, parseFailOn, requireMaxFindings, requireMaxScore } from '../src/limits.js';
 import { describeFile } from '../src/print-config.js';
 import { findingsAre, formatAnnotations, formatGitlab, formatJson, formatJunit, formatMarkdown, formatSarif, formatText, formatUnusedIgnores, skippedNotes } from '../src/report.js';
 import { ruleSection } from '../src/rule-docs.js';
@@ -131,20 +131,6 @@ function initConfig() {
   return `created ${file}\n`;
 }
 
-function loadNamedConfig(file) {
-  if (file === '') {
-    throw new SlopCheckError('--config needs a config file');
-  }
-  let repoRoot;
-  try {
-    repoRoot = findRepoRoot(process.cwd());
-  } catch {
-    // --stdin and --list-rules work outside a repository. The config's folder is the limit then.
-    repoRoot = undefined;
-  }
-  return loadConfigFile(resolve(process.cwd(), file), file, repoRoot);
-}
-
 function printConfigProblems(config) {
   for (const warning of config.warnings) {
     process.stderr.write(`slop-check: warning: ${warning}\n`);
@@ -231,46 +217,10 @@ function printConfig(flags, positionals, namedConfig) {
   return 0;
 }
 
-function parseRules(values, config) {
-  if (!values) {
-    return null;
-  }
-  const knownIds = allRules(config).map((rule) => rule.id);
-  const unique = [];
-  for (const ruleId of values) {
-    if (!knownIds.includes(ruleId)) {
-      throw new SlopCheckError(`unknown rule "${ruleId}". Valid rules: ${knownIds.join(', ')}`);
-    }
-    if (!unique.includes(ruleId)) {
-      unique.push(ruleId);
-    }
-  }
-  return unique;
-}
-
-function parseMaxScore(value) {
-  if (value === undefined) {
-    return null;
-  }
-  // Number('') is 0 and Number('0x1e') is 30, so only digits count.
+// Number('') is 0 and Number('0x1e') is 30, so only digits count.
+function parseWholeNumber(value) {
   const text = value.trim();
-  const number = /^\d+$/.test(text) ? Number(text) : NaN;
-  if (!Number.isInteger(number) || number < 0 || number > 100) {
-    throw new SlopCheckError('--max-score must be a whole number from 0 to 100');
-  }
-  return number;
-}
-
-function parseMaxFindings(value) {
-  if (value === undefined) {
-    return null;
-  }
-  const text = value.trim();
-  const number = /^\d+$/.test(text) ? Number(text) : NaN;
-  if (!Number.isInteger(number)) {
-    throw new SlopCheckError('--max-findings must be a whole number, 0 or more');
-  }
-  return number;
+  return /^\d+$/.test(text) ? Number(text) : NaN;
 }
 
 const VALUE_OPTIONS = new Set(['--max-score', '--max-findings', '--config', '--ignore', '--rule', '--skip-rule', '--fail-on', '--baseline', '--update-baseline', '--prune-baseline', '--output', '--stdin-filename', '--print-config']);
@@ -343,19 +293,6 @@ function parseCliArgs(argv) {
   return { flags: parsed.values, positionals: parsed.positionals, inlineCommitMsg };
 }
 
-function parseFailOn(value) {
-  if (value === undefined) {
-    return null;
-  }
-  const level = value.trim().toLowerCase();
-  // `in` also finds inherited keys, so `--fail-on constructor` used a function as the
-  // threshold and the run always passed (codex P2 on #200).
-  if (!Object.hasOwn(SEVERITY_RANK, level)) {
-    throw new SlopCheckError('--fail-on must be high, medium or low');
-  }
-  return level;
-}
-
 function selectedReport(result, flags, options) {
   if (flags.format === 'gitlab') return formatGitlab(result);
   if (flags.format === 'github') {
@@ -411,7 +348,7 @@ function main() {
     return 0;
   }
   if (flags['print-config'] !== undefined) {
-    return printConfig(flags, positionals, flags.config === undefined ? null : loadNamedConfig(flags.config));
+    return printConfig(flags, positionals, flags.config === undefined ? null : loadNamedConfig(flags.config, process.cwd(), '--config'));
   }
   const runsNoCheck = flags.init || flags['list-rules'] || flags.explain !== undefined;
   if (flags.rule && runsNoCheck) {
@@ -435,7 +372,7 @@ function main() {
     process.stdout.write(initConfig());
     return 0;
   }
-  const namedConfig = flags.config === undefined ? null : loadNamedConfig(flags.config);
+  const namedConfig = flags.config === undefined ? null : loadNamedConfig(flags.config, process.cwd(), '--config');
   if (flags['list-rules']) {
     const config = namedConfig || loadConfigIfInRepo(process.cwd());
     if (namedConfig || flags['strict-config']) {
@@ -576,9 +513,9 @@ function main() {
     throw new SlopCheckError('--quiet cannot be combined with --json, --badge or --format');
   }
 
-  const flagMaxScore = parseMaxScore(flags['max-score']);
-  const flagMaxFindings = parseMaxFindings(flags['max-findings']);
-  const flagFailOn = parseFailOn(flags['fail-on']);
+  const flagMaxScore = flags['max-score'] === undefined ? null : requireMaxScore(parseWholeNumber(flags['max-score']), '--max-score');
+  const flagMaxFindings = flags['max-findings'] === undefined ? null : requireMaxFindings(parseWholeNumber(flags['max-findings']), '--max-findings');
+  const flagFailOn = flags['fail-on'] === undefined ? null : parseFailOn(flags['fail-on'], '--fail-on');
   let repoRoot = null;
   let config;
   if (namedConfig) {
@@ -604,19 +541,7 @@ function main() {
   if (flags.ignore) {
     config.ignore = [...config.ignore, ...flags.ignore];
   }
-  const flagRules = parseRules(flags.rule, config);
-  if (flagRules) {
-    config.onlyRules = flagRules;
-  }
-  const skippedRules = parseRules(flags['skip-rule'], config);
-  if (skippedRules) {
-    config.skipRules = skippedRules;
-  }
-  // Such a rule would not run, and a gate with no rule left always passes.
-  const contradicted = flagRules?.find((ruleId) => skippedRules?.includes(ruleId));
-  if (contradicted !== undefined) {
-    throw new SlopCheckError(`rule "${contradicted}" is in both --rule and --skip-rule`);
-  }
+  filterRules(config, ['--rule', '--skip-rule'], flags.rule, flags['skip-rule']);
 
   let mode = 'branch';
   if (flags['stdin-filename'] !== undefined) {

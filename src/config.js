@@ -689,6 +689,21 @@ export function loadConfigFile(path, name, rootDir) {
   return mergeConfigs(parts.reverse());
 }
 
+// Reads the file given as `--config`, or as `config` in the Node API. `option` is that name.
+export function loadNamedConfig(file, cwd, option) {
+  if (file === '') {
+    throw new SlopCheckError(`${option} needs a config file`);
+  }
+  let repoRoot;
+  try {
+    repoRoot = findRepoRoot(cwd);
+  } catch {
+    // A diff and --list-rules work outside a repository. The config's folder is the limit then.
+    repoRoot = undefined;
+  }
+  return loadConfigFile(resolve(cwd, file), file, repoRoot);
+}
+
 // Adds a config file to `parts`, then the files it extends, the last one first. In this order
 // the first visit to a file is the one that wins, so a file that many others extend is read
 // once. A pull request controls these files, and one read per path to a file can take
@@ -969,6 +984,31 @@ export function ruleSettings(config, path) {
     settings.set(id, { value: 'off', from: null });
   }
   return settings;
+}
+
+function knownRules(ruleIds, config) {
+  const knownIds = allRules(config).map((rule) => rule.id);
+  const unknown = ruleIds.find((ruleId) => !knownIds.includes(ruleId));
+  if (unknown !== undefined) {
+    throw new SlopCheckError(`unknown rule "${unknown}". Valid rules: ${knownIds.join(', ')}`);
+  }
+  return [...new Set(ruleIds)];
+}
+
+// Applies `--rule` and `--skip-rule`, or `rules` and `skipRules` in the Node API, to the config.
+// `names` holds the two names for the error. An empty list means no filter.
+export function filterRules(config, names, only = [], skipped = []) {
+  if (only.length > 0) {
+    config.onlyRules = knownRules(only, config);
+  }
+  if (skipped.length > 0) {
+    config.skipRules = knownRules(skipped, config);
+  }
+  // Such a rule would not run, and a gate with no rule left always passes.
+  const contradicted = only.find((ruleId) => skipped.includes(ruleId));
+  if (contradicted !== undefined) {
+    throw new SlopCheckError(`rule "${contradicted}" is in both ${names.join(' and ')}`);
+  }
 }
 
 export function enabledRules(config, path) {
