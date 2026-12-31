@@ -663,7 +663,7 @@ if (!user) return null;
 Medium. On by default. With `--stdin` the rule stays quiet, because a code fence that opens above
 the diff cannot be seen.
 
-Catches a chat reply pasted into a Markdown file (`.md`, `.mdx`). The line must start with
+Catches a chat reply pasted into Markdown, MDX, R Markdown, Quarto, editor rule, reStructuredText or AsciiDoc files. The line must start with
 one of these openers:
 
 - `Certainly!`, `Absolutely!`, `Sure! Here`, or `Sure, here's the updated ...`

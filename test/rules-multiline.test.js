@@ -1899,3 +1899,32 @@ describe('debug-leftover in multiline strings (#699)', () => {
     }
   });
 });
+
+describe('additional document code blocks', () => {
+  const reply = 'I hope this helps!';
+  const fixtures = [
+    ['manual.rst', ['Example::', '', '    ' + reply, '', reply]],
+    ['manual.rst', ['.. code-block:: text', '   :linenos:', '', '   ' + reply, '', reply]],
+    ['manual.adoc', ['[source,text]', '----', reply, '----', reply]],
+    ['manual.adoc', ['....', reply, '....', reply]],
+    ['analysis.Rmd', ['```{r}', reply, '```', reply]],
+    ['report.qmd', ['~~~{python}', reply, '~~~', reply]],
+    ['rules.mdc', ['```txt', reply, '```', reply]],
+  ];
+  for (const [path, text] of fixtures) {
+    test(path + ': only flag prose outside the example', () => {
+      const markerLines = text.map((text, index) => ({ number: index + 1, text }));
+      const findings = checkFile({ path, lines: markerLines, markerLines, fenceKnown: true }, new Set(['chat-reply-markdown']));
+      assert.deepEqual(findings.map(f => f.line), [text.length]);
+    });
+  }
+  test('a normal rst paragraph and an adoc heading do not hide prose', () => {
+    for (const [path, text] of [
+      ['guide.rst', ['This is an example:', '', '    ' + reply, '', reply]],
+      ['guide.adoc', ['== A heading', '', reply]],
+    ]) {
+      const findings = checkFile({ path, lines: text.map((text, index) => ({ number: index + 1, text })) }, new Set(['chat-reply-markdown']));
+      assert.deepEqual(findings.map(f => f.line), path.endsWith('.rst') ? [3, 5] : [3]);
+    }
+  });
+});

@@ -107,7 +107,7 @@ export function getRuleExtension(path, firstLine = '') {
   if (extension === 'psd1') {
     return 'ps1';
   }
-  if (extension === 'markdown') {
+  if (['markdown', 'rst', 'adoc', 'rmd', 'qmd', 'mdc'].includes(extension)) {
     return 'md';
   }
   if (['ksh', 'bashrc', 'zshrc', 'zshenv'].includes(extension)) {

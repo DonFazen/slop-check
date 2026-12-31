@@ -240,3 +240,10 @@ test('JVM packages under src/main are not test folders (#681)', () => {
     assert.equal(isTestFile(path), true, path);
   }
 });
+
+test('document extensions use Markdown rules', () => {
+  for (const path of ['manual.rst', 'manual.adoc', 'analysis.Rmd', 'report.qmd', 'rules.mdc']) {
+    assert.equal(getRuleExtension(path), 'md', path);
+    assert.deepEqual(getLanguage(path), { style: 'text' }, path);
+  }
+});
