@@ -23,7 +23,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Fixed
 
 - `chat-citation` also flags the Gemini markers `[cite_start]`, `[cite_end]` and `[cite: 2, 3]` in text files and code
-  comments, so a score can go up ([@handcraftedbygod](https://github.com/handcraftedbygod)).
+  comments, so a score can go up ([#1082](https://github.com/tisankanj/slop-check/pull/1082), [@handcraftedbygod](https://github.com/handcraftedbygod)).
 - `debug-leftover` no longer flags `console.log` examples inside strings or comments
   ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
 - `.js` files read JSX text the way `.jsx` and `.tsx` files do, so an apostrophe or a backtick in text no longer
