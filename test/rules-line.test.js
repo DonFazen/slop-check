@@ -1919,6 +1919,10 @@ describe('chat-reply-markdown', () => {
   });
 
   test('flags chat replies pasted into Markdown', () => {
+    assertFlags('chat-reply-markdown', 'README.md', "Sure, here's the updated README:");
+    assertFlags('chat-reply-markdown', 'README.md', 'Sure, here is the updated README.');
+    assertFlags('chat-reply-markdown', 'README.md', "Of course! Here's the updated file.");
+
     assertFlags('chat-reply-markdown', 'README.md', 'Certainly! Here is the updated README:');
     assertFlags('chat-reply-markdown', 'README.md', "Here's the updated version of the file:");
     assertFlags('chat-reply-markdown', 'README.md', 'I hope this helps!');
@@ -1928,6 +1932,8 @@ describe('chat-reply-markdown', () => {
 
   test('does not flag ordinary Markdown prose', () => {
     assertClean('chat-reply-markdown', 'README.md', 'Of course, this is optional.');
+    assertClean('chat-reply-markdown', 'README.md', 'Sure, you can skip this step.');
+    assertClean('chat-reply-markdown', 'README.md', 'Sure, here is the plan for the release.');
     assertClean('chat-reply-markdown', 'README.md', "Let me check the install steps.");
     assertClean('chat-reply-markdown', 'README.md', "I've added a cache to the build step.");
     assertClean('chat-reply-markdown', 'README.md', '> I hope this helps, the cache is cleared.');

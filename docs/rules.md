@@ -665,7 +665,8 @@ the diff cannot be seen.
 Catches a chat reply pasted into a Markdown file (`.md`, `.mdx`). The line must start with
 one of these openers:
 
-- `Certainly!`, `Absolutely!` or `Sure! Here`
+- `Certainly!`, `Absolutely!`, `Sure! Here`, or `Sure, here's the updated ...`
+- `Of course! Here's the updated ...`
 - `Here is the`, `Here's the` or `Here's your`, then `updated`, `revised`, `complete`,
   `improved` or `polished`, then `version`, `README`, `file`, `code`, `document` or `draft`
 - `I hope this helps`
