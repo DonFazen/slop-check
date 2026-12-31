@@ -2470,6 +2470,8 @@ describe('home-path', () => {
       ['src/b.css', 'background: url(file:///Users/jane/bg.png);'],
       ['src/b.js', 'const p = `/Users/jane/${repo}`; // local'],
       ['src/b.py', `exec("cat '/home/jane/data.csv'")`],
+      ['src/b.py', "ROOT = r'C:\\Users\\John Doe\\shop'"],
+      ['src/b.js', "const root = 'C:/Users/Mary Jane/shop';"],
     ]) {
       assertFlags('home-path', path, line);
     }
@@ -2491,6 +2493,15 @@ describe('home-path', () => {
       ['src/c.js', "const dir = 'C:\\\\Users\\\\Public\\\\Documents';"],
       ['src/c.js', "const dir = 'C:\\\\Users\\\\Default\\\\AppData';"],
       ['src/c.js', "const dir = 'C:\\\\Users\\\\runneradmin\\\\work';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\Default User\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\All Users\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\Your Name\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\Public Documents\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\Shared Files\\\\x';"],
+      ['src/e.js', "// const root = 'C:/Users/John Doe/shop';"],
+      ['src/e.py', "x = 1  # ROOT = r'C:\\\\Users\\\\John Doe\\\\shop'"],
+      ['src/a.test.js', "const root = 'C:/Users/Mary Jane/shop';"],
+      ['test/a.py', "ROOT = r'C:\\\\Users\\\\John Doe\\\\shop'"],
       ['src/d.sh', '# logs went to /home/alice/logs/app.log'],
       ['src/d.sh', 'cache="$HOME/.cache/shop"'],
       ['src/e.js', "app.get('/users/:id', show);"],

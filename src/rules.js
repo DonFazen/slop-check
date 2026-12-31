@@ -223,11 +223,13 @@ const HOME_PATH_SERVICE_USERS = new Set([
   'ec2-user', 'azureuser', 'debian', 'alpine', 'centos', 'fedora', 'linuxbrew',
   'vagrant', 'builder', 'build', 'ci', 'deploy', 'dev', 'test', 'worker', 'service',
   'system', 'username', 'yourname', 'your-name', 'your_name', 'example',
+  'default user', 'all users', 'your name', 'public documents', 'shared files',
 ]);
 const FILE_URL_PREFIX = /^file:\/\/(?:localhost)?/i;
 const FILE_URL_TOKEN = /\bfile:\/\/(?:localhost)?[^\s"'`<>()[\]{};,]+/gi;
 const MACOS_HOME_PATH = /^\/Users\/([A-Za-z][A-Za-z0-9._-]{0,31})\//;
-const WINDOWS_HOME_PATH = /^[A-Za-z]:(?:\\\\|\\|\/)[Uu]sers(?:\\\\|\\|\/)([A-Za-z][A-Za-z0-9._-]{0,31})(?:\\\\|\\|\/)/;
+// Windows profile folders can contain spaces, such as "John Doe", so the name may be several words.
+const WINDOWS_HOME_PATH = /^[A-Za-z]:(?:\\\\|\\|\/)[Uu]sers(?:\\\\|\\|\/)([A-Za-z][A-Za-z0-9._-]{0,31}(?: [A-Za-z][A-Za-z0-9._-]{0,31}){0,3})(?:\\\\|\\|\/)/;
 const LINUX_HOME_PATH = /^\/home\/([A-Za-z][A-Za-z0-9._-]{0,31})\/(.+)$/;
 const HOME_FILE_WITH_EXT = /^[^\s.?*<>|:"'\\][^?\r\n<>|:"'\\]*\.[A-Za-z][A-Za-z0-9]{0,9}$/;
 const HOME_CODE_END = /[;)\]{},]/;
