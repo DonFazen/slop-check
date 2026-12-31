@@ -427,7 +427,8 @@ export function formatSarif(result, options = {}) {
         },
         defaultConfiguration: { level: sarifLevel(ruleDef?.weight ?? finding.weight) },
         ...(ruleDef && { helpUri: `${REPO_URL}/blob/${rulesRef}/docs/rules.md#${finding.rule}` }),
-        ...(url && { helpUri: url }),
+        // SARIF needs a valid URI, so a letter such as é in the link is percent-encoded.
+        ...(url && { helpUri: new URL(url).href }),
       });
     }
   }

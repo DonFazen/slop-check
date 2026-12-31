@@ -134,6 +134,13 @@ test('SARIF and --list-rules --json show the help and url of a custom rule (#951
   assert.equal('customRules' in JSON.parse(runCli('--json')), false);
 });
 
+test('SARIF percent-encodes the url of a custom rule (#951)', () => {
+  const finding = { file: 'a.txt', line: 1, rule: 'no-fixme', weight: 3, message: 'Fix it.' };
+  const customRules = [{ id: 'no-fixme', url: 'https://example.com/r\u00e9gles?q=a|b' }];
+  const [rule] = JSON.parse(formatSarif({ findings: [finding], customRules })).runs[0].tool.driver.rules;
+  assert.equal(rule.helpUri, 'https://example.com/r%C3%A9gles?q=a|b');
+});
+
 test('SARIF rule entries do not depend on the order of the findings (#250, #662)', () => {
   const docs = { file: 'README.md', line: 2, rule: 'placeholder-value', weight: 2, message: 'Template blank left in the docs.' };
   const code = { file: 'app.js', line: 1, rule: 'placeholder-value', weight: 2, message: 'Placeholder value left in real code.' };
