@@ -276,7 +276,9 @@ Catches citation markers copied from a chat window:
 
 - `:contentReference[oaicite:`, and `oaicite` or `oai_citation` as a word of its own;
 - `【4†source】` and `【4:0†source】`: the bracket, one number or two with a colon between them, then the dagger;
-- `turn0search3`, `turn1view0`, `turn2file1` (including glued prefixes `cite`, `filecite`, `navlist` and `i`, such as `citeturn0search1` and `iturn0image0`): the optional prefix, the word `turn`, a number, one of `search`, `view`, `news`, `file` or `image`, a number.
+- `turn0search3`, `turn1view0`, `turn2file1` (including glued prefixes `cite`, `filecite`, `navlist` and `i`, such as `citeturn0search1` and `iturn0image0`): the optional prefix, the word `turn`, a number, one of `search`, `view`, `news`, `file` or `image`, a number;
+- `[cite_start]`, `[cite_end]` and `[cite: 2, 3]`: one number or a list of numbers. In code files only comments are
+  read for these, because `data[cite: 4]` is a Python slice.
 
 In Markdown, plain text, commit messages and pull requests, inline code such as
 ``Strip `citeturn0search1` from answers.`` stays quiet. A marker elsewhere on the same line still

@@ -143,6 +143,14 @@ const CHAT_CITATIONS = [
   /\b(?:filecite|navlist|cite|i)?(?:turn\d+(?:search|view|news|file|image)\d+)+\b/i,
 ];
 
+// A Python slice can look the same, so code files are only read in comments.
+const GEMINI_CITATION = /\[cite(?:_start|_end|:\s*\d+(?:\s*,\s*\d+)*)\]/;
+
+function hasGeminiCitation(ctx) {
+  const text = ctx.file.style === 'text' ? chatText(ctx) : ctx.comment ?? '';
+  return GEMINI_CITATION.test(chatProse(ctx, text));
+}
+
 function inMarkdownExample(ctx) {
   return (ctx.inFence || ctx.fenceKnown === false) && isMarkdownFile(ctx.file);
 }
@@ -2195,7 +2203,7 @@ export const RULES = [
     scope: 'line',
     message: 'Citation marker pasted from a chat.',
     appliesTo: (file) => !file.isTest && !file.isFixture,
-    check: (ctx) => matchesAny(chatProse(ctx), CHAT_CITATIONS),
+    check: (ctx) => matchesAny(chatProse(ctx), CHAT_CITATIONS) || hasGeminiCitation(ctx),
   },
   {
     id: 'chat-tracking-link',

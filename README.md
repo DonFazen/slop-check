@@ -244,7 +244,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `placeholder-code` | high | `// ... existing code ...`, `// code unchanged`, `// TODO: implement`, Kotlin `TODO()`, Rust `todo!()` and C# `throw new NotImplementedException()` outside test files |
 | `edit-marker` | high | `<<<<<<< SEARCH`, `>>>>>>> REPLACE`, `*** Begin Patch`, `*** Update File: ` |
 | `source-code-fence` | high | Markdown backtick or tilde fence on the first or last non-blank line of a code file |
-| `chat-citation` | high | `:contentReference[oaicite:2]`, `【4†source】`, `turn0search3` outside inline code and Markdown fences |
+| `chat-citation` | high | `:contentReference[oaicite:2]`, `【4†source】`, `turn0search3`, `[cite: 2, 3]` outside inline code and Markdown fences |
 | `chat-tracking-link` | high | Links carrying `?utm_source=chatgpt.com`, `openai`, `copilot.com` or `perplexity` outside inline code and Markdown fences |
 | `model-control-tag` | high | Standalone `<thinking>`, `</thinking>`, `<antArtifact ...>`, `</antArtifact>`, `</function_calls>`, `<\|im_start\|>`, `<\|im_end\|>`, `<\|endoftext\|>`, `<\|eot_id\|>` |
 | `placeholder-test` | medium | `expect(true).toBe(true)`, `it('...', () => {})`, `assert True`, `assertTrue(true)`, `assert!(true)`, `XCTAssertTrue(true)` |
