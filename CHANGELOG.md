@@ -5,6 +5,11 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Fixed
+
+- `debug-leftover` no longer flags `console.log` examples inside strings or comments
+  ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
+
 ## [1.12.0] - 2026-12-31
 
 ### Added

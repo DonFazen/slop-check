@@ -544,7 +544,7 @@ const DEBUG_PRINT_BY_EXTENSION = Object.fromEntries(
     new RegExp(String.raw`(?<![\w$.>:])(?:${calls})\s*\(?\s*${DEBUG_PRINT_TEXT}`, 'i'),
   ]),
 );
-const DEBUG_CONSOLE_LOG = new RegExp(String.raw`\bconsole\.log\s*\(\s*${DEBUG_PRINT_TEXT}`, 'i');
+const DEBUG_CONSOLE_LOG = new RegExp(String.raw`\bconsole\.log\s*\(\s*${DEBUG_PRINT_TEXT}`, 'gi');
 const DEBUG_PYTHON_PRINT = new RegExp(
   String.raw`\bprint\s*\(\s*(?:f["'][^"']*\{[A-Za-z_][\w.]*(?:![rs])?\s*=\s*(?::[^}]*)?\}|f?${DEBUG_PRINT_TEXT})`,
   'i',
@@ -561,9 +561,25 @@ const DEBUG_OUTPUT_CODE_ONLY = {
 // Other files, such as the script in an HTML page, have no reader for these calls yet.
 const DEBUG_OUTPUT_RAW = [...DEBUG_OUTPUT_CODE_ONLY.js, /\bbreakpoint\(\)/, /\bpdb\.set_trace\(\)/];
 const DEBUG_OUTPUT_TEXT = [
-  /\bconsole\.log\(\s*(['"`])[A-Za-z]\w*:\s*\1\s*,/,
+  /\bconsole\.log\(\s*(['"`])[A-Za-z]\w*:\s*\1\s*,/g,
   DEBUG_CONSOLE_LOG,
 ];
+
+const CONSOLE_LOG_CALL = /\bconsole\.log\s*\(/i;
+
+export function needsLogColumns(text, extension) {
+  return CONSOLE_LOG_CALL.test(text) && (extension === 'py' || JAVASCRIPT_EXTENSIONS.includes(extension));
+}
+
+function hasDebugLog({ text, codeColumns }) {
+  if (!codeColumns && !CONSOLE_LOG_CALL.test(text)) return false;
+  for (const pattern of DEBUG_OUTPUT_TEXT) {
+    for (const match of text.matchAll(pattern)) {
+      if (!codeColumns || codeColumns[match.index]) return true;
+    }
+  }
+  return false;
+}
 
 // The text that closes a multi-line string, for the languages where string state is tracked
 // but the string is not blanked. A PowerShell here-string closes with `"@` at the start of a line.
@@ -2222,13 +2238,17 @@ export const RULES = [
     weight: MEDIUM,
     defaultOn: true,
     scope: 'line',
-    needsCode: /\bdebugger\b|\bbreakpoint\(|\bset_trace\(|\bIPython\.embed\(|\bconsole\.debug\(/,
+    needsCode: /\bdebugger\b|\bbreakpoint\(|\bset_trace\(|\bIPython\.embed\(|\bconsole\.(?:debug|log)\s*\(/i,
     message: 'Debug output left behind.',
     // An example prints to show its output, so its `console.log` is the point (#73).
     appliesTo: (file) => hasCatchAndDebugRules(file) && !file.isTest && !file.isExample && !isScriptFile(file),
     check: (rawCtx) => {
-      if (rawCtx.isCommentLine || rawCtx.isStringLine || rawCtx.isMarkup) {
+      if (rawCtx.isStringLine || rawCtx.isMarkup) {
         return false;
+      }
+      if (rawCtx.isCommentLine) {
+        // A call can follow the end of a block comment on the same line.
+        return Boolean(rawCtx.codeColumns && hasDebugLog(rawCtx));
       }
       let ctx = rawCtx;
       // A line that starts inside a string only runs what follows its closing quotes (#699).
@@ -2239,7 +2259,7 @@ export const RULES = [
         }
         ctx = { ...ctx, text: tail, code: undefined, startsInString: false };
       }
-      if (matchesAny(ctx.text, DEBUG_OUTPUT_TEXT)) {
+      if (hasDebugLog(ctx)) {
         return true;
       }
       const extension = ctx.blockExtension || ctx.file.extension;

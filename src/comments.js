@@ -708,7 +708,7 @@ function readJsxText(text) {
   return { mask, openAtEnd: open.length > 0 };
 }
 
-function findInlineMarker(text, marker, extension, state, code) {
+function findInlineMarker(text, marker, extension, state, code, codeColumns) {
   let quote = state?.quote ?? null;
   let rustRaw = state?.rustRaw ?? false;
   let rRaw = state?.rRaw ?? false;
@@ -969,6 +969,7 @@ function findInlineMarker(text, marker, extension, state, code) {
       i = literalEnd;
       continue;
     }
+    if (codeColumns) codeColumns[i] = 1;
     code?.push(char);
   }
 
@@ -1661,7 +1662,7 @@ export function consumeHeredocLine(text, extension, state) {
 }
 
 // Unlike comment text, code can resume on the same line after a block comment.
-export function readTestCode(lines, extension) {
+export function readTestCode(lines, extension, columnsForLine) {
   let state;
   return lines.map(({ number, text }, index) => {
     if (number !== lines[index - 1]?.number + 1) {
@@ -1676,16 +1677,18 @@ export function readTestCode(lines, extension) {
         return '';
       }
     }
+    let codeColumns = columnsForLine?.(index, text);
     if (state.inBlock) {
       const end = text.indexOf('*/');
       if (end === -1) {
         return '';
       }
       text = text.slice(end + 2);
+      codeColumns = codeColumns?.subarray(end + 2);
       state.inBlock = false;
     }
     const code = state.quote ? ['""'] : [];
-    findInlineMarker(text, extension === 'rb' || extension === 'py' ? '#' : '//', extension, state, code);
+    findInlineMarker(text, extension === 'rb' || extension === 'py' ? '#' : '//', extension, state, code, codeColumns);
     return code.join('');
   });
 }
