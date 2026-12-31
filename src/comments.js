@@ -637,13 +637,13 @@ export function skipJsxExpression(line, open) {
 // apostrophe in JSX text does not open a string that eats the rest of the line. One walk
 // per line, not one per character: a long line would otherwise cost far more than it is
 // worth. `openAtEnd` says the line ends inside an element.
-function readJsxText(text) {
+function readJsxText(text, startsInTemplate) {
   const mask = new Uint8Array(text.length);
   // Each open element is one entry, so closing a child returns to its parent's
   // text instead of ending it.
   const open = [];
   const line = newLineMemory(text);
-  let quote = null;
+  let quote = startsInTemplate ? '`' : null;
 
   for (let i = 0; i < text.length; i += 1) {
     const char = text[i];
@@ -651,6 +651,9 @@ function readJsxText(text) {
     if (quote) {
       if (char === '\\') {
         i += 1;
+      } else if (quote === '`' && text.startsWith('${', i)) {
+        // The expression can hold another template, whose HTML is not JSX.
+        i = skipJsxExpression(line, i + 1) - 1;
       } else if (char === quote) {
         quote = null;
       }
@@ -728,7 +731,7 @@ function findInlineMarker(text, marker, extension, state, code, codeColumns) {
   let shellEscapes = state?.shellEscapes ?? false;
   const line = newLineMemory(text);
   // A line without `<` holds no tag, so it holds no JSX text either.
-  const jsx = JSX_EXTENSIONS.has(extension) && text.includes('<') ? readJsxText(text) : null;
+  const jsx = JSX_EXTENSIONS.has(extension) && text.includes('<') ? readJsxText(text, quote === '`') : null;
   // Each open ${...} expression has its own brace depth; a nested template
   // can start another expression before the outer one ends.
   const interpolation = state?.interpolation;

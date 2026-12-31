@@ -1327,3 +1327,20 @@ test('JSX text in a .js file leaves plain JavaScript comments visible', () => {
     assert.equal(getComment(line, 'slash', 'js'), 'rest of the code remains the same', line);
   }
 });
+
+test('HTML in template strings opens no JSX element, so the comment after it is read (#896)', () => {
+  const note = '// rest of the code remains the same';
+  for (const extension of ['js', 'jsx', 'tsx']) {
+    for (const line of [
+      "const s = `${a ? `<b>` : ''}`;",
+      "const s = `${a ? `<b title=\"${b}\">` : ''}`;",
+      "const s = `<ul>${list.map((x) => `<li>${x}`).join('')}`;",
+    ]) {
+      assert.equal(getComment(`${line} ${note}`, 'slash', extension), 'rest of the code remains the same', `${extension} ${line}`);
+    }
+    const texts = ['const s = `', `  <p>\`; ${note}`, 'const t = `x`;', note, `const u = \`\${a ? \`<b>it's\` : ''}\`; ${note}`];
+    const lines = texts.map((text, i) => ({ number: i + 1, text }));
+    const findings = checkFile({ path: `a.${extension}`, lines }, new Set(['placeholder-code']));
+    assert.deepEqual(findings.map((finding) => finding.line), [2, 4, 5], extension);
+  }
+});
