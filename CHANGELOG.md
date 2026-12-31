@@ -35,7 +35,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - A test keeps the notes about the baseline, markers and skipped files in shortened `--stats` Markdown reports
   ([#1070](https://github.com/tisankanj/slop-check/pull/1070), [@Murtuza-Chawala](https://github.com/Murtuza-Chawala)).
 - The Action comment and job summary show the message of a custom rule as it is written, so `<Button>` no longer
-  disappears and `@name` no longer notifies anyone. The same goes for `@` in the `Checked:` line.
+  disappears and `@name` no longer notifies anyone. The same goes for `@` in the `Checked:` line
+  ([#1080](https://github.com/tisankanj/slop-check/pull/1080), [@DonFazen](https://github.com/DonFazen)).
 
 ## [1.12.0] - 2026-12-31
 
