@@ -181,17 +181,31 @@ function listRules(json, config) {
   return `${rows.join('\n')}\n`;
 }
 
-function explainRule(ruleId) {
+function explainRule(ruleId, config) {
   const rule = RULES.find((item) => item.id === ruleId);
-  if (!rule) {
-    const validIds = RULES.map((item) => item.id).join(', ');
+  if (rule) {
+    const section = ruleSection(rule.id);
+    if (!section) {
+      throw new SlopCheckError(`no documentation found for rule "${rule.id}"`);
+    }
+    return `${section}\n`;
+  }
+  const custom = config.customRules?.find((item) => item.id === ruleId);
+  if (!custom) {
+    const validIds = allRules(config).map((item) => item.id).join(', ');
     throw new SlopCheckError(`unknown rule "${ruleId}". Valid rules: ${validIds}`);
   }
-  const section = ruleSection(rule.id);
-  if (!section) {
-    throw new SlopCheckError(`no documentation found for rule "${rule.id}"`);
-  }
-  return `${section}\n`;
+  const definition = config.parts.findLast((part) => part.customRules?.some((item) => item.id === ruleId));
+  return [
+    `## ${custom.id}`,
+    `weight: ${custom.weight}`,
+    `message: ${custom.message}`,
+    `pattern: ${JSON.stringify(custom.pattern)}`,
+    `files: ${JSON.stringify(custom.files ?? null)}${custom.files ? '' : ' (all files)'}`,
+    `in: ${custom.in ?? 'any text'}`,
+    `ignoreCase: ${Boolean(custom.ignoreCase)}`,
+    `config: ${definition.name}`,
+  ].join('\n') + '\n';
 }
 
 // Only `--config` and `--ignore` change the answer, so any other flag is a mistake.
@@ -431,7 +445,16 @@ function main() {
     return 0;
   }
   if (flags.explain !== undefined) {
-    process.stdout.write(explainRule(flags.explain));
+    if (RULES.some((rule) => rule.id === flags.explain)) {
+      process.stdout.write(explainRule(flags.explain));
+      return 0;
+    }
+    const config = namedConfig || loadConfigIfInRepo(process.cwd());
+    // A config that cannot be read is often why a custom rule is unknown.
+    printConfigProblems(config);
+    if (namedConfig && config.errors.length > 0) return 2;
+    if (flags['strict-config'] && config.errors.length + config.warnings.length > 0) return 2;
+    process.stdout.write(explainRule(flags.explain, config));
     return 0;
   }
   if (flags.stdin && (flags.staged || flags.all)) {

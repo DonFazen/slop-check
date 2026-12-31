@@ -837,6 +837,38 @@ test('--explain documents every rule with severity, default status, why, and Bad
   }
 });
 
+test('--explain describes configured rules and their source', (t) => {
+  const dir = makeRepo(t);
+  const rule = { id: 'no-retry', weight: 'medium', message: 'Use the retry helper.', pattern: 'retry\\s+now', files: ['src/**'], in: 'code' };
+  writeFileSync(join(dir, 'base.json'), JSON.stringify({ customRules: [rule] }));
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ extends: 'base.json' }));
+  const result = run(dir, ['--explain', rule.id]);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /## no-retry/);
+  assert.ok(result.stdout.includes(rule.message));
+  assert.ok(result.stdout.includes(JSON.stringify(rule.pattern)));
+  assert.ok(result.stdout.includes(JSON.stringify(rule.files)));
+  assert.match(result.stdout, /medium/);
+  assert.match(result.stdout, /code/);
+  assert.match(result.stdout, /base.json/);
+
+  writeFileSync(join(dir, 'named.json'), JSON.stringify({ customRules: [{ ...rule, message: 'Use a named helper.' }] }));
+  const named = run(dir, ['--config', 'named.json', '--explain', rule.id]);
+  assert.equal(named.code, 0, named.stderr);
+  assert.match(named.stdout, /Use a named helper/);
+  assert.match(named.stdout, /named.json/);
+  const unknown = run(dir, ['--explain', 'no-such-rule']);
+  assert.equal(unknown.code, 2);
+  assert.match(unknown.stderr, /no-retry/);
+
+  const builtIn = run(tmpdir(), ['--explain', 'empty-catch']);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{broken');
+  assert.deepEqual(run(dir, ['--explain', 'empty-catch']), builtIn);
+  const broken = run(dir, ['--explain', rule.id]);
+  assert.equal(broken.code, 2);
+  assert.match(broken.stderr, /could not read \.slopcheckrc\.json/);
+});
+
 test('--explain with an unknown or missing rule exits 2 and lists valid ids', () => {
   const unknown = run(tmpdir(), ['--explain', 'nope']);
   assert.equal(unknown.code, 2);
