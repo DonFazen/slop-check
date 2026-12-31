@@ -9,7 +9,7 @@ import { codeWithoutComments, RULES } from './rules.js';
 
 export const CONFIG_FILE = '.slopcheckrc.json';
 
-export const KNOWN_KEYS = ['extends', 'rules', 'customRules', 'ignore', 'overrides', 'maxScore', 'failOn', 'baseline', 'base'];
+export const KNOWN_KEYS = ['extends', 'rules', 'customRules', 'ignore', 'overrides', 'maxScore', 'maxFindings', 'failOn', 'baseline', 'base'];
 // Allowed so a config can point at schema/slopcheckrc.schema.json for editor completion.
 export const ALLOWED_KEYS = ['$schema'];
 const OVERRIDE_KEYS = ['files', 'rules'];
@@ -535,7 +535,7 @@ function readOverrides(rawOverrides, knownIds, warnings, name, deferUnknown = fa
 }
 
 function defaultConfig() {
-  return { rules: {}, ignore: [], overrides: [], maxScore: null, failOn: null, warnings: [], errors: [], files: [], parts: [] };
+  return { rules: {}, ignore: [], overrides: [], maxScore: null, maxFindings: null, failOn: null, warnings: [], errors: [], files: [], parts: [] };
 }
 
 function isWithinRoot(rootPath, targetPath) {
@@ -593,6 +593,9 @@ function mergeConfigs(configs) {
     if (part.maxScore !== null) {
       merged.maxScore = part.maxScore;
     }
+    if (part.maxFindings !== null) {
+      merged.maxFindings = part.maxFindings;
+    }
     if (part.failOn !== null) {
       merged.failOn = part.failOn;
     }
@@ -607,6 +610,7 @@ function mergeConfigs(configs) {
     // Which file a setting came from, for `--print-config`.
     merged.parts.push({
       maxScore: part.maxScore,
+      maxFindings: part.maxFindings,
       failOn: part.failOn,
       baseline: part.baseline,
       base: part.base,
@@ -816,6 +820,14 @@ function readConfigFile(path, name) {
       config.maxScore = raw.maxScore;
     } else {
       config.errors.push(`"maxScore" in ${name} must be a whole number from 0 to 100`);
+    }
+  }
+
+  if (raw.maxFindings !== undefined) {
+    if (Number.isInteger(raw.maxFindings) && raw.maxFindings >= 0) {
+      config.maxFindings = raw.maxFindings;
+    } else {
+      config.errors.push(`"maxFindings" in ${name} must be a whole number, 0 or more`);
     }
   }
 

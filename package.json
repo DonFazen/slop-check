@@ -6,8 +6,12 @@
   "bin": {
     "slop-check": "bin/slop-check.js"
   },
+  "types": "./src/index.d.ts",
   "exports": {
-    ".": "./src/index.js",
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
     "./package.json": "./package.json",
     "./schema/slopcheckrc.schema.json": "./schema/slopcheckrc.schema.json"
   },

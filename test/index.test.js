@@ -21,6 +21,29 @@ test('only check and SlopCheckError are exported (#387)', async () => {
   }
 });
 
+test('the declaration lists exactly the options check() accepts (#972)', () => {
+  const types = readFileSync(join(ROOT, 'src/index.d.ts'), 'utf8');
+  const options = /export type CheckOptions = ([\s\S]+?)\r?\n\);/.exec(types);
+  assert.ok(options, 'missing CheckOptions declaration');
+  const names = new Set(Array.from(options[1].matchAll(/\b(\w+)\??:/g), (match) => match[1]));
+
+  // Ask the validator for its list so a new option cannot slip past the types.
+  assert.throws(() => check({ unknown: true }), (error) => {
+    const list = / Use (.+)\.$/.exec(error.message);
+    assert.ok(list, error.message);
+    assert.deepEqual([...names].sort(), list[1].split(', ').sort());
+    return true;
+  });
+});
+
+test('the declaration names every field check() returns (#972)', (t) => {
+  const types = readFileSync(join(ROOT, 'src/index.d.ts'), 'utf8');
+  const fields = /export interface CheckResult \{([\s\S]+?)\n\}/.exec(types)[1];
+  for (const name of Object.keys(check({ cwd: makeDirtyBranch(t) }))) {
+    assert.match(fields, new RegExp(`\\b${name}\\??:`), name);
+  }
+});
+
 test('check() returns the fields of --json in each mode (#387)', (t) => {
   const dir = makeDirtyBranch(t);
   writeFileSync(join(dir, 'c.js'), 'debugger;\n');
@@ -93,6 +116,7 @@ test('check() throws SlopCheckError for a broken config, a wrong option and a Gi
     [{ base: 'nope' }, /unknown base "nope"/],
     [{ mode: 'staged', base: 'main' }, /base only works/],
     [{ base: 1 }, /base must be a string/],
+    [{ base: '' }, /base is empty/],
     [{ cwd: 5 }, /cwd must be a string/],
     [{ paths: 'src' }, /paths must be a list/],
     [{ mode: 'stdin' }, /needs diffText/],
@@ -155,6 +179,10 @@ test('the packed package holds every file the API and the command import (#387)'
       visit(fileURLToPath(new URL(name, folder)).slice(ROOT.length).replaceAll('\\', '/'));
     }
   };
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.types, './src/index.d.ts');
+  assert.equal(pkg.exports['.'].types, pkg.types);
+  assert.ok(packed.has('src/index.d.ts'));
   visit('src/index.js');
   visit('bin/slop-check.js');
   assert.ok(seen.size > 10);

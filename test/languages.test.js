@@ -94,6 +94,15 @@ test('isTestFile knows the pytest, Cypress and manual-mock layouts', () => {
   }
 });
 
+test('isTestFile knows the Flutter end-to-end test folders (#891)', () => {
+  for (const path of ['integration_test/app.dart', 'test_driver/app.dart', 'packages/shop/integration_test/helpers/login.dart']) {
+    assert.equal(isTestFile(path), true, path);
+  }
+  for (const path of ['lib/integration/app.dart', 'integration_tests/app.dart', 'lib/integration_test.g.dart']) {
+    assert.equal(isTestFile(path), false, path);
+  }
+});
+
 test('isTestFile knows Kotlin and C# test names and source sets (#188)', () => {
   for (const path of ['src/CartTest.kt', 'src/CartTests.cs', 'Cart.Tests.cs', 'Cart.Tests/Support/Fake.cs',
     'Cart.UnitTests/Fake.cs', 'Cart.IntegrationTests/Fake.cs', 'cart.tests/Fake.cs',
@@ -198,6 +207,18 @@ test('isTestFile knows Dart, C and C++, Deno, Elixir and Pester names (#692)', (
   }
 });
 
+for (const path of ['cart_test.mjs', 'cart_test.cjs', 'cart_test.jsx', 'cart_test.tsx', 'cart_test.cxx', 'cart_spec.lua']) {
+  test(`isTestFile recognizes ${path} (#915)`, () => {
+    assert.equal(isTestFile(path), true);
+  });
+}
+
+test('isTestFile keeps similarly named product files as product code (#915)', () => {
+  for (const path of ['latest.mjs', 'contest.cxx', 'ab_testing.tsx']) {
+    assert.equal(isTestFile(path), false, path);
+  }
+});
+
 test('JVM packages under src/main are not test folders (#681)', () => {
   for (const path of [
     'src/main/java/com/acme/spec/Api.java',
@@ -217,5 +238,12 @@ test('JVM packages under src/main are not test folders (#681)', () => {
     'src/main/javascript/test/Api.js',
   ]) {
     assert.equal(isTestFile(path), true, path);
+  }
+});
+
+test('document extensions use Markdown rules', () => {
+  for (const path of ['manual.rst', 'manual.adoc', 'analysis.Rmd', 'report.qmd', 'rules.mdc']) {
+    assert.equal(getRuleExtension(path), 'md', path);
+    assert.deepEqual(getLanguage(path), { style: 'text' }, path);
   }
 });

@@ -205,6 +205,79 @@ test('--max-score only accepts digits', (t) => {
   assert.equal(run(dir, ['--max-score', ' 7 ']).code, 1);
 });
 
+test('--max-findings fails a large change that has a low score (#946)', (t) => {
+  const dir = makeRepo(t);
+  const clean = Array.from({ length: 1000 }, (_, i) => `export const value${i} = ${i};\n`).join('');
+  writeFileSync(join(dir, 'big.js'), `${clean}try {\n  a();\n} catch (e) {}\ntry {\n  b();\n} catch (e) {}\n`);
+  assert.equal(run(dir, ['--max-score', '5']).code, 0);
+
+  const fail = run(dir, ['--max-score', '5', '--max-findings', '1']);
+  assert.equal(fail.code, 1);
+  assert.match(fail.stdout, /^2 findings are above the limit of 1\.$/m);
+  assert.doesNotMatch(fail.stdout, /^Score .* above the limit/m);
+  assert.equal(fail.stderr, '');
+
+  const pass = run(dir, ['--max-findings', '2']);
+  assert.equal(pass.code, 0);
+  assert.doesNotMatch(pass.stdout, /above the limit/);
+});
+
+test('--max-findings 0 names the limit in every output (#946)', (t) => {
+  const dir = makeDirtyBranch(t);
+  const text = run(dir, ['--max-findings', '0']);
+  assert.equal(text.code, 1);
+  assert.match(text.stdout, /^1 finding is above the limit of 0\.$/m);
+
+  for (const args of [['--format', 'gitlab'], ['--format', 'github'], ['--format', 'sarif'], ['--format', 'junit'], ['--format', 'markdown'], ['--badge'], ['--json']]) {
+    const { code, stderr } = run(dir, [...args, '--max-findings', '0']);
+    assert.equal(code, 1, args.join(' '));
+    assert.equal(stderr, 'slop-check: 1 finding is above --max-findings 0\n', args.join(' '));
+  }
+  assert.match(run(dir, ['--format', 'markdown', '--max-findings', '0']).stdout, /^Failed `max-findings 0`\.$/m);
+  const json = JSON.parse(run(dir, ['--json', '--max-findings', '0']).stdout);
+  assert.equal(json.maxFindings, 0);
+  assert.equal(json.passed, false);
+  assert.equal(run(dir, ['--max-findings', '0', '--exit-zero']).code, 0);
+});
+
+test('--max-findings only accepts digits', (t) => {
+  const dir = makeDirtyBranch(t);
+  for (const value of ['', '0x1e', '1e1', 'many', '1.5', '9'.repeat(400)]) {
+    const { code, stderr } = run(dir, ['--max-findings', value]);
+    assert.equal(code, 2, value);
+    assert.match(stderr, /--max-findings must be a whole number, 0 or more/);
+  }
+  assert.equal(run(dir, ['--max-findings=-1']).code, 2);
+  assert.equal(run(dir, ['--max-findings', ' 0 ']).code, 1);
+  assert.equal(run(dir, ['--max-findings', '101']).code, 0);
+});
+
+test('maxFindings from config is used and the flag wins', (t) => {
+  const dir = makeDirtyBranch(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "maxFindings": 0 }');
+  assert.equal(run(dir, []).code, 1);
+  assert.equal(run(dir, ['--max-findings', '1']).code, 0);
+});
+
+test('--max-findings skips "warn" rules, ignored lines and the baseline (#946)', (t) => {
+  const dir = makeDirtyBranch(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "rules": { "empty-catch": "warn" } }');
+  const warned = run(dir, ['--json', '--max-findings', '0']);
+  assert.equal(warned.code, 0, warned.stderr);
+  assert.equal(JSON.parse(warned.stdout).findings.length, 1);
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{}');
+  assert.equal(run(dir, ['--all', '--max-findings', '0']).code, 1);
+  run(dir, ['--all', '--update-baseline', 'known.json']);
+  assert.equal(run(dir, ['--all', '--baseline', 'known.json', '--max-findings', '0']).code, 0);
+
+  const ignored = makeRepo(t);
+  writeFileSync(join(ignored, 'a.js'), 'try {\n  a();\n} catch (e) {} // slop-check-ignore\n');
+  const hidden = run(ignored, ['--json', '--max-findings', '0']);
+  assert.equal(hidden.code, 0, hidden.stderr);
+  assert.equal(JSON.parse(hidden.stdout).suppressed, 1);
+});
+
 test('--json prints parseable JSON', (t) => {
   const dir = makeDirtyBranch(t);
   const parsed = JSON.parse(run(dir, ['--json']).stdout);
@@ -793,6 +866,23 @@ test('--format junit prints a JUnit XML report (#375)', (t) => {
   assert.match(unknown.stderr, /Use --format gitlab, --format github, --format sarif, --format markdown or --format junit/);
 });
 
+test('gitlab, github, sarif and junit say on stderr that files were skipped (#890)', (t) => {
+  const dir = makeRepo(t);
+  const formats = ['gitlab', 'github', 'sarif', 'junit'];
+  const before = formats.map((format) => run(dir, ['--all', '--format', format]));
+  assert.deepEqual(before.map(({ stderr }) => stderr), ['', '', '', '']);
+  commitFile(dir, 'large.js', 'x'.repeat(1024 * 1024 + 1));
+  formats.forEach((format, index) => {
+    const { code, stdout, stderr } = run(dir, ['--all', '--format', format]);
+    assert.equal(code, 0, format);
+    assert.equal(stdout, before[index].stdout, format);
+    assert.equal(stderr, 'slop-check: 1 file skipped: over 1 MiB.\n', format);
+  });
+  const written = run(dir, ['--all', '--format', 'junit', '--output', 'report.xml']);
+  assert.match(written.stdout, /1 file skipped: over 1 MiB\./);
+  assert.equal(written.stderr, '');
+});
+
 test('--stdin checks a piped diff and matches branch mode findings and score (#193)', (t) => {
   const dir = makeDirtyBranch(t);
   const diff = spawnSync('git', ['diff', 'main'], { cwd: dir, encoding: 'utf8' }).stdout;
@@ -872,6 +962,29 @@ test('--stdin-filename checks one unsaved file from standard input (#456)', (t) 
   assert.equal(JSON.parse(unsupported.stdout).files, 0);
   const marker = run(dir, ['--stdin-filename', 'src/a.js', '--json'], {}, '// slop-check-ignore-next-line debug-leftover\ndebugger;\n');
   assert.deepEqual(JSON.parse(marker.stdout).findings, []);
+});
+
+test('--stdin-filename reads the cells of a notebook as --all does (#924)', (t) => {
+  const dir = makeRepo(t);
+  const notebook = (source, outputs = []) => JSON.stringify({
+    cells: [{ cell_type: 'code', source, outputs, metadata: {} }], metadata: {}, nbformat: 4,
+  }, null, 1);
+  const dirty = notebook(['try:\n', '    run()\n', 'except Exception:\n', '    pass']);
+  const check = (text, ...flags) => run(dir, ['--stdin-filename', 'n.ipynb', '--fail-on', 'high', ...flags], {}, text);
+  const found = check(dirty, '--json');
+  assert.equal(found.code, 1);
+  commitFile(dir, 'n.ipynb', dirty);
+  const all = JSON.parse(run(dir, ['--all', '--json']).stdout);
+  assert.deepEqual(all.findings.map(({ rule, cell, line }) => [rule, cell, line]), [['empty-catch', 1, 3]]);
+  assert.deepEqual(JSON.parse(found.stdout).findings, all.findings);
+
+  const output = { output_type: 'stream', name: 'stdout', text: ['# rest of the code remains the same\n'] };
+  const clean = check(notebook(['total = 1'], [output]));
+  assert.equal(clean.code, 0);
+  assert.match(clean.stdout, /1 file, 1 added line\b/);
+  const broken = check('{');
+  assert.equal(broken.code, 0);
+  assert.equal(broken.stderr, 'slop-check: warning: n.ipynb: not valid notebook JSON\n');
 });
 
 test('--stdin-filename rejects other modes and bases (#456)', (t) => {
@@ -2080,6 +2193,26 @@ test('--rule rejects unknown rule ids and --update-baseline with exit 2 (#381)',
   assert.equal(run(dir, ['--all', '--report-unused-ignores', '--rule', 'empty-catch']).code, 2);
 });
 
+test('an empty base exits 2 instead of checking against another base (#885)', (t) => {
+  const dir = makeDirtyBranch(t);
+  const empty = run(dir, ['', '--max-score', '0']);
+  assert.equal(empty.code, 2);
+  assert.equal(empty.stdout, '');
+  assert.equal(empty.stderr, 'slop-check: the base is empty. Pass a branch, or leave it out.\n');
+  assert.equal(run(dir, ['main', '--max-score', '0']).code, 1);
+  assert.equal(run(dir, ['--max-score', '0']).code, 1);
+});
+
+test('the same rule in --rule and --skip-rule exits 2 instead of checking nothing (#892)', (t) => {
+  const dir = makeDirtyBranch(t);
+  const same = run(dir, ['main', '--rule', 'em-dash', '--rule', 'empty-catch', '--skip-rule', 'empty-catch']);
+  assert.equal(same.code, 2);
+  assert.equal(same.stdout, '');
+  assert.equal(same.stderr, 'slop-check: rule "empty-catch" is in both --rule and --skip-rule\n');
+  const other = run(dir, ['main', '--json', '--rule', 'empty-catch', '--skip-rule', 'em-dash']);
+  assert.deepEqual(JSON.parse(other.stdout).findings.map((finding) => finding.rule), ['empty-catch']);
+});
+
 test('--skip-rule turns off named rules, overrides config and overrides, and rejects invalid uses (#664)', (t) => {
   const dir = makeRepo(t);
   writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({
@@ -2211,6 +2344,38 @@ test('--print-config names the first reason a file is not checked (#385)', (t) =
   assert.equal(reasonFor('kept.log.js', '--ignore', 'kept*'), 'kept.log.js is not checked: "kept*" given with --ignore');
 });
 
+test('--print-config explains files outside a sparse checkout from the index (#911)', (t) => {
+  const dir = makeRepo(t);
+  mkdirSync(join(dir, 'more'));
+  for (const [name, content] of Object.entries({
+    'generated.js': '// @generated\n',
+    script: '#!/usr/bin/env node\n',
+    'binary.js': 'a\0b',
+    'large.js': 'x'.repeat(1024 * 1024 + 1),
+  })) {
+    writeFileSync(join(dir, 'more', name), content);
+  }
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-qm', 'add files');
+  git(dir, 'sparse-checkout', 'set', '--cone', 'keep');
+  assert.equal(existsSync(join(dir, 'more', 'generated.js')), false);
+  rmSync(join(dir, 'clean.js'));
+
+  const missing = 'is checked as js (there is no such file, so only its path was read)';
+  for (const [name, reason] of Object.entries({
+    'more/generated.js': 'is not checked: it has a generated-code header',
+    'more/script': 'is checked as js',
+    'more/binary.js': 'is not checked: it is a binary file',
+    'more/large.js': 'is not checked: it is over 1 MiB',
+    'clean.js': missing,
+    'new.js': missing,
+  })) {
+    const { code, stdout, stderr } = run(dir, ['--print-config', name]);
+    assert.equal(code, 0, stderr);
+    assert.equal(stdout.split('\n')[0], `${name} ${reason}`);
+  }
+});
+
 test('--print-config lists each rule with the setting that decides it (#385)', (t) => {
   const dir = makeRepo(t);
   mkdirSync(join(dir, 'sub'));
@@ -2224,8 +2389,8 @@ test('--print-config lists each rule with the setting that decides it (#385)', (
   const { stdout } = run(join(dir, 'sub'), ['--print-config', 'a.js']);
   const [heading, ...rows] = stdout.trimEnd().split('\n');
   assert.equal(heading, 'sub/a.js is checked as js');
-  assert.deepEqual(rows.slice(0, 4), ['maxScore not set', 'failOn not set', 'base not set', 'baseline not set']);
-  assert.deepEqual(rows.slice(4).map((row) => row.split(/\s+/)[1]), RULES.map((rule) => rule.id));
+  assert.deepEqual(rows.slice(0, 5), ['maxScore not set', 'maxFindings not set', 'failOn not set', 'base not set', 'baseline not set']);
+  assert.deepEqual(rows.slice(5).map((row) => row.split(/\s+/)[1]), RULES.map((rule) => rule.id));
   const row = (id) => rows.find((line) => line.split(/\s+/)[1] === id).replace(/ +/g, ' ');
   assert.equal(row('em-dash'), 'warn em-dash overrides for "sub/**" of .slopcheckrc.json');
   assert.equal(row('empty-catch'), 'off empty-catch overrides for "sub/**" of .slopcheckrc.json');

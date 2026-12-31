@@ -495,10 +495,11 @@ export function isOverSizeLimit(cwd, path) {
 
 // Only an absent skip-worktree entry belongs to the index. A missing ordinary
 // file is a local deletion, and an edit on disk still wins over the index.
-export function trackedPaths(cwd) {
+export function trackedPaths(cwd, onlyPath) {
   const paths = new Set();
   const sparse = new Set();
-  for (const entry of git(['ls-files', '-t', '--stage', '-z'], cwd).split('\0')) {
+  const filter = onlyPath === undefined ? [] : ['--', `:(literal)${onlyPath}`];
+  for (const entry of git(['ls-files', '-t', '--stage', '-z', ...filter], cwd).split('\0')) {
     if (!entry) continue;
     const path = entry.slice(entry.indexOf('\t') + 1);
     // Mode 100 is a regular file. A symlink's blob holds its target, not source.

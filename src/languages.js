@@ -107,7 +107,7 @@ export function getRuleExtension(path, firstLine = '') {
   if (extension === 'psd1') {
     return 'ps1';
   }
-  if (extension === 'markdown') {
+  if (['markdown', 'rst', 'adoc', 'rmd', 'qmd', 'mdc'].includes(extension)) {
     return 'md';
   }
   if (['ksh', 'bashrc', 'zshrc', 'zshenv'].includes(extension)) {
@@ -145,7 +145,7 @@ export function isTestFile(path) {
   if (name.includes('.test.') || name.includes('.spec.') || name.includes('.test-d.') || name.includes('.spec-d.')) {
     return true;
   }
-  if (/_test\.(?:go|py|dart|c|cc|cpp|ts|js|exs)$/.test(name) || /^test_.*\.py$/.test(name) || /_spec\.rb$/.test(name)) {
+  if (/_test\.(?:go|py|dart|c|cc|cpp|cxx|ts|tsx|js|jsx|mjs|cjs|exs)$/.test(name) || /^test_.*\.py$/.test(name) || /_spec\.(?:rb|lua)$/.test(name)) {
     return true;
   }
   if (/_unittest\.(?:c|cc|cpp)$/.test(name) || /\.Tests\.ps1$/i.test(name)) {
@@ -186,7 +186,8 @@ export function isTestFile(path) {
   if (folders.some((folder) => KOTLIN_TEST_SOURCE_SETS.includes(folder))) {
     return true;
   }
-  return ['__tests__', '__mocks__', '__fixtures__', 'testdata', 'cypress', 'e2e', 'test', 'tests', 'spec'].some((folder) => folders.includes(folder));
+  // Flutter keeps end-to-end tests in integration_test/ and, in older projects, in test_driver/.
+  return ['__tests__', '__mocks__', '__fixtures__', 'testdata', 'cypress', 'e2e', 'integration_test', 'test_driver', 'test', 'tests', 'spec'].some((folder) => folders.includes(folder));
 }
 
 const FIXTURE_FOLDERS = ['fixtures', '__fixtures__', 'testdata'];

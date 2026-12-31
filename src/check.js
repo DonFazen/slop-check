@@ -1,7 +1,8 @@
 // Runs the enabled rules over one file's added lines.
 
 import { BLOCK_LINE_STAR, PHP_EXTENSIONS, consumeHeredocLine, findHtmlCommentEnd, getBlockCommentSyntax, getComment, readBladeComments, readBlockLine, readHtmlComments, readSlashComments, readTestCode, scanSlashBlock, trackAfterBlock, tracksMultilineStrings } from './comments.js';
-import { getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
+import { getExtension, getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
+import { buildMarkdownNpmContext } from './npm-scripts.js';
 import { RULES, isMarkdownFile, withoutJsxTextLines } from './rules.js';
 import { readStringBlocks } from './string-blocks.js';
 
@@ -117,7 +118,9 @@ export function markerContext(path, lines, fenceKnown = true) {
   if (!isMarkdownFile({ extension: getRuleExtension(path) })) {
     return { lines, fenced: null };
   }
-  const fenced = markdownFenceLines(lines);
+  const extension = getExtension(path);
+  const fenced = extension === 'rst' ? rstExampleLines(lines)
+    : extension === 'adoc' ? asciiDocExampleLines(lines) : markdownFenceLines(lines);
   if (!fenceKnown || !fenced.size) return { lines, fenced };
   const markers = lines.map((line) => {
     if (!fenced.has(line.number) || !line.text.includes(IGNORE_MARKER)) return line;
@@ -1371,6 +1374,53 @@ function markdownFenceLines(lines) {
   return inside;
 }
 
+// RST literal examples follow a paragraph ending in :: or a code-block directive.
+// They end at the indentation of the introducing line, not at a blank inside the example.
+function rstExampleLines(lines) {
+  const inside = new Set();
+  let indent = null;
+  let ready = false;
+  for (const { number, text } of lines) {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      ready = true;
+      continue;
+    }
+    const depth = text.match(/^[ \t]*/)[0].replace(/\t/g, '        ').length;
+    if (indent !== null && depth > indent && ready) {
+      inside.add(number);
+      continue;
+    }
+    indent = null;
+    const directive = /^\.\. (?:code-block|code)::(?:\s|$)/.test(trimmed);
+    if (directive || (!trimmed.startsWith('.. ') && trimmed.endsWith('::'))) {
+      indent = depth;
+      ready = directive;
+    }
+  }
+  return inside;
+}
+
+// AsciiDoc source/listing and literal blocks use matching runs of dashes or dots, or Markdown's
+// backticks, where the opening line can name a language.
+function asciiDocExampleLines(lines) {
+  const inside = new Set();
+  let open = null;
+  let start = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const match = /^(?:(-{4,}|\.{4,})|(`{3,})[^`]*)$/.exec(lines[i].text.trim());
+    const delimiter = match ? match[1] ?? match[2] : null;
+    if (open !== null && delimiter === open) {
+      for (let j = start; j <= i; j += 1) inside.add(lines[j].number);
+      open = null;
+    } else if (open === null && delimiter !== null) {
+      open = delimiter;
+      start = i;
+    }
+  }
+  return inside;
+}
+
 function countQuotes(text) {
   return /^[\s>]*/.exec(text)[0].split('>').length - 1;
 }
@@ -1481,6 +1531,15 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
     contextIndexByNumber = new Map(contextLines.map((line, index) => [line.number, index]));
   }
   const debugWrappers = info.extension === 'php' ? readPhpDebugWrappers(file, info, comments) : null;
+  let npmContext = null;
+  if (allEnabled.has('missing-npm-script') && file.npmScripts && file.fenceKnown !== false
+    && isMarkdownFile(info) && file.lines.some((line) => line.text.includes('npm'))) {
+    const wholeMatches = !file.markerLines
+      || file.lines.every(({ number, text }) => file.markerLines[number - 1]?.text === text);
+    if (wholeMatches) {
+      npmContext = buildMarkdownNpmContext(markerLines);
+    }
+  }
   const testLines = info.extension === 'rs' && !info.isTest
     ? new Set([...findRustTestLines(contextLines, contextComments)].map((index) => contextLines[index].number))
     : new Set();
@@ -1541,7 +1600,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
       ? readCommentBlock(file.lines, comments, i, isNewLine)
       : readCommentBlock(contextLines, contextComments, contextIndex, isNewLine));
     const text = isBoundaryMarkup ? line.text : (comments[i].markupText ?? line.text);
-    const baseCtx = { text, ...comments[i], previousIsComment, previous: above, next, lookahead, codeBelow, commentBlock, file: activeInfo, debugWrappers: debugWrappers ? debugWrappers[i] : null, inFence: Boolean(fenced && fenced.has(line.number)), fenceKnown: file.fenceKnown, isFileBoundary: boundaryLines.has(line.number), hasPairedThinking };
+    const baseCtx = { text, ...comments[i], previousIsComment, previous: above, next, lookahead, codeBelow, commentBlock, file: activeInfo, debugWrappers: debugWrappers ? debugWrappers[i] : null, inFence: Boolean(fenced && fenced.has(line.number)), fenceKnown: file.fenceKnown, isFileBoundary: boundaryLines.has(line.number), hasPairedThinking, npmScripts: file.npmScripts ?? null, npmLine: npmContext?.get(line.number) ?? null };
     const lineComments = comments[i].comments;
     const contexts = lineComments && lineComments.length > 1
       ? lineComments.map((comment) => ({ ...baseCtx, comment }))

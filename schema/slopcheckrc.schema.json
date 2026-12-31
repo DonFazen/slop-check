@@ -133,6 +133,11 @@
       "maximum": 100,
       "description": "Fail with exit code 1 when the score is above this limit."
     },
+    "maxFindings": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Fail with exit code 1 when there are more findings than this, whatever the score. Rules set to warn do not count."
+    },
     "failOn": {
       "type": "string",
       "enum": [
@@ -309,6 +314,15 @@
             "warn"
           ],
           "description": "A chat reply was pasted into the docs."
+        },
+        "missing-npm-script": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off",
+            "warn"
+          ],
+          "description": "This npm script is not in package.json. Add it or fix the command."
         },
         "sandbox-path": {
           "type": "string",

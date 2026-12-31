@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { ignoredRulesForFile, knownIdsFor, markerContext, ruleRunsOn } from './check.js';
 import { allRules, customRulesOf, DEFAULT_IGNORE, findIgnorePattern, ruleSettings } from './config.js';
 import { isGeneratedFile } from './generated.js';
-import { isGitIgnored, isOverSizeLimit, linguistIgnoredPaths, readSourceLines, SlopCheckError } from './git.js';
+import { isGitIgnored, isOverSizeLimit, linguistIgnoredPaths, readFilesAtRevision, readSourceLines, SlopCheckError, trackedPaths } from './git.js';
 import { getExtension, getLanguage, getRuleExtension, isExtensionlessPath } from './languages.js';
 import { readNotebook } from './notebooks.js';
 
@@ -56,25 +56,18 @@ function isInOtherRepository(root, path) {
   return folders.some((_, index) => statOf(root, [...folders.slice(0, index + 1), '.git'].join('/')) !== undefined);
 }
 
-function pathReason(path, config, firstLine = '') {
-  const ignoredBy = findIgnorePattern(path, config);
-  if (ignoredBy !== -1) {
-    return ignoreSource(ignoredBy, config);
+function fileSource(root, path, stats) {
+  if (stats) {
+    const lines = readSourceLines(root, path);
+    if (lines) return { lines, exists: true };
+    if (isOverSizeLimit(root, path)) return { reason: 'it is over 1 MiB' };
+    return { reason: stats.isFile() ? 'it is a binary file' : 'it is not a regular file' };
   }
-  if (getLanguage(path, firstLine) === null && getExtension(path) !== 'ipynb') {
-    return 'slop-check does not read this type of file';
-  }
-  return null;
-}
-
-function diskReason(root, path, lines) {
-  if (lines) {
-    return null;
-  }
-  if (isOverSizeLimit(root, path)) {
-    return 'it is over 1 MiB';
-  }
-  return lstatSync(join(root, path)).isFile() ? 'it is a binary file' : 'it is not a regular file';
+  if (!trackedPaths(root, path).sparse.has(path)) return { lines: [], exists: false };
+  const indexStats = { skippedLarge: 0 };
+  const lines = readFilesAtRevision(root, ':0', [path], { stats: indexStats }).get(path);
+  if (lines) return { lines, exists: true };
+  return { reason: indexStats.skippedLarge ? 'it is over 1 MiB' : 'it is a binary file' };
 }
 
 function contentReason(root, path, lines) {
@@ -113,7 +106,7 @@ function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
 // `path` is relative to the repository root. The rules do not run.
 // The settings that decide the exit code and the base. JSON keeps a value with a line break on one line.
 function settingRows(config) {
-  return ['maxScore', 'failOn', 'base', 'baseline'].map((key) => {
+  return ['maxScore', 'maxFindings', 'failOn', 'base', 'baseline'].map((key) => {
     const part = config.parts.findLast((item) => (item[key] ?? null) !== null);
     return part ? `${key} ${JSON.stringify(part[key])} from ${part.name}` : `${key} not set`;
   });
@@ -121,39 +114,24 @@ function settingRows(config) {
 
 export function describeFile(root, path, config) {
   const stats = statOf(root, path);
-  const exists = stats !== undefined;
   if (stats?.isDirectory()) {
     throw new SlopCheckError(`--print-config "${path}" is a folder. Give it a file.`);
   }
   const notChecked = (reason) => `${[`${path} is not checked: ${reason}`, ...settingRows(config)].join('\n')}\n`;
-  const checkShebang = exists && isExtensionlessPath(path);
-  let lines = null;
-  let firstLine = '';
-  if (checkShebang) {
-    const ignoredBy = findIgnorePattern(path, config);
-    if (ignoredBy !== -1) {
-      return notChecked(ignoreSource(ignoredBy, config));
-    }
-    lines = readSourceLines(root, path);
-    const diskErr = diskReason(root, path, lines);
-    if (diskErr) {
-      return notChecked(diskErr);
-    }
-    firstLine = lines[0]?.text ?? '';
-  }
-  let reason = pathReason(path, config, firstLine);
-  if (reason) {
-    return notChecked(reason);
-  }
-  if (lines === null) {
-    lines = exists ? readSourceLines(root, path) : [];
-  }
-  reason = diskReason(root, path, lines) || contentReason(root, path, lines);
-  if (reason) {
-    return notChecked(reason);
-  }
-  // The code cells of a notebook are checked as files of the notebook's language.
+  const ignoredBy = findIgnorePattern(path, config);
+  if (ignoredBy !== -1) return notChecked(ignoreSource(ignoredBy, config));
+  const checkShebang = isExtensionlessPath(path);
   const isNotebook = getExtension(path) === 'ipynb';
+  const unsupported = 'slop-check does not read this type of file';
+  if (!checkShebang && !isNotebook && getLanguage(path) === null) return notChecked(unsupported);
+
+  const { lines, exists, reason } = fileSource(root, path, stats);
+  if (reason) return notChecked(reason);
+  const firstLine = checkShebang ? lines[0]?.text ?? '' : '';
+  if (checkShebang && getLanguage(path, firstLine) === null) return notChecked(unsupported);
+  const skipped = contentReason(root, path, lines);
+  if (skipped) return notChecked(skipped);
+  // The code cells of a notebook are checked as files of the notebook's language.
   // A notebook that is not there yet is read as Python, the language of one that names none.
   const cellPath = isNotebook ? `${path}.py` : path;
   let parts = [{ path: cellPath, lines }];

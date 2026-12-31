@@ -7,6 +7,19 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- New rule `missing-npm-script` flags a literal `npm run <script>` command such as `npm run migrate:all` in Markdown
+  when no `package.json` in the same folder, above it up to the repository root or below it declares that script, so a
+  score can go up. Existing scripts, missing or unreadable manifests, JSON fences, folder changes, variables, placeholders,
+  workspace flags, stdin modes and `CHANGELOG.md` stay quiet
+  ([#1044](https://github.com/tisankanj/slop-check/pull/1044), [@flipcyde101](https://github.com/flipcyde101)).
+- New option `--max-findings <n>`, `maxFindings` in the config and `max-findings` in the Action: more findings than that
+  fail the run, whatever the score, and `--json` prints `maxFindings`
+  ([#1043](https://github.com/tisankanj/slop-check/pull/1043), [@DonFazen](https://github.com/DonFazen)).
+- The Markdown text rules also read R Markdown, Quarto, editor rules (`.mdc`), reStructuredText and AsciiDoc, so a
+  score can go up. Code examples in them are left alone, as in a Markdown fence
+  ([#1026](https://github.com/tisankanj/slop-check/pull/1026), [@senarais](https://github.com/senarais)).
+- The Node package includes TypeScript declarations for `check()` and `SlopCheckError`
+  ([#1025](https://github.com/tisankanj/slop-check/pull/1025), [@Enrilefty](https://github.com/Enrilefty)).
 - `--stdin-filename` reads `--baseline` or the configured baseline so editors hide the same known findings as `--all`
   ([#1022](https://github.com/tisankanj/slop-check/pull/1022), [@Enrilefty](https://github.com/Enrilefty)).
 - New option `--all --prune-baseline <file>` removes fixed entries from a baseline and adds no new ones
@@ -166,6 +179,49 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `home-path` flags a Windows home folder whose name holds a space, such as `C:\Users\John Doe\shop`, so a score can
+  go up ([#1046](https://github.com/tisankanj/slop-check/pull/1046), [@jay23606](https://github.com/jay23606)).
+- `_test.cjs`, `_test.mjs`, `_test.jsx`, `_test.tsx`, `_test.cxx` and `_spec.lua` files count as tests
+  ([#1045](https://github.com/tisankanj/slop-check/pull/1045), [@Phoenix0531-sudo](https://github.com/Phoenix0531-sudo)).
+- `--print-config` reads tracked files outside a sparse checkout from the Git index, like `--all`
+  ([#1042](https://github.com/tisankanj/slop-check/pull/1042), [@judelahage](https://github.com/judelahage)).
+- A `#` line inside a multi-line R string, or inside an R raw string such as `r"--(a " b)--"`, is read as text and
+  not as a comment ([#1041](https://github.com/tisankanj/slop-check/pull/1041), [@cxi09l](https://github.com/cxi09l)).
+- Files written by Rails (`db/schema.rb`), openapi-typescript, OpenAPI Generator and protoc for JavaScript and Swift are
+  skipped as generated
+  ([#1040](https://github.com/tisankanj/slop-check/pull/1040), [@IamWasee](https://github.com/IamWasee)).
+- `catch-rethrow` leaves a Dart rethrow alone when a later `on Type` clause of the same `try` would catch the error
+  ([#1039](https://github.com/tisankanj/slop-check/pull/1039), [@IamWasee](https://github.com/IamWasee)).
+- A shell heredoc word with a hyphen or a dot, such as `<<END-SQL`, no longer hides the comments below the heredoc or
+  shows its text as comments
+  ([#1038](https://github.com/tisankanj/slop-check/pull/1038), [@IamWasee](https://github.com/IamWasee)).
+- `--stdin-filename` with an `.ipynb` name checks the cells of the notebook instead of passing it unread
+  ([#1037](https://github.com/tisankanj/slop-check/pull/1037), [@IamWasee](https://github.com/IamWasee)).
+- Files in the Flutter folders `integration_test/` and `test_driver/` count as tests
+  ([#1036](https://github.com/tisankanj/slop-check/pull/1036), [@IamWasee](https://github.com/IamWasee)).
+- `source-code-fence` leaves an indented code fence on the last line of a YAML file alone, since it is text of a block
+  value
+  ([#1035](https://github.com/tisankanj/slop-check/pull/1035), [@IamWasee](https://github.com/IamWasee)).
+- `sandbox-path` flags `computer:///mnt/` links, so a score can go up <!-- slop-check-ignore sandbox-path -->
+  ([#1034](https://github.com/tisankanj/slop-check/pull/1034), [@IamWasee](https://github.com/IamWasee)).
+- `chat-citation` flags more forms, so a score can go up:
+  `【4:0†source】`, `oai_citation` and `iturn0image0` <!-- slop-check-ignore chat-citation -->
+  ([#1033](https://github.com/tisankanj/slop-check/pull/1033), [@IamWasee](https://github.com/IamWasee)).
+- `chat-reply-markdown` catches `Sure, here's the updated README`, `Of course! Here's the updated file` and an opener in
+  bold, so a score can go up. Ordinary `Sure, ...` prose stays quiet
+  ([#1032](https://github.com/tisankanj/slop-check/pull/1032), [@alarape64](https://github.com/alarape64)).
+- `--format gitlab`, `github`, `sarif` and `junit` say on stderr how many files were skipped because they are over
+  1 MiB or binary
+  ([#1031](https://github.com/tisankanj/slop-check/pull/1031), [@IamWasee](https://github.com/IamWasee)).
+- `home-path` skips example account names such as `me`, `you`, `foo` and `youruser`
+  ([#1030](https://github.com/tisankanj/slop-check/pull/1030), [@alarape64](https://github.com/alarape64)).
+- The same rule in `--rule` and `--skip-rule` exits 2 instead of leaving no rule to run
+  ([#1029](https://github.com/tisankanj/slop-check/pull/1029), [@IamWasee](https://github.com/IamWasee)).
+- An empty base, as in `slop-check "$BASE"` with an unset variable, exits 2 instead of checking against another
+  base. `check({ base: '' })` throws
+  ([#1028](https://github.com/tisankanj/slop-check/pull/1028), [@IamWasee](https://github.com/IamWasee)).
+- A `#` line inside a PowerShell string that runs over several lines is read as text and not as a comment
+  ([#1027](https://github.com/tisankanj/slop-check/pull/1027), [@Michelle632](https://github.com/Michelle632)).
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
   ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).

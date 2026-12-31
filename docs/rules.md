@@ -235,7 +235,8 @@ quiet.
 
 Why: a pasted Markdown backtick fence makes source code invalid. Remove the fence
 rather than the code inside it. Fences inside strings and docstrings elsewhere
-in the file, and fences in Markdown files, are not flagged.
+in the file, fences in Markdown files, and indented fences in YAML, which belong to
+a block value, are not flagged.
 
 ~~~~text
 Bad (a.ts):
@@ -255,9 +256,9 @@ High. On by default. Skips test files and fixtures. Reads code, Markdown, text f
 
 Catches citation markers copied from a chat window:
 
-- `:contentReference[oaicite:`, and `oaicite` as a word of its own;
-- `【4†source】`: the bracket, a number, then the dagger;
-- `turn0search3`, `turn1view0`, `turn2file1` (including glued prefixes `cite`, `filecite` and `navlist`, such as `citeturn0search1`): the optional prefix, the word `turn`, a number, one of `search`, `view`, `news` or `file`, a number.
+- `:contentReference[oaicite:`, and `oaicite` or `oai_citation` as a word of its own;
+- `【4†source】` and `【4:0†source】`: the bracket, one number or two with a colon between them, then the dagger;
+- `turn0search3`, `turn1view0`, `turn2file1` (including glued prefixes `cite`, `filecite`, `navlist` and `i`, such as `citeturn0search1` and `iturn0image0`): the optional prefix, the word `turn`, a number, one of `search`, `view`, `news`, `file` or `image`, a number.
 
 Why: these markers mean nothing outside the chat, no person types them, and they are easy to miss in a long README.
 
@@ -662,10 +663,11 @@ if (!user) return null;
 Medium. On by default. With `--stdin` the rule stays quiet, because a code fence that opens above
 the diff cannot be seen.
 
-Catches a chat reply pasted into a Markdown file (`.md`, `.mdx`). The line must start with
+Catches a chat reply pasted into Markdown, MDX, R Markdown, Quarto, editor rule, reStructuredText or AsciiDoc files. The line must start with
 one of these openers:
 
-- `Certainly!`, `Absolutely!` or `Sure! Here`
+- `Certainly!`, `Absolutely!` or `Sure! Here`, also in bold when `Here` follows, as in `**Certainly!** Here is`
+- `Sure, here's the` or `Of course! Here's the`, then the same words as in the next line
 - `Here is the`, `Here's the` or `Here's your`, then `updated`, `revised`, `complete`,
   `improved` or `polished`, then `version`, `README`, `file`, `code`, `document` or `draft`
 - `I hope this helps`
@@ -690,6 +692,44 @@ Run `npm install`, then `npm test`.
 `Let me ...` and `I've added ...` are not flagged in Markdown: they are normal in a blog post.
 `Of course, this is optional.` is not flagged either.
 
+## missing-npm-script
+
+Medium. On by default. Markdown files (also `.mdx`, `.Rmd`, `.qmd` and `.mdc`) and notebook Markdown cells only;
+skips test files, fixtures, example files and `CHANGELOG.md`. With `--stdin` or `--stdin-filename` the
+rule stays quiet.
+
+Catches a literal `npm run <script>` command (such as `npm run migrate:all`) in an added Markdown line
+when at least one `package.json` exists in the same folder or an ancestor through the repository root
+and neither those manifests nor one in a subfolder declares that script. Applicable manifests are read once per run from the
+matching source (working tree, index for `--staged`, or target commit for a range or committed-only
+run) without executing any script.
+
+Not flagged: scripts declared in an applicable `package.json`, implicit npm scripts (`env`, `restart`
+and `start`), repositories without an applicable `package.json`, malformed, unavailable, oversized or
+symlinked manifests, JSON and other non-shell code fences, folder changes in a shell block or
+non-table Markdown line (which apply to following lines and blocks until the next Markdown heading,
+such as `cd bench && ...` or `` - Run `cd client` ``), npm directory flags (`--prefix`, `-C`),
+explicit relative subfolder hints or `cd` commands confined to one table cell (such as `` in `docs/` ``),
+variable names (`$NAME`), placeholders (`<script>`, `script`, `foo`, `etc`), plain single-word names
+in unquoted prose (unquoted prose only checks names with a colon, such as `db:seed`, while
+code fences, inline code and quoted commands check single-word names too), workspace invocations
+(`-w`, `--workspace`, `--workspaces`), `--if-present`, `--stdin`, `--stdin-filename`, and `CHANGELOG.md`.
+
+Why: AI-generated setup guides often invent plausible `npm run` scripts that do not exist in
+`package.json`, leaving broken instructions in the docs.
+
+~~~~markdown
+<!-- Bad (README.md, when package.json has no "migrate:all" script) -->
+```bash
+npm run migrate:all
+```
+
+<!-- Good (README.md, using a script declared in package.json) -->
+```bash
+npm run migrate
+```
+~~~~
+
 ## sandbox-path
 
 Medium. On by default. Skips test files and fixtures. Reads code, Markdown, text files and commit
@@ -699,6 +739,7 @@ the page text.
 Catches links and paths into a chat code sandbox:
 
 - a `sandbox:/mnt/` link (also `sandbox:///mnt/`), such as `[report](sandbox:/mnt/data/report.csv)`;
+- a `computer:///mnt/` link, such as `[report](computer:///mnt/user-data/outputs/report.docx)`;
 - a quoted path that starts with `/mnt/data/` or `/mnt/user-data/outputs/`.
 
 Other `/mnt` paths such as `/mnt/nfs/report.csv`, unquoted `/mnt/data/` mentions, and the word
@@ -706,7 +747,7 @@ Other `/mnt` paths such as `/mnt/nfs/report.csv`, unquoted `/mnt/data/` mentions
 `"/mnt/data/pg:/var/lib/data"`. A team that really mounts `/mnt/data` can turn the rule off with
 `overrides` in `.slopcheckrc.json`.
 
-Why: a chat with a code sandbox hands out `sandbox:/mnt/...` links and writes to `/mnt/data/` or
+Why: a chat with a code sandbox hands out `sandbox:/mnt/...` or `computer:///mnt/...` links and writes to `/mnt/data/` or
 `/mnt/user-data/outputs/`. Pasted into a project, the link is dead and the path does not exist.
 
 ```markdown
@@ -733,13 +774,15 @@ In HTML, Vue, Svelte and Astro files it reads script and style blocks, not the p
 Catches quoted paths and `file://` URLs into one person's home folder:
 
 - `/Users/<name>/...`;
-- `C:\Users\<name>\...` (with `\`, `\\` or `/`, on any drive letter);
+- `C:\Users\<name>\...` (with `\`, `\\` or `/`, on any drive letter), also when the name holds spaces, as in
+  `C:\Users\John Doe\shop`;
 - `/home/<name>/...` when the path ends in a file name with an extension (such as `data.csv`).
 
 `/home/` paths without a file extension stay quiet so web routes are not flagged. Common service,
-container and built-in account names such as `runner`, `node`, `app`, `ubuntu`, `user`, `Shared`,
-`Public` and `Default` are skipped, as are `$HOME`, URL routes such as `/users/:id`, and paths in
-comments. The message never prints the user name.
+container, built-in and example account names such as `runner`, `node`, `app`, `ubuntu`, `user`,
+`Shared`, `Public`, `Default`, `All Users`, `me`, `you`, `foo`, `youruser`, `yourusername`,
+`your-username`, `Your Name` and `xxx` are skipped, as are `$HOME`, URL routes such as `/users/:id`,
+and paths in comments. The message never prints the user name.
 
 Why: an absolute path into one machine's home folder fails on other machines and in CI, and
 publishes a local user name.

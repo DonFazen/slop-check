@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getComment, readHtmlComments, readTestCode, scanSlashBlock } from '../src/comments.js';
+import { consumeHeredocLine, getComment, readHtmlComments, readTestCode, scanSlashBlock } from '../src/comments.js';
 import { checkFile } from '../src/check.js';
 import { RULES } from '../src/rules.js';
 
@@ -322,6 +322,18 @@ test('PowerShell here-strings end only at a matching terminator in column one', 
   }
 });
 
+test('PowerShell plain strings keep hash lines as text until the closing quote', () => {
+  for (const quote of ['"', "'"]) {
+    const state = { quote: null, blockDepth: 0 };
+    const read = (line) => getComment(line, 'hash', 'ps1', state);
+    read('$help = ' + quote + 'Usage:');
+    assert.equal(read('# rest of the code remains the same'), null);
+    assert.equal(read('more' + quote + ' # real comment'), 'real comment');
+    assert.equal(read("# don't hide the next line"), "don't hide the next line");
+    assert.equal(read('# next'), 'next');
+  }
+});
+
 test('PowerShell lookalikes do not hide later comments', () => {
   for (const line of ['# @"', '<# @" #>', '$s = "user@"', '$s = @"text"@', 'Write-Host `@"', 'mail me@"']) {
     const state = { quote: null, blockDepth: 0 };
@@ -385,6 +397,33 @@ test("a shell $'...' string takes backslash escapes", () => {
     assert.deepEqual(scan(["echo 'C:\\' # keep me", '# me too']), ['keep me', 'me too']);
     assert.deepEqual(scan(["echo $$'C:\\' # keep me", '# me too']), ['keep me', 'me too']);
     assert.deepEqual(scan(["echo $'a' 'C:\\' # keep me", '# me too']), ['keep me', 'me too']);
+  }
+});
+
+test('a shell heredoc word can hold a hyphen or a dot (#889)', () => {
+  const comments = (extension, lines) => {
+    const state = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+    return lines
+      .map((line) => (consumeHeredocLine(line, extension, state) ? null : getComment(line, 'hash', extension, state)))
+      .filter((comment) => comment !== null);
+  };
+  for (const [open, close] of [
+    ['cat <<END-SQL', 'END-SQL'],
+    ["cat <<'END-SQL'", 'END-SQL'],
+    ['cat <<"END-SQL"', 'END-SQL'],
+    ['cat <<\\END-SQL', 'END-SQL'],
+    ['cat <<-END.1', '\tEND.1'],
+    ['cat <<END-SQL | psql', 'END-SQL'],
+    ['x=$(cat <<EOF)', 'EOF'],
+  ]) {
+    for (const extension of ['sh', 'bash', 'zsh']) {
+      assert.deepEqual(comments(extension, [open, '# text', 'END', close, '# keep me']), ['keep me'], open);
+    }
+  }
+  assert.deepEqual(comments('sh', ['echo $((1<<n-1))', '# keep me']), ['keep me']);
+  // The word of the other languages ends at the hyphen.
+  for (const [extension, open] of [['rb', 'x = <<~EOS-1'], ['pl', 'print <<EOS-1;'], ['cr', 'x = <<-EOS-1']]) {
+    assert.deepEqual(comments(extension, [open, '# text', 'EOS', '# keep me']), ['keep me'], extension);
   }
 });
 
@@ -675,6 +714,38 @@ test('Rust ordinary multiline strings still escape quotes', () => {
   assert.equal(getComment('  // inside the string', 'slash', 'rs', state), null);
   assert.equal(getComment('  "; // outside the string', 'slash', 'rs', state), 'outside the string');
   assert.equal(state.quote, null);
+});
+
+test('R strings carry over lines, and a # inside one is text (#953)', () => {
+  const plain = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+  assert.equal(getComment('text <- "', 'hash', 'r', plain), null);
+  assert.equal(getComment('# rest of the code remains the same', 'hash', 'r', plain), null);
+  assert.equal(getComment('"', 'hash', 'r', plain), null);
+  assert.equal(plain.quote, null);
+  assert.equal(getComment('# after the string', 'hash', 'r', plain), 'after the string');
+
+  // A raw string ends at its own bracket and quote, so an inner quote closes nothing.
+  const raw = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+  assert.equal(getComment('sql <- r"(SELECT 1', 'hash', 'r', raw), null);
+  assert.equal(getComment('# not a comment', 'hash', 'r', raw), null);
+  assert.equal(getComment(')"', 'hash', 'r', raw), null);
+  assert.equal(raw.quote, null);
+  assert.equal(raw.rRaw, false);
+
+  // With dashes, the same number of them has to come back before the quote.
+  const dashed = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+  assert.equal(getComment('x <- r"--(a " b)--"', 'hash', 'r', dashed), null);
+  assert.equal(dashed.quote, null);
+  assert.equal(getComment('# rest of the code remains the same', 'hash', 'r', dashed), 'rest of the code remains the same');
+
+  // Other brackets close on their own partner.
+  for (const [open, close] of [['r"[a', ']"'], ["r'{b", "}'"]]) {
+    const state = { quote: null, interpolation: [], inBlock: false, heredocs: [] };
+    assert.equal(getComment(open, 'hash', 'r', state), null);
+    assert.equal(getComment('# inside', 'hash', 'r', state), null);
+    assert.equal(getComment(close, 'hash', 'r', state), null);
+    assert.equal(state.quote, null, open);
+  }
 });
 
 test('Swift raw strings keep markers, backslashes and inner quotes inside matching hash delimiters (#948)', () => {

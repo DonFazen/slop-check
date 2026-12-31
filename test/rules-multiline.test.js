@@ -417,6 +417,20 @@ describe('catch-rethrow', () => {
     assert.ok(!ruleIds('a.cs', lines('} catch (OperationCanceledException) { throw; }', 'catch (Exception e)')).includes('catch-rethrow'));
     assert.ok(!ruleIds('a.cs', lines('} catch (OperationCanceledException) { throw; } catch (Exception e) { Log(e); }')).includes('catch-rethrow'));
   });
+  test('leaves a Dart rethrow alone when a later clause names a type (#900)', () => {
+    const flagged = (...text) => ruleIds('a.dart', lines(...text)).includes('catch-rethrow');
+    const rethrown = ['try {', '  run();', '} on FormatException catch (e) {', '  throw e;'];
+    for (const next of ['} on Exception catch (e) {', '} on Exception {', '} on http.ClientException catch (e) {', '} catch (e) {']) {
+      assert.ok(!flagged(...rethrown, next, '  log(1);', '}'), next);
+    }
+    assert.ok(!flagged(...rethrown, '}', 'on Exception catch (e) {', '  log(e);', '}'));
+    assert.ok(!flagged('} on FormatException catch (e) { throw e; } on Exception { log(1); }'));
+    assert.ok(flagged(...rethrown, '}'));
+    assert.ok(flagged(...rethrown, '}', 'once(e);'));
+    assert.ok(flagged('  } on FormatException catch (e) {', '    throw e;', '  }', '} on Exception catch (e) {'));
+    // Only Dart has this clause.
+    assert.ok(ruleIds('a.js', lines('} catch (e) {', '  throw e;', '}', 'on ready')).includes('catch-rethrow'));
+  });
 });
 
 describe('restating-comment', () => {
@@ -1882,6 +1896,36 @@ describe('debug-leftover in multiline strings (#699)', () => {
       const lines = texts.map((text, i) => ({ number: i + 1, text }));
       const found = checkFile({ path, lines }, new Set(['debug-leftover'])).map((finding) => finding.line);
       assert.deepEqual(found, path === 'a.kt' && texts.length === 2 ? [2] : [], path);
+    }
+  });
+});
+
+describe('additional document code blocks', () => {
+  const reply = 'I hope this helps!';
+  const fixtures = [
+    ['manual.rst', ['Example::', '', '    ' + reply, '', reply]],
+    ['manual.rst', ['.. code-block:: text', '   :linenos:', '', '   ' + reply, '', reply]],
+    ['manual.adoc', ['[source,text]', '----', reply, '----', reply]],
+    ['manual.adoc', ['....', reply, '....', reply]],
+    ['manual.adoc', ['```text', reply, '----', reply, '```', reply]],
+    ['analysis.Rmd', ['```{r}', reply, '```', reply]],
+    ['report.qmd', ['~~~{python}', reply, '~~~', reply]],
+    ['rules.mdc', ['```txt', reply, '```', reply]],
+  ];
+  for (const [path, text] of fixtures) {
+    test(path + ': only flag prose outside the example', () => {
+      const markerLines = text.map((text, index) => ({ number: index + 1, text }));
+      const findings = checkFile({ path, lines: markerLines, markerLines, fenceKnown: true }, new Set(['chat-reply-markdown']));
+      assert.deepEqual(findings.map(f => f.line), [text.length]);
+    });
+  }
+  test('a normal rst paragraph and an adoc heading do not hide prose', () => {
+    for (const [path, text] of [
+      ['guide.rst', ['This is an example:', '', '    ' + reply, '', reply]],
+      ['guide.adoc', ['== A heading', '', reply]],
+    ]) {
+      const findings = checkFile({ path, lines: text.map((text, index) => ({ number: index + 1, text })) }, new Set(['chat-reply-markdown']));
+      assert.deepEqual(findings.map(f => f.line), path.endsWith('.rst') ? [3, 5] : [3]);
     }
   });
 });

@@ -248,6 +248,9 @@ describe('chat-citation', () => {
       'see fileciteturn1view0 and navlistturn2file1',
       'Two sources in one marker citeturn0search1turn0search2.',
       'oaicite',
+      'Node 20 is supported【4:0†source】.',
+      'Fast [oai_citation:0‡nodejs.org](https://nodejs.org).',
+      'See iturn0image0turn0image1.',
     ]) {
       assertFlags('chat-citation', 'src/a.js', line);
       assertFlags('chat-citation', 'README.md', line);
@@ -256,7 +259,7 @@ describe('chat-citation', () => {
   });
 
   test('leaves ordinary words, tests, fixtures and HTML page text alone', () => {
-    for (const line of ['turn2', 'return0', 'return0news1', 'reciteturn0search1', 'turn0search']) {
+    for (const line of ['turn2', 'return0', 'return0news1', 'reciteturn0search1', 'turn0search', 'return0image1', '【注】', '【4:0】', 'oai_citations']) {
       assertClean('chat-citation', 'src/a.js', line);
     }
     assertClean('chat-citation', 'test/a.js', ':contentReference[oaicite:2]');
@@ -272,6 +275,7 @@ describe('sandbox-path', () => {
       'Download the [report](sandbox:/mnt/data/report.csv).',
       'sandbox:/mnt/user-data/outputs/chart.png',
       'sandbox:///mnt/data/report.csv',
+      '[View report](computer:///mnt/user-data/outputs/report.docx)',
       "df.to_csv('/mnt/data/report.csv')",
       'df.to_csv("/mnt/data/report.csv")',
       'const path = `/mnt/data/${name}.csv`;',
@@ -306,6 +310,9 @@ describe('sandbox-path', () => {
       "const url = 'https://example.com/mnt/data/report.csv';",
       'A container sandbox: see the docs.',
       'mysandbox:/mnt/data/report.csv',
+      'mycomputer:///mnt/data/report.csv',
+      'scp computer:/mnt/data/report.csv .',
+      'computer:///home/data/report.csv',
       'sandbox:/tmp/report.csv',
       'sandbox: /mnt/data/report.csv',
       'Mount the drive at /mnt/data/ on the host.',
@@ -1919,6 +1926,14 @@ describe('chat-reply-markdown', () => {
   });
 
   test('flags chat replies pasted into Markdown', () => {
+    assertFlags('chat-reply-markdown', 'README.md', "Sure, here's the updated README:");
+    assertFlags('chat-reply-markdown', 'README.md', 'Sure, here is the updated README.');
+    assertFlags('chat-reply-markdown', 'README.md', "Of course! Here's the updated file.");
+    assertFlags('chat-reply-markdown', 'README.md', '**Certainly!** Here is the README.');
+    assertFlags('chat-reply-markdown', 'README.md', '__Sure!__ Here is the README.');
+    assertClean('chat-reply-markdown', 'README.md', '**Of course**, this is optional.');
+    assertClean('chat-reply-markdown', 'README.md', '**Absolutely!** We welcome beginners.');
+
     assertFlags('chat-reply-markdown', 'README.md', 'Certainly! Here is the updated README:');
     assertFlags('chat-reply-markdown', 'README.md', "Here's the updated version of the file:");
     assertFlags('chat-reply-markdown', 'README.md', 'I hope this helps!');
@@ -1928,6 +1943,8 @@ describe('chat-reply-markdown', () => {
 
   test('does not flag ordinary Markdown prose', () => {
     assertClean('chat-reply-markdown', 'README.md', 'Of course, this is optional.');
+    assertClean('chat-reply-markdown', 'README.md', 'Sure, you can skip this step.');
+    assertClean('chat-reply-markdown', 'README.md', 'Sure, here is the plan for the release.');
     assertClean('chat-reply-markdown', 'README.md', "Let me check the install steps.");
     assertClean('chat-reply-markdown', 'README.md', "I've added a cache to the build step.");
     assertClean('chat-reply-markdown', 'README.md', '> I hope this helps, the cache is cleared.');
@@ -2417,6 +2434,16 @@ describe('source-code-fence', () => {
     assert.deepEqual(findings('a.ts', [fence + 'ts'], undefined, false), []);
     assert.deepEqual(findings('test/fixtures/answer.ts', [fence + 'ts', 'run();', fence]), []);
   });
+  test('leaves an indented fence in a YAML block value alone (#888)', () => {
+    const fence = '\x60\x60\x60';
+    for (const path of ['report.yml', '.github/ISSUE_TEMPLATE/bug.yaml']) {
+      assert.deepEqual(findings(path, ['name: Report', 'body: |', '  Paste the log here:', '  ' + fence, '  log', '  ' + fence, '']), [], path);
+      assert.deepEqual(findings(path, [fence + 'yaml', 'name: Report', fence]), [1, 3], path);
+    }
+    for (const path of ['a.js', 'a.ts', 'a.py']) {
+      assert.deepEqual(findings(path, ['  ' + fence + 'js', 'run()', '  ' + fence]), [1, 3], path);
+    }
+  });
   test('flags boundary fences in HTML, Vue, Svelte and Astro without running other rules on markup', () => {
     const fence = '\x60\x60\x60';
     assert.deepEqual(findings('page.html', [fence + 'html', '<p>Hello</p>', fence]), [1, 3]);
@@ -2470,6 +2497,8 @@ describe('home-path', () => {
       ['src/b.css', 'background: url(file:///Users/jane/bg.png);'],
       ['src/b.js', 'const p = `/Users/jane/${repo}`; // local'],
       ['src/b.py', `exec("cat '/home/jane/data.csv'")`],
+      ['src/b.py', "ROOT = r'C:\\Users\\John Doe\\shop'"],
+      ['src/b.js', "const root = 'C:/Users/Mary Jane/shop';"],
     ]) {
       assertFlags('home-path', path, line);
     }
@@ -2491,6 +2520,17 @@ describe('home-path', () => {
       ['src/c.js', "const dir = 'C:\\\\Users\\\\Public\\\\Documents';"],
       ['src/c.js', "const dir = 'C:\\\\Users\\\\Default\\\\AppData';"],
       ['src/c.js', "const dir = 'C:\\\\Users\\\\runneradmin\\\\work';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\Default User\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\All Users\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\Your Name\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\User Name\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\First Last\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\Public Documents\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\Shared Files\\\\x';"],
+      ['src/e.js', "// const root = 'C:/Users/John Doe/shop';"],
+      ['src/e.py', "x = 1  # ROOT = r'C:\\\\Users\\\\John Doe\\\\shop'"],
+      ['src/a.test.js', "const root = 'C:/Users/Mary Jane/shop';"],
+      ['test/a.py', "ROOT = r'C:\\\\Users\\\\John Doe\\\\shop'"],
       ['src/d.sh', '# logs went to /home/alice/logs/app.log'],
       ['src/d.sh', 'cache="$HOME/.cache/shop"'],
       ['src/e.js', "app.get('/users/:id', show);"],
@@ -2520,6 +2560,14 @@ describe('home-path', () => {
       ruleIds('src/a.py', ['def load():', '    """', "    Example: '/home/jane/projects/shop/data.csv'", '    """', '    return 1'], new Set(['home-path'])),
       [],
     );
+  });
+
+  test('skips example home names on each operating system', () => {
+    for (const user of ['me', 'you', 'foo', 'youruser', 'yourusername', 'your-username', 'xxx']) {
+      assertClean('home-path', 'src/a.py', `DATA = '/home/${user}/data.csv'`);
+      assertClean('home-path', 'src/a.js', `const root = '/Users/${user}/shop';`);
+      assertClean('home-path', 'src/a.js', `const root = 'C:\\Users\\${user}\\shop';`);
+    }
   });
 });
 

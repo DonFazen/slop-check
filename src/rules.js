@@ -2,6 +2,7 @@
 // commit message) and answers yes or no. Weights: high 5, medium 3, low 1.
 
 import { findStop, newLineMemory, skipJsxExpression } from './comments.js';
+import { hasMissingNpmScript, isChangelogFile } from './npm-scripts.js';
 
 export const EM_DASH = String.fromCharCode(0x2014);
 
@@ -116,14 +117,19 @@ const EDIT_MARKER = /^(?:(?:<{7}|>{7}) \w|\*\*\* (?:Begin Patch|End Patch)(?:\s|
 
 // Citation markers copied from a chat window. They mean nothing outside the chat.
 const CHAT_CITATIONS = [
-  /\boaicite\b/i,
-  /【\d+†/,
-  /\b(?:filecite|navlist|cite)?(?:turn\d+(?:search|view|news|file)\d+)+\b/i,
+  /\boai(?:cite|_citation)\b/i,
+  /【\d+(?::\d+)?†/,
+  /\b(?:filecite|navlist|cite|i)?(?:turn\d+(?:search|view|news|file|image)\d+)+\b/i,
 ];
 
 // Model control tags and special tokens left behind when an agent writes output directly to a file.
 const THINKING_TAG = /^<\/?thinking>$/;
 const MODEL_CONTROL_TAG = /^(?:<\/?thinking>|<antArtifact(?:\s[^<>]*)?>|<\/antArtifact>|<\/function_calls>|<\|(?:im_start|im_end|endoftext|eot_id)\|>)$/;
+
+// An indented line in YAML is text of a block value, such as the chat template of a model.
+function isYamlBlockText(ctx) {
+  return ['yml', 'yaml'].includes(ctx.file.extension) && /^\s/.test(ctx.text);
+}
 
 function isModelControlTag(ctx) {
   if (ctx.isMarkup || ctx.isCommentLine || ctx.isDocstring || ctx.isDoc || ctx.startsInString || ctx.isStringLine) {
@@ -139,8 +145,7 @@ function isModelControlTag(ctx) {
   if (!MODEL_CONTROL_TAG.test(trimmed)) {
     return false;
   }
-  // An indented line in YAML is text of a block value, such as the chat template of a model.
-  if (['yml', 'yaml'].includes(ctx.file.extension) && /^\s/.test(ctx.text)) {
+  if (isYamlBlockText(ctx)) {
     return false;
   }
   if (ctx.file.style === 'text' && THINKING_TAG.test(trimmed)) {
@@ -153,7 +158,8 @@ function isModelControlTag(ctx) {
 
 // Links and paths into a chat code sandbox (ChatGPT /mnt/data, Claude /mnt/user-data/outputs).
 // Pasted into a project, the link is dead and the path does not exist.
-const SANDBOX_LINK = /\bsandbox:\/(?:\/\/)?mnt\//i;
+// `computer:/mnt/` with one slash is a folder on a host of that name, as in scp.
+const SANDBOX_LINK = /\b(?:sandbox:\/(?:\/\/)?|computer:\/\/\/)mnt\//i;
 // A container volume such as `/mnt/data/pg:/var/lib/data` names a real folder.
 const SANDBOX_PATH_PREFIX = /^\/mnt\/(?:data|user-data\/outputs)\/(?!.*:\/)/;
 const QUOTE_PREFIX = /(?:^|[^\w$])(?:[rRbBuUfFeEnN]|[rR][bBfFuU]|[bBfFuU][rR])$/;
@@ -223,11 +229,14 @@ const HOME_PATH_SERVICE_USERS = new Set([
   'ec2-user', 'azureuser', 'debian', 'alpine', 'centos', 'fedora', 'linuxbrew',
   'vagrant', 'builder', 'build', 'ci', 'deploy', 'dev', 'test', 'worker', 'service',
   'system', 'username', 'yourname', 'your-name', 'your_name', 'example',
+  'me', 'you', 'foo', 'youruser', 'yourusername', 'your-username', 'xxx',
+  'default user', 'all users', 'your name', 'user name', 'your user name', 'first last', 'public documents', 'shared files',
 ]);
 const FILE_URL_PREFIX = /^file:\/\/(?:localhost)?/i;
 const FILE_URL_TOKEN = /\bfile:\/\/(?:localhost)?[^\s"'`<>()[\]{};,]+/gi;
 const MACOS_HOME_PATH = /^\/Users\/([A-Za-z][A-Za-z0-9._-]{0,31})\//;
-const WINDOWS_HOME_PATH = /^[A-Za-z]:(?:\\\\|\\|\/)[Uu]sers(?:\\\\|\\|\/)([A-Za-z][A-Za-z0-9._-]{0,31})(?:\\\\|\\|\/)/;
+// Windows profile folders can contain spaces, such as "John Doe", so the name may be several words.
+const WINDOWS_HOME_PATH = /^[A-Za-z]:(?:\\\\|\\|\/)[Uu]sers(?:\\\\|\\|\/)([A-Za-z][A-Za-z0-9._-]{0,31}(?: [A-Za-z][A-Za-z0-9._-]{0,31}){0,3})(?:\\\\|\\|\/)/;
 const LINUX_HOME_PATH = /^\/home\/([A-Za-z][A-Za-z0-9._-]{0,31})\/(.+)$/;
 const HOME_FILE_WITH_EXT = /^[^\s.?*<>|:"'\\][^?\r\n<>|:"'\\]*\.[A-Za-z][A-Za-z0-9]{0,9}$/;
 const HOME_CODE_END = /[;)\]{},]/;
@@ -589,9 +598,15 @@ const NARRATION = new RegExp(
 // Read whole lines in Markdown and commit messages. Both can start with
 // ordinary prose such as "Let me" or "I've added".
 const CHAT_REPLY = new RegExp(
-  String.raw`^(?:certainly!|absolutely!|sure! here\b|here(?:[’']s the|\s+is the|[’']s your) (?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|i hope this helps\b|let me know if you(?:[’']d| would) like (?:me to|any)\b|as an ai (?:language )?model\b)`,
+  String.raw`^(?:certainly!|absolutely!|sure! here\b|sure, here(?:[’']s|\s+is) (?:the |your )?(?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|of course! here(?:[’']s|\s+is) (?:the |your )?(?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|here(?:[’']s the|\s+is the|[’']s your) (?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|i hope this helps\b|let me know if you(?:[’']d| would) like (?:me to|any)\b|as an ai (?:language )?model\b)`,
   'i',
 );
+
+// `**Certainly!** Here is ...` is the same reply with the opener in bold. Without `Here` it can be
+// the answer in an FAQ, as in `**Absolutely!** We welcome beginners.`
+function withoutBoldOpener(text) {
+  return text.replace(/^(\*\*|__)([^*_]+)\1(?=\s+here\b)/i, '$2');
+}
 
 // After `Sure,` it is always a reply. Without it, the words have to end the line or lead to a colon,
 // so `Here is the commit message parser` is prose.
@@ -1184,6 +1199,9 @@ const CATCH_NAME_OPENS = /\bcatch\s*(?:\(([^)]*)\)\s*)?\{\s*$/;
 const CATCH_NAME_NO_BRACE = /\bcatch\s*(?:\(([^)]*)\)\s*)?$/;
 const NEXT_CATCH_LINE = /^\}?\s*catch\b/;
 const NEXT_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*catch\b/;
+// Dart also starts a clause with its type, as in `} on Exception {`.
+const NEXT_DART_CATCH_LINE = /^(?:\}\s*)?(?:catch\b|on\s+[A-Za-z_$])/;
+const NEXT_DART_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*(?:catch\b|on\s+[A-Za-z_$])/;
 
 // The whole name must be the tool with its product, model and version words, so `Claude Opus 4.5`
 // is a tool and `Claude Martin` is a person.
@@ -1626,12 +1644,14 @@ function isRethrowOf(line, params, ext) {
 }
 
 function anotherCatchFollows(ctx, code) {
-  if (NEXT_CATCH_SAME_LINE.test(code)) {
+  const isDart = ctx.file.extension === 'dart';
+  if ((isDart ? NEXT_DART_CATCH_SAME_LINE : NEXT_CATCH_SAME_LINE).test(code)) {
     return true;
   }
+  const nextCatch = isDart ? NEXT_DART_CATCH_LINE : NEXT_CATCH_LINE;
   const following = ctx.codeBelow?.() ?? ctx.lookahead ?? [];
   // A handler with less indent belongs to an outer `try`.
-  return following.some((line) => NEXT_CATCH_LINE.test(line.text.trim()) && indentOf(line.text) >= indentOf(ctx.text));
+  return following.some((line) => nextCatch.test(line.text.trim()) && indentOf(line.text) >= indentOf(ctx.text));
 }
 
 function commentWords(comment) {
@@ -2047,7 +2067,7 @@ export const RULES = [
     scope: 'line',
     message: 'Remove the Markdown code fence left in the source file.',
     appliesTo: (file) => isCodeFile(file) && !file.isFixture,
-    check: (ctx) => ctx.isFileBoundary && /^\s*`{3,}(?:[\w.+#-]+)?\s*$/.test(ctx.text),
+    check: (ctx) => ctx.isFileBoundary && /^\s*`{3,}(?:[\w.+#-]+)?\s*$/.test(ctx.text) && !isYamlBlockText(ctx),
   },
   {
     id: 'chat-citation',
@@ -2261,7 +2281,16 @@ export const RULES = [
     appliesTo: (file) => isMarkdownFile(file) && !file.isTest && !file.isExample,
     // check.js marks lines inside a code fence; a sample there is not the assistant talking.
     // With --stdin the fences above a diff are unknown, so the rule stays silent there.
-    check: (ctx) => ctx.fenceKnown !== false && !ctx.inFence && CHAT_REPLY.test(ctx.text.trimStart()),
+    check: (ctx) => ctx.fenceKnown !== false && !ctx.inFence && CHAT_REPLY.test(withoutBoldOpener(ctx.text.trimStart())),
+  },
+  {
+    id: 'missing-npm-script',
+    weight: MEDIUM,
+    defaultOn: true,
+    scope: 'line',
+    message: 'This npm script is not in package.json. Add it or fix the command.',
+    appliesTo: (file) => isMarkdownFile(file) && !file.isTest && !file.isFixture && !file.isExample && !isChangelogFile(file),
+    check: hasMissingNpmScript,
   },
   {
     id: 'sandbox-path',
@@ -2394,7 +2423,7 @@ export const RULES = [
     appliesTo: () => false,
     check: (ctx) => {
       const line = ctx.text.trimStart();
-      return CHAT_REPLY.test(line) || COMMIT_MESSAGE_INTRO.test(line) || SUGGESTED_COMMIT.test(line) || PR_INTRO.test(line);
+      return CHAT_REPLY.test(withoutBoldOpener(line)) || COMMIT_MESSAGE_INTRO.test(line) || SUGGESTED_COMMIT.test(line) || PR_INTRO.test(line);
     },
   },
   {

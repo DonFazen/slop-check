@@ -187,6 +187,11 @@ function skippedBinaryNote(result) {
   return [`${result.skippedBinary} ${result.skippedBinary === 1 ? 'file' : 'files'} skipped: binary or non-UTF-8 in diff.`];
 }
 
+// For the formats that have no place for these notes.
+export function skippedNotes(result) {
+  return [...skippedLargeNote(result), ...skippedBinaryNote(result)];
+}
+
 function reportNotes(result) {
   return [...baselineNote(result), ...suppressedNote(result), ...suppressedFilesNote(result), ...skippedLargeNote(result), ...skippedBinaryNote(result)];
 }
@@ -234,9 +239,17 @@ export function formatText(result, options) {
   if (options.maxScore != null && overLimit) {
     out.push(paint(`Score ${result.score} is above the limit of ${options.maxScore}.`, 'red', useColor));
   }
+  if (options.findingsLimitHit) {
+    out.push(paint(`${findingsAre(options.counted)} above the limit of ${options.maxFindings}.`, 'red', useColor));
+  }
   out.push(...formatUnusedIgnores(result));
   out.push('');
   return out.join('\n');
+}
+
+// The start of the sentence for a failed `maxFindings`.
+export function findingsAre(count) {
+  return count === 1 ? '1 finding is' : `${count} findings are`;
 }
 
 function appendFindings(out, findings, useColor) {
@@ -273,7 +286,7 @@ function appendFindings(out, findings, useColor) {
 }
 
 // GitHub shows 10 annotations per level per step. Two errors are kept free, because the Action
-// also prints one for max-score and one for fail-on.
+// also prints one for max-score and max-findings and one for fail-on.
 const ANNOTATION_LIMITS = { high: 8, medium: 10, low: 10 };
 const ANNOTATION_COMMANDS = { high: 'error', medium: 'warning', low: 'notice' };
 
@@ -509,12 +522,14 @@ export function formatJunit(result) {
 // The public fields of a result, for `--json` and the Node API.
 export function jsonFields(result, options = {}) {
   const maxScore = options.maxScore ?? null;
+  const maxFindings = options.maxFindings ?? null;
   const failOn = options.failOn ?? null;
   const passed = options.passed ?? (maxScore === null || result.score <= maxScore);
   const fields = {
     score: result.score,
     label: result.label,
     maxScore,
+    maxFindings,
     failOn,
     passed,
     base: result.base,
@@ -692,8 +707,9 @@ function renderMarkdown(result, text, options, fence) {
   if (options.checked) lines.push(options.checked, '');
   const failed = [];
   if (options.scoreLimitHit) failed.push(`\`max-score ${options.maxScore}\``);
+  if (options.findingsLimitHit) failed.push(`\`max-findings ${options.maxFindings}\``);
   if (options.failOnHit) failed.push(`\`fail-on ${options.failOn}\``);
-  if (failed.length) lines.push(`Failed ${failed.join(' and ')}.`, '');
+  if (failed.length) lines.push(`Failed ${failed.join(', ').replace(/, (?=[^,]*$)/, ' and ')}.`, '');
   if (options.configChanged) lines.push('This pull request changes the slop-check config.', '');
   if (fence) {
     lines.push(`${fence}text`, text.trimEnd(), fence, '');
