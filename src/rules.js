@@ -1190,6 +1190,9 @@ const CATCH_NAME_OPENS = /\bcatch\s*(?:\(([^)]*)\)\s*)?\{\s*$/;
 const CATCH_NAME_NO_BRACE = /\bcatch\s*(?:\(([^)]*)\)\s*)?$/;
 const NEXT_CATCH_LINE = /^\}?\s*catch\b/;
 const NEXT_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*catch\b/;
+// Dart also starts a clause with its type, as in `} on Exception {`.
+const NEXT_DART_CATCH_LINE = /^(?:\}\s*)?(?:catch\b|on\s+[A-Za-z_$])/;
+const NEXT_DART_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*(?:catch\b|on\s+[A-Za-z_$])/;
 
 // The whole name must be the tool with its product, model and version words, so `Claude Opus 4.5`
 // is a tool and `Claude Martin` is a person.
@@ -1632,12 +1635,14 @@ function isRethrowOf(line, params, ext) {
 }
 
 function anotherCatchFollows(ctx, code) {
-  if (NEXT_CATCH_SAME_LINE.test(code)) {
+  const isDart = ctx.file.extension === 'dart';
+  if ((isDart ? NEXT_DART_CATCH_SAME_LINE : NEXT_CATCH_SAME_LINE).test(code)) {
     return true;
   }
+  const nextCatch = isDart ? NEXT_DART_CATCH_LINE : NEXT_CATCH_LINE;
   const following = ctx.codeBelow?.() ?? ctx.lookahead ?? [];
   // A handler with less indent belongs to an outer `try`.
-  return following.some((line) => NEXT_CATCH_LINE.test(line.text.trim()) && indentOf(line.text) >= indentOf(ctx.text));
+  return following.some((line) => nextCatch.test(line.text.trim()) && indentOf(line.text) >= indentOf(ctx.text));
 }
 
 function commentWords(comment) {

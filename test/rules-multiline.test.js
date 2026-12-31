@@ -417,6 +417,20 @@ describe('catch-rethrow', () => {
     assert.ok(!ruleIds('a.cs', lines('} catch (OperationCanceledException) { throw; }', 'catch (Exception e)')).includes('catch-rethrow'));
     assert.ok(!ruleIds('a.cs', lines('} catch (OperationCanceledException) { throw; } catch (Exception e) { Log(e); }')).includes('catch-rethrow'));
   });
+  test('leaves a Dart rethrow alone when a later clause names a type (#900)', () => {
+    const flagged = (...text) => ruleIds('a.dart', lines(...text)).includes('catch-rethrow');
+    const rethrown = ['try {', '  run();', '} on FormatException catch (e) {', '  throw e;'];
+    for (const next of ['} on Exception catch (e) {', '} on Exception {', '} on http.ClientException catch (e) {', '} catch (e) {']) {
+      assert.ok(!flagged(...rethrown, next, '  log(1);', '}'), next);
+    }
+    assert.ok(!flagged(...rethrown, '}', 'on Exception catch (e) {', '  log(e);', '}'));
+    assert.ok(!flagged('} on FormatException catch (e) { throw e; } on Exception { log(1); }'));
+    assert.ok(flagged(...rethrown, '}'));
+    assert.ok(flagged(...rethrown, '}', 'once(e);'));
+    assert.ok(flagged('  } on FormatException catch (e) {', '    throw e;', '  }', '} on Exception catch (e) {'));
+    // Only Dart has this clause.
+    assert.ok(ruleIds('a.js', lines('} catch (e) {', '  throw e;', '}', 'on ready')).includes('catch-rethrow'));
+  });
 });
 
 describe('restating-comment', () => {
