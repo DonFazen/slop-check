@@ -248,6 +248,9 @@ describe('chat-citation', () => {
       'see fileciteturn1view0 and navlistturn2file1',
       'Two sources in one marker citeturn0search1turn0search2.',
       'oaicite',
+      'Node 20 is supported【4:0†source】.',
+      'Fast [oai_citation:0‡nodejs.org](https://nodejs.org).',
+      'See iturn0image0turn0image1.',
     ]) {
       assertFlags('chat-citation', 'src/a.js', line);
       assertFlags('chat-citation', 'README.md', line);
@@ -256,7 +259,7 @@ describe('chat-citation', () => {
   });
 
   test('leaves ordinary words, tests, fixtures and HTML page text alone', () => {
-    for (const line of ['turn2', 'return0', 'return0news1', 'reciteturn0search1', 'turn0search']) {
+    for (const line of ['turn2', 'return0', 'return0news1', 'reciteturn0search1', 'turn0search', 'return0image1', '【注】', '【4:0】', 'oai_citations']) {
       assertClean('chat-citation', 'src/a.js', line);
     }
     assertClean('chat-citation', 'test/a.js', ':contentReference[oaicite:2]');

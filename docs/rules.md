@@ -255,9 +255,9 @@ High. On by default. Skips test files and fixtures. Reads code, Markdown, text f
 
 Catches citation markers copied from a chat window:
 
-- `:contentReference[oaicite:`, and `oaicite` as a word of its own;
-- `【4†source】`: the bracket, a number, then the dagger;
-- `turn0search3`, `turn1view0`, `turn2file1` (including glued prefixes `cite`, `filecite` and `navlist`, such as `citeturn0search1`): the optional prefix, the word `turn`, a number, one of `search`, `view`, `news` or `file`, a number.
+- `:contentReference[oaicite:`, and `oaicite` or `oai_citation` as a word of its own;
+- `【4†source】` and `【4:0†source】`: the bracket, one number or two with a colon between them, then the dagger;
+- `turn0search3`, `turn1view0`, `turn2file1` (including glued prefixes `cite`, `filecite`, `navlist` and `i`, such as `citeturn0search1` and `iturn0image0`): the optional prefix, the word `turn`, a number, one of `search`, `view`, `news`, `file` or `image`, a number.
 
 Why: these markers mean nothing outside the chat, no person types them, and they are easy to miss in a long README.
 

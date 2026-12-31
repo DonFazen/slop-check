@@ -116,9 +116,9 @@ const EDIT_MARKER = /^(?:(?:<{7}|>{7}) \w|\*\*\* (?:Begin Patch|End Patch)(?:\s|
 
 // Citation markers copied from a chat window. They mean nothing outside the chat.
 const CHAT_CITATIONS = [
-  /\boaicite\b/i,
-  /【\d+†/,
-  /\b(?:filecite|navlist|cite)?(?:turn\d+(?:search|view|news|file)\d+)+\b/i,
+  /\boai(?:cite|_citation)\b/i,
+  /【\d+(?::\d+)?†/,
+  /\b(?:filecite|navlist|cite|i)?(?:turn\d+(?:search|view|news|file|image)\d+)+\b/i,
 ];
 
 // Model control tags and special tokens left behind when an agent writes output directly to a file.
