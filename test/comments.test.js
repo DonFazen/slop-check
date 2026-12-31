@@ -1135,6 +1135,58 @@ test('restating JSX comments are checked as standalone comment lines (#696)', ()
   }
 });
 
+function historyLines(texts) {
+  const lines = texts.map((text, index) => ({ number: index + 1, text }));
+  return checkFile({ path: 'a.js', lines }, new Set(['change-history-comment'])).map((f) => f.line);
+}
+
+test('flags an edit right after a bare block comment opener (#884)', () => {
+  assert.deepEqual(historyLines([
+    '/**',
+    ' * Updated to use the new cache API.',
+    ' */',
+    'export function get() {}',
+    '',
+    '// Updated to use the new cache API.',
+    'export function put() {}',
+  ]), [2, 6]);
+});
+
+test('reads the first line after an indented plain block opener (#884)', () => {
+  assert.deepEqual(historyLines(['  /*  ', '  Removed unused imports.', '  */']), [2]);
+});
+
+test('keeps skipping comment continuations after prose or a blank comment line (#884)', () => {
+  assert.deepEqual(historyLines(['/**', ' * The cache is', ' * updated to match the server.', ' */']), []);
+  assert.deepEqual(historyLines(['/* The cache is', ' * updated to match the server.', ' */']), []);
+  assert.deepEqual(historyLines(['/** The cache is', ' * updated to match the server.', ' */']), []);
+  assert.deepEqual(historyLines(['// The cache is', '// updated to match the server.']), []);
+  assert.deepEqual(historyLines(['/**', ' *', ' * Updated to use the new API.', ' */']), []);
+});
+
+test('uses the same edit phrases in line comments and at the start of a block (#884)', () => {
+  for (const text of [
+    'Updated the current record.',
+    'Updated the current user record.',
+    'Updated the current record to use the new API.',
+  ]) {
+    assert.deepEqual(historyLines(['// ' + text]), [1]);
+    for (const opener of ['/**', '/*']) {
+      assert.deepEqual(historyLines([opener, ' * ' + text, ' */']), [2]);
+    }
+  }
+  assert.deepEqual(historyLines(['/**', ' * Updated mapping table lives in the cache.', ' */']), []);
+});
+
+test('flags a wrapped edit whether or not the diff includes the opener (#884)', () => {
+  const texts = ['/**', ' * Updated the current record', ' * to use the new API.', ' */'];
+  const sourceLines = texts.map((text, index) => ({ number: index + 1, text }));
+  const file = { path: 'a.js', sourceLines, lines: [sourceLines[1]] };
+  const findings = checkFile(file, new Set(['change-history-comment']));
+  assert.deepEqual(findings.map((f) => f.line), [2]);
+  assert.deepEqual(historyLines(texts), [2]);
+});
+
 test('reads Lua --[[ ]] / --[==[ ]==] and Haskell {- -} block comments (#727)', () => {
   const check = (path, lines) => checkFile(
     { path, lines: lines.map((text, index) => ({ number: index + 1, text })) },
