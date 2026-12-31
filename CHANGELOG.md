@@ -8,7 +8,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Fixed
 
 - `.js` files read JSX text the way `.jsx` and `.tsx` files do, so an apostrophe or a backtick in text no longer
-  hides the comment on that line or below it (#896).
+  hides the comment on that line or below it (#896)
+  ([#1071](https://github.com/tisankanj/slop-check/pull/1071), [@jay23606](https://github.com/jay23606)).
 
 ## [1.12.0] - 2026-12-31
 
