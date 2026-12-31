@@ -122,6 +122,42 @@ const CHAT_CITATIONS = [
   /\b(?:filecite|navlist|cite|i)?(?:turn\d+(?:search|view|news|file|image)\d+)+\b/i,
 ];
 
+function inMarkdownExample(ctx) {
+  return (ctx.inFence || ctx.fenceKnown === false) && isMarkdownFile(ctx.file);
+}
+
+function chatText(ctx) {
+  if (inMarkdownExample(ctx)) return '';
+  // The page text of an HTML file is content, so only its comments are read.
+  return ctx.isMarkup ? ctx.comment ?? '' : ctx.text;
+}
+
+function chatProse(ctx, text = chatText(ctx)) {
+  if (ctx.file.style !== 'text' || ctx.isDoc || !text.includes('`')) return text;
+
+  // Only equal runs of backticks pair. Remember the last of each length so an
+  // unmatched opener neither hides the rest of the line nor makes us rescan it.
+  const runs = [...text.matchAll(/`+/g)];
+  const last = new Map(runs.map((run) => [run[0], run.index]));
+  let open = null;
+  let start = 0;
+  let prose = '';
+  for (const run of runs) {
+    const ticks = run[0];
+    if (open === ticks) {
+      start = run.index + ticks.length;
+      open = null;
+    } else if (open === null && run.index < last.get(ticks)) {
+      let before = run.index;
+      while (text[before - 1] === '\\') before -= 1;
+      if ((run.index - before) % 2 === 1) continue;
+      prose += text.slice(start, run.index) + ' ';
+      open = ticks;
+    }
+  }
+  return prose + text.slice(start);
+}
+
 // Model control tags and special tokens left behind when an agent writes output directly to a file.
 const THINKING_TAG = /^<\/?thinking>$/;
 const MODEL_CONTROL_TAG = /^(?:<\/?thinking>|<antArtifact(?:\s[^<>]*)?>|<\/antArtifact>|<\/function_calls>|<\|(?:im_start|im_end|endoftext|eot_id)\|>)$/;
@@ -135,7 +171,7 @@ function isModelControlTag(ctx) {
   if (ctx.isMarkup || ctx.isCommentLine || ctx.isDocstring || ctx.isDoc || ctx.startsInString || ctx.isStringLine) {
     return false;
   }
-  if (isMarkdownFile(ctx.file) && (ctx.fenceKnown === false || ctx.inFence)) {
+  if (inMarkdownExample(ctx)) {
     return false;
   }
   const trimmed = ctx.text.trim();
@@ -211,11 +247,13 @@ function hasQuotedSandboxPath(text) {
   return false;
 }
 
-function hasSandboxPath(text) {
+function hasSandboxPath(ctx) {
+  const text = chatText(ctx);
   if (!text.includes('/mnt/')) {
     return false;
   }
-  return SANDBOX_LINK.test(text) || hasQuotedSandboxPath(text);
+  // Backticks can quote a file path even when a link in inline code is just an example.
+  return SANDBOX_LINK.test(chatProse(ctx, text)) || hasQuotedSandboxPath(text);
 }
 
 // Absolute paths into one person's home folder fail on other machines and expose a user name.
@@ -2076,8 +2114,7 @@ export const RULES = [
     scope: 'line',
     message: 'Citation marker pasted from a chat.',
     appliesTo: (file) => !file.isTest && !file.isFixture,
-    // The page text of an HTML file is content, so only its comments are read.
-    check: (ctx) => matchesAny(ctx.isMarkup ? ctx.comment ?? '' : ctx.text, CHAT_CITATIONS),
+    check: (ctx) => matchesAny(chatProse(ctx), CHAT_CITATIONS),
   },
   {
     id: 'chat-tracking-link',
@@ -2086,7 +2123,7 @@ export const RULES = [
     scope: 'line',
     message: 'Remove the chat tool tracking tag from the link.',
     appliesTo: (file) => !file.isTest && !file.isFixture,
-    check: (ctx) => CHAT_TRACKING_TAG.test(ctx.isMarkup ? ctx.comment ?? '' : ctx.text),
+    check: (ctx) => CHAT_TRACKING_TAG.test(chatProse(ctx)),
   },
   {
     id: 'model-control-tag',
@@ -2299,8 +2336,7 @@ export const RULES = [
     scope: 'line',
     message: 'Link or path into a chat sandbox.',
     appliesTo: (file) => !file.isTest && !file.isFixture,
-    // The page text of an HTML file is content, so only its comments are read.
-    check: (ctx) => hasSandboxPath(ctx.isMarkup ? ctx.comment ?? '' : ctx.text),
+    check: hasSandboxPath,
   },
   {
     id: 'home-path',

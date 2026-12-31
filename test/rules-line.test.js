@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RULES } from '../src/rules.js';
-import { checkFile } from '../src/check.js';
+import { checkFile, checkPullRequestText } from '../src/check.js';
 
 const EM_DASH = String.fromCharCode(0x2014);
 const DEFAULT_RULES = new Set(RULES.filter((rule) => rule.defaultOn).map((rule) => rule.id));
@@ -234,6 +234,57 @@ describe('edit-marker', () => {
     assertClean('edit-marker', 'README.md', '<<<<<<< SEARCH');
     assertClean('edit-marker', 'src/a.html', '<<<<<<< SEARCH');
     assertClean('edit-marker', 'src/a.vue', '<<<<<<< SEARCH');
+  });
+});
+
+describe('chat markers quoted as code (#914)', () => {
+  for (const [rule, marker, bare] of [
+    ['chat-citation', ':contentReference[oaicite:0]', 'Done citeturn0search1'],
+    ['chat-tracking-link', '?x=1&utm_source=chatgpt.com', '[guide](https://example.org/?utm_source=openai)'],
+    ['sandbox-path', 'sandbox:/mnt/data/a.csv', '[report](sandbox:/mnt/data/report.csv)'],
+  ]) {
+    test(rule + ' skips inline examples but still reads the surrounding text and code files', () => {
+      const example = 'Remove `' + marker + '` from answers.';
+      for (const path of ['README.md', 'notes.txt']) {
+        assertClean(rule, path, example);
+        assertClean(rule, path, 'Example: ``a ` ' + marker + '``.');
+        assertFlags(rule, path, example + ' ' + bare);
+        assertFlags(rule, path, 'Missing closing `' + marker);
+        assertFlags(rule, path, 'Escaped \\`' + marker + '`');
+      }
+      assertFlags(rule, 'src/a.js', 'const value = `' + marker + '`;');
+      assert.deepEqual(checkPullRequestText(example, new Set([rule]), 'pull request description'), []);
+    });
+
+    test(rule + ' skips fenced examples when a Markdown diff omits the delimiters', () => {
+      const markerLines = ['```text', bare, '```', bare].map((text, i) => ({ number: i + 1, text }));
+      const file = { path: 'guide.mdx', lines: [markerLines[1], markerLines[3]], markerLines, fenceKnown: true };
+      assert.deepEqual(checkFile(file, new Set([rule])).map((finding) => finding.line), [4]);
+      assert.deepEqual(checkFile({ path: 'guide.md', lines: file.lines, fenceKnown: false }, new Set([rule])), []);
+    });
+  }
+
+  test('sandbox paths in backticks still count outside Markdown fences', () => {
+    const path = '`/mnt/data/report.csv`';
+    assertClean('sandbox-path', 'notes.md', '`sandbox:/mnt/data/report.csv`');
+    assertFlags('sandbox-path', 'notes.md', '`sandbox:/mnt/data/report.csv` and ' + path);
+    assert.deepEqual(ruleIds('notes.md', ['~~~', path, '~~~']), []);
+  });
+
+  test('quoted citation formats and computer links follow the same rules', () => {
+    const citations = '`【4:0†source】`, `oai_citation` and `iturn0image0`';
+    const link = 'computer:///mnt/user-data/outputs/report.docx';
+    assertClean('chat-citation', 'notes.md', citations);
+    assertClean('sandbox-path', 'notes.md', 'Example: `' + link + '`');
+    assertFlags('sandbox-path', 'notes.md', '`' + link + '` and [report](' + link + ')');
+    assert.deepEqual(ruleIds('notes.md', ['~~~', 'iturn0image0', link, '~~~']), []);
+  });
+
+  test('a quote in a pull request does not hide a later citation', () => {
+    const rules = new Set(['chat-citation']);
+    const text = 'Strip `citeturn0search1` markers.';
+    assert.deepEqual(checkPullRequestText(text, rules, 'pull request description'), []);
+    assert.equal(checkPullRequestText(text + ' Done citeturn0search1', rules, 'pull request description').length, 1);
   });
 });
 
