@@ -520,12 +520,13 @@ const DEBUG_PYTHON_PRINT = new RegExp(
   'i',
 );
 
-// Both take arguments, as in `ipdb.set_trace(context=5)`.
-const PYTHON_DEBUGGER_CALL = /\b(?:ipdb|pudb)\.set_trace\(/;
+// They take arguments, as in `ipdb.set_trace(context=5)`.
+const PYTHON_DEBUGGER_CALL = /\b(?:ipdb|pudb|wdb)\.set_trace\(/;
 
 const DEBUG_OUTPUT_CODE_ONLY = {
   js: [/^\s*debugger\s*;?\s*$/, /\bconsole\.debug\(/],
-  py: [/(?<!\bdef\s+)(?<![\w.])(?:builtins\.)?breakpoint\(\)/, /\bpdb\.set_trace\(\)/],
+  py: [/(?<!\bdef\s+)(?<![\w.])(?:builtins\.)?breakpoint\(\)/, /\bpdb\.set_trace\(\)/,
+    /\bIPython\.embed\(/, /\bdebugpy\.breakpoint\(/],
 };
 // Other files, such as the script in an HTML page, have no reader for these calls yet.
 const DEBUG_OUTPUT_RAW = [...DEBUG_OUTPUT_CODE_ONLY.js, /\bbreakpoint\(\)/, /\bpdb\.set_trace\(\)/];
@@ -2179,7 +2180,7 @@ export const RULES = [
     weight: MEDIUM,
     defaultOn: true,
     scope: 'line',
-    needsCode: /\bdebugger\b|\bbreakpoint\(|\bset_trace\(|\bconsole\.debug\(/,
+    needsCode: /\bdebugger\b|\bbreakpoint\(|\bset_trace\(|\bIPython\.embed\(|\bconsole\.debug\(/,
     message: 'Debug output left behind.',
     // An example prints to show its output, so its `console.log` is the point (#73).
     appliesTo: (file) => hasCatchAndDebugRules(file) && !file.isTest && !file.isExample && !isScriptFile(file),
