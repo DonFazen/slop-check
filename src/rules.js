@@ -594,7 +594,7 @@ const SWIFTLINT_DISABLE_ALL = /^swiftlint:disable(?::(?:next|this|previous))?\s+
 // The blanket lint may sit anywhere in the list. A list with a `reason = "..."` does not match.
 const RUST_ALLOW_ALL = /^\s*#!?\s*\[\s*allow\s*\((?=(?:[^)]*,)?\s*(?:warnings|clippy::all)\s*[,)])[\w:\s,]*\)\s*\]/;
 const PYTHON_DIRECTIVES = [
-  /^type:\s*ignore(?:\s*\[[\w,\s-]+\])?$/,
+  /^(?:type|pyright|ty):\s*ignore(?:\s*\[[\w,\s-]+\])?$/,
   /^noqa(?:\s*:\s*(?:[a-z]+\d+(?:[,\s]+[a-z]+\d+)*)?)?$/i,
   /^pylint:\s*(?:disable(?:-next)?\s*=\s*[\w-]+(?:\s*,\s*[\w-]+)*|skip-file)$/i,
 ];
@@ -2250,7 +2250,7 @@ export const RULES = [
     appliesTo: (file) => !file.isTest && (TYPESCRIPT_EXTENSIONS.includes(file.extension) || file.extension === 'py' || file.extension === 'vue' || file.extension === 'svelte' || file.extension === 'astro'),
     check: (ctx) => {
       if (ctx.file.extension === 'py') {
-        return hasPythonSuppression(ctx, /^type:\s*ignore$/);
+        return hasPythonSuppression(ctx, /^(?:type|pyright|ty):\s*ignore$/);
       }
       if ((ctx.file.extension === 'vue' || ctx.file.extension === 'svelte' || ctx.file.extension === 'astro') && !TYPESCRIPT_EXTENSIONS.includes(ctx.blockExtension)) {
         return false;
