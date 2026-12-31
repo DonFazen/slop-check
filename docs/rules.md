@@ -896,7 +896,9 @@ left alone. The report does not print the fallback. `TOKEN_TTL` and `PASSWORD_MI
 Empty strings, `null` and `undefined` are not flagged, because the app can check for them.
 Destructuring defaults from `process.env` (`const { JWT_SECRET = 'dev' } = process.env`)
 and `Bun.env`, `Deno.env.get('JWT_SECRET')`, `import.meta.env.JWT_SECRET` (not the public
-`VITE_` and `PUBLIC_` names),
+`VITE_` and `PUBLIC_` names, and in `process.env` not the `NEXT_PUBLIC_`, `REACT_APP_`,
+`EXPO_PUBLIC_` and `NUXT_PUBLIC_` names that Next.js, Create React App, Expo and Nuxt put
+in the client bundle),
 TypeScript casts (`(process.env.JWT_SECRET as string) || 'dev'`),
 Python `or 'x'`, bytes defaults (`os.getenv('SECRET_KEY', b'x')`), and `django-environ` /
 `python-decouple` calls with `default=` (`env('SECRET_KEY', default='x')`,
