@@ -93,6 +93,7 @@ test('check() throws SlopCheckError for a broken config, a wrong option and a Gi
     [{ base: 'nope' }, /unknown base "nope"/],
     [{ mode: 'staged', base: 'main' }, /base only works/],
     [{ base: 1 }, /base must be a string/],
+    [{ base: '' }, /base is empty/],
     [{ cwd: 5 }, /cwd must be a string/],
     [{ paths: 'src' }, /paths must be a list/],
     [{ mode: 'stdin' }, /needs diffText/],

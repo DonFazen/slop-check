@@ -2080,6 +2080,16 @@ test('--rule rejects unknown rule ids and --update-baseline with exit 2 (#381)',
   assert.equal(run(dir, ['--all', '--report-unused-ignores', '--rule', 'empty-catch']).code, 2);
 });
 
+test('an empty base exits 2 instead of checking against another base (#885)', (t) => {
+  const dir = makeDirtyBranch(t);
+  const empty = run(dir, ['', '--max-score', '0']);
+  assert.equal(empty.code, 2);
+  assert.equal(empty.stdout, '');
+  assert.equal(empty.stderr, 'slop-check: the base is empty. Pass a branch, or leave it out.\n');
+  assert.equal(run(dir, ['main', '--max-score', '0']).code, 1);
+  assert.equal(run(dir, ['--max-score', '0']).code, 1);
+});
+
 test('--skip-rule turns off named rules, overrides config and overrides, and rejects invalid uses (#664)', (t) => {
   const dir = makeRepo(t);
   writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({

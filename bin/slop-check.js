@@ -511,6 +511,9 @@ function main() {
     throw new SlopCheckError(withPathHint('a base only works without --staged or --all', positionals));
   } else if (positionals.length > 1) {
     throw new SlopCheckError(withPathHint('give at most one base. Run slop-check --help.', positionals));
+  } else if (positionals[0] === '') {
+    // `slop-check "$BASE"` with an unset variable would otherwise check against another base.
+    throw new SlopCheckError('the base is empty. Pass a branch, or leave it out.');
   } else if (positionals.length === 1) {
     try {
       parseRange(positionals[0]);
