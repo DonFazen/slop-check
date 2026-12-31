@@ -5,6 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+- `change-history-comment` now catches edit notes on the line after a bare `/**` or `/*`.
+
 ## [1.12.0] - 2026-12-31
 
 ### Added

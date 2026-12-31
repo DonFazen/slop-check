@@ -1446,7 +1446,24 @@ function codeBeforeComment(text, marker) {
   return index === -1 ? text : text.slice(0, index);
 }
 
-function isHistoryComment(comment) {
+function isHistoryComment(ctx) {
+  const { comment } = ctx;
+  // A docstring may record API history on purpose, such as the text under a
+  // Sphinx `.. versionchanged::` line.
+  if (comment === null || ctx.isDocstring) {
+    return false;
+  }
+  if (ctx.previousIsComment) {
+    // A bare opener has no sentence for this line to continue.
+    const opener = ctx.previous?.text.trim();
+    if (opener !== '/**' && opener !== '/*') {
+      return false;
+    }
+    // A short summary like "Updated the current record." can describe the result.
+    if (/^updated\s+the\s+current\s+[\w-]+\.?$/i.test(comment)) {
+      return false;
+    }
+  }
   // A URL directly after "from" credits the source of the code. From one URL to another is an edit.
   if (/^(?:modified|changed|replaced)\s+from:?\s+<?https?:\/\/[^\s/]\S*(?!\S)(?!\s+to\s+<?https?:)/i.test(comment)) {
     return false;
@@ -2320,9 +2337,7 @@ export const RULES = [
     scope: 'line',
     message: 'Comments describe the code, not your edit. Put history in the commit.',
     appliesTo: isCodeFile,
-    // A docstring may record API history on purpose, such as the text under a
-    // Sphinx `.. versionchanged::` line.
-    check: (ctx) => ctx.comment !== null && !ctx.isDocstring && !ctx.previousIsComment && isHistoryComment(ctx.comment),
+    check: isHistoryComment,
   },
   {
     id: 'pointer-comment',
