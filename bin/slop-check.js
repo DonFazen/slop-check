@@ -22,6 +22,7 @@ Checks the lines your branch added for leftovers of unreviewed AI output.
 
 Options:
   --staged                 check staged changes only
+  --pre-push               check the refs supplied by the pre-commit pre-push hook
   --ignore-whitespace      ignore whitespace-only edits in git diffs
   --commit-msg <file>      check a commit message file (for a commit-msg hook)
   --all                    check every tracked file
@@ -64,6 +65,7 @@ Options:
 
 const OPTIONS = {
   staged: { type: 'boolean' },
+  'pre-push': { type: 'boolean' },
   'ignore-whitespace': { type: 'boolean' },
   'commit-msg': { type: 'boolean' },
   all: { type: 'boolean' },
@@ -398,6 +400,23 @@ function main() {
     if (flags['strict-config'] && config.errors.length + config.warnings.length > 0) return 2;
     process.stdout.write(explainRule(flags.explain, config));
     return 0;
+  }
+  if (flags['pre-push']) {
+    if (positionals.length || flags.staged || flags.all || flags['commit-msg'] || flags.stdin || flags['stdin-filename'] !== undefined) {
+      throw new SlopCheckError('--pre-push cannot be used with a base or another input mode');
+    }
+    const from = process.env.PRE_COMMIT_FROM_REF;
+    const to = process.env.PRE_COMMIT_TO_REF;
+    if (from && to) {
+      positionals.push(`${from}..${to}`);
+    } else if (from || to) {
+      throw new SlopCheckError('--pre-push needs both PRE_COMMIT_FROM_REF and PRE_COMMIT_TO_REF, or neither');
+    } else {
+      // pre-commit supplies no refs when the push includes the root commit.
+      flags.all = true;
+      // Whole files have no old side to compare, and the option must not block the first push.
+      flags['ignore-whitespace'] = false;
+    }
   }
   if (flags.stdin && (flags.staged || flags.all)) {
     throw new SlopCheckError('--stdin cannot be used with --staged or --all');

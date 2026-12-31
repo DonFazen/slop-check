@@ -16,6 +16,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   ([#1074](https://github.com/tisankanj/slop-check/pull/1074), [@monchorox](https://github.com/monchorox)).
 - New Action input `ignore-whitespace`: with `true`, old findings on lines that were only reindented are not reported
   ([#1076](https://github.com/tisankanj/slop-check/pull/1076), [@GodBoii](https://github.com/GodBoii)).
+- A `slop-check-pre-push` hook checks the pushed range, including its commit messages, instead of the staging area.
+  If pre-commit supplies no refs, it checks all tracked files
+  ([#1077](https://github.com/tisankanj/slop-check/pull/1077), [@GodBoii](https://github.com/GodBoii)).
 
 ### Fixed
 

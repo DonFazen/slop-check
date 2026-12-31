@@ -11,3 +11,12 @@
   entry: slop-check --commit-msg
   language: node
   stages: [commit-msg]
+
+- id: slop-check-pre-push
+  name: slop-check pushed commits
+  description: Check files and commit messages in the pushed range.
+  entry: slop-check --pre-push
+  language: node
+  stages: [pre-push]
+  pass_filenames: false
+  always_run: true

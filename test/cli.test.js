@@ -32,7 +32,7 @@ test('--version prints the package version', () => {
 test('--help lists every flag', () => {
   const { stdout, code } = run(tmpdir(), ['--help']);
   assert.equal(code, 0);
-  for (const flag of ['--staged', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--prune-baseline', '--report-unused-ignores', '--fail-on-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--strict-config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
+  for (const flag of ['--staged', '--pre-push', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--prune-baseline', '--report-unused-ignores', '--fail-on-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--strict-config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
     assert.ok(stdout.includes(flag), flag);
   }
 });
@@ -1328,6 +1328,59 @@ test('.pre-commit-hooks.yaml defines a commit-msg hook whose entry works with ar
   const result = run(dir, ['--commit-msg', '--max-score', '0', msgFile]);
   assert.equal(result.code, 1);
   assert.match(result.stdout, /buzzword/);
+});
+
+test('the pre-push hook checks pushed files and commit messages with nothing staged', (t) => {
+  const hooks = readFileSync(new URL('../.pre-commit-hooks.yaml', import.meta.url), 'utf8');
+  const hook = hooks.split(/^- id: /m).find((part) => part.startsWith('slop-check-pre-push\n'));
+  assert.ok(hook);
+  assert.match(hook, /^  stages: \[pre-push\]$/m);
+  assert.match(hook, /^  pass_filenames: false$/m);
+  assert.match(hook, /^  always_run: true$/m);
+  const args = /^  entry: slop-check (.+)$/m.exec(hook)[1].split(' ');
+  const dir = makeRepo(t);
+  const base = git(dir, 'rev-parse', 'HEAD').trim();
+  git(dir, 'checkout', '-qb', 'topic');
+  commitFile(dir, 'pushed.js', 'debugger;\n');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'feat: elevate your workflow');
+  const head = git(dir, 'rev-parse', 'HEAD').trim();
+  // Pushing a different local branch must not inspect the checked-out files.
+  git(dir, 'checkout', '-q', 'main');
+  commitFile(dir, 'other.js', 'debugger;\n');
+  assert.equal(JSON.parse(run(dir, ['--staged', '--json']).stdout).findings.length, 0);
+  const env = { PRE_COMMIT_FROM_REF: base, PRE_COMMIT_TO_REF: head };
+  const result = run(dir, [...args, '--max-score', '0', '--json'], env);
+  assert.equal(result.code, 1, result.stderr);
+  assert.deepEqual(result, run(dir, [`${base}..${head}`, '--max-score', '0', '--json']));
+  const { findings } = JSON.parse(result.stdout);
+  assert.ok(findings.some((f) => f.file === 'pushed.js' && f.rule === 'debug-leftover'));
+  assert.ok(findings.some((f) => f.rule === 'buzzword'));
+  assert.ok(!findings.some((f) => f.file === 'other.js'));
+});
+
+test('--pre-push without refs checks all tracked files, like an initial push', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'pushed.js', 'debugger;\n');
+  const env = { PRE_COMMIT_FROM_REF: undefined, PRE_COMMIT_TO_REF: undefined };
+  const result = run(dir, ['--pre-push', '--json', '--max-score', '0'], env);
+  assert.equal(result.code, 1, result.stderr);
+  assert.deepEqual(result, run(dir, ['--all', '--json', '--max-score', '0']));
+  // The same hook arguments must work for the first push and for later ones.
+  assert.deepEqual(run(dir, ['--pre-push', '--ignore-whitespace', '--json', '--max-score', '0'], env), result);
+});
+
+test('--pre-push rejects incomplete refs and conflicting input modes', (t) => {
+  const dir = makeRepo(t);
+  for (const [from, to] of [['HEAD', undefined], [undefined, 'HEAD']]) {
+    const result = run(dir, ['--pre-push'], { PRE_COMMIT_FROM_REF: from, PRE_COMMIT_TO_REF: to });
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /PRE_COMMIT_FROM_REF and PRE_COMMIT_TO_REF/);
+  }
+  for (const args of [['main'], ['--staged'], ['--all'], ['--commit-msg', 'COMMIT_EDITMSG'], ['--stdin'], ['--stdin-filename', 'a.js']]) {
+    const result = run(dir, ['--pre-push', ...args]);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /--pre-push cannot be used with/);
+  }
 });
 
 test('--path keeps only the files under that folder', (t) => {
