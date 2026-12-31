@@ -7,6 +7,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- A custom rule can say why the team has it: `help` (plain text) and `url` (an `https` link) show in `--explain`,
+  `--list-rules --json` and SARIF
+  ([#1057](https://github.com/tisankanj/slop-check/pull/1057), [@DonFazen](https://github.com/DonFazen)).
 - `debug-leftover` flags `IPython.embed()`, `wdb.set_trace()` and `debugpy.breakpoint()` in Python, so a score can go
   up ([#1054](https://github.com/tisankanj/slop-check/pull/1054), [@cxi09l](https://github.com/cxi09l)).
 - The built-in ignore list also skips `*.min.css`, `*.min.mjs`, `*.min.cjs` and `*-min.js`, so one long minified
