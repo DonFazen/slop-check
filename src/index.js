@@ -10,7 +10,7 @@ import { emptyRangeMessage, runCheck } from './run.js';
 
 const MODES = ['branch', 'staged', 'all', 'stdin'];
 const LISTS = ['paths', 'ignore', 'rules', 'skipRules'];
-const OPTIONS = ['cwd', 'mode', 'base', 'diffText', 'config', ...LISTS, 'maxScore', 'maxFindings', 'failOn'];
+const OPTIONS = ['cwd', 'mode', 'base', 'diffText', 'config', ...LISTS, 'maxScore', 'maxFindings', 'maxWarnings', 'failOn'];
 
 function validate(options) {
   if (options === null || typeof options !== 'object') {
@@ -83,7 +83,7 @@ function limitsFor(options, config) {
   return {
     maxScore: options.maxScore === undefined ? config.maxScore : requireMaxScore(options.maxScore, 'maxScore'),
     maxFindings: options.maxFindings === undefined ? config.maxFindings : requireMaxCount(options.maxFindings, 'maxFindings'),
-    maxWarnings: config.maxWarnings,
+    maxWarnings: options.maxWarnings === undefined ? config.maxWarnings : requireMaxCount(options.maxWarnings, 'maxWarnings'),
     failOn: options.failOn === undefined ? config.failOn : parseFailOn(options.failOn, 'failOn'),
   };
 }

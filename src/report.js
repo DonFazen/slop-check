@@ -535,6 +535,7 @@ export function formatJunit(result) {
 export function jsonFields(result, options = {}) {
   const maxScore = options.maxScore ?? null;
   const maxFindings = options.maxFindings ?? null;
+  const maxWarnings = options.maxWarnings ?? null;
   const failOn = options.failOn ?? null;
   const passed = options.passed ?? (maxScore === null || result.score <= maxScore);
   const fields = {
@@ -542,6 +543,7 @@ export function jsonFields(result, options = {}) {
     label: result.label,
     maxScore,
     maxFindings,
+    maxWarnings,
     failOn,
     passed,
     base: result.base,

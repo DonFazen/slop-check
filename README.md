@@ -137,7 +137,7 @@ on the [GitHub Marketplace](https://github.com/marketplace/actions/slop-check).
 | --- | --- | --- |
 | `paths` | empty | Path or glob inside the repository to check, one per line or comma separated. Relative paths are read from `working-directory`, giving each package in a monorepo its own score and `max-score`. Brace lists such as `{a,b}` and a leading `!` are not supported and fail the job. Empty checks the whole repository. The PR comment and job summary identify the selected paths, working directory and config, including when the check fails. |
 | `scope` | `diff` | What to check. `diff` checks the changes since the base, as on a pull request. `all` checks every tracked file, which a `schedule` or `workflow_dispatch` run needs, since there is no diff there. |
-| `ignore-whitespace` | `false` | With `scope: diff`, ignore whitespace-only edits, like `--ignore-whitespace`. Leave it off for whitespace-sensitive changes. Enabling it with `scope: all` is an error. |
+| `ignore-whitespace` | `false` | With `scope: diff`, ignore whitespace-only edits, like `--ignore-whitespace`. Leave it off for whitespace-sensitive changes. Enabling it with `scope: all` is an error. Needs v1.13.0 or later. |
 | `baseline` | empty | With `scope: all`, hide findings recorded in this file relative to the repository root. An empty input uses `baseline` from `.slopcheckrc.json`. A missing file or a path outside the repository fails the job. Needs v1.8.0 or later. |
 | `max-score` | empty | Fail the job when the score is above this whole number from 0 to 100. An empty input uses `maxScore` from `.slopcheckrc.json` if set. With neither limit set, scores do not fail the job. |
 | `max-findings` | empty | Fail the job when there are more findings than this whole number, whatever the score. Findings that a marker or the baseline hides do not count, and neither do those of rules set to `"warn"`. An empty input uses `maxFindings` from `.slopcheckrc.json` if set. Needs v1.12.0 or later. |
@@ -387,7 +387,7 @@ needs v1.12.0 or later.
 `--max-findings`. It needs v1.12.0 or later.
 
 `maxWarnings` fails the run when rules set to `"warn"` produce more findings than this number, whatever
-the score, like `--max-warnings` (both CLI and Action read it).
+the score, like `--max-warnings`. The Action reads it from the config too. It needs v1.13.0 or later.
 
 Each rule in `rules` or `overrides` accepts `"on"`, `"off"` or `"warn"`. Setting a rule to
 `"warn"` keeps it running and reports its findings (marked `[warn]` in text, `"level": "warn"` in
@@ -894,13 +894,15 @@ in `--rule` and `--skip-rule` also exits `2`. Needs v1.12.0 or later.
 file out, such as the `ignore` pattern and the config file it is in, or every rule with its setting and the part
 of the config that sets it. No rule runs, and the exit code is `0`. Only `--config` and `--ignore` work with it.
 Needs v1.11.0 or later.
-From v1.12.0 on it also prints `maxScore`, `maxFindings`, `failOn`, `base` and `baseline`, each with the config file that sets it or `not set`.
+From v1.12.0 on it also prints `maxScore`, `maxFindings`, `failOn`, `base` and `baseline`, each with the config file that sets it or `not set`,
+and from v1.13.0 on `maxWarnings`.
 
 ```console
 $ slop-check --print-config dist/app.js
 dist/app.js is not checked: "**/dist/**" in the built-in ignore list
 maxScore 20 from .slopcheckrc.json
 maxFindings not set
+maxWarnings not set
 failOn not set
 base not set
 baseline not set
@@ -934,12 +936,12 @@ Exit codes: `0` done, `1` score above `--max-score`, more findings than `--max-f
 Use `--exit-zero` to turn exit 1 into 0 for one run. The report still shows which
 limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 
-`--json` prints `{ score, label, maxScore, maxFindings, failOn, passed, base, mode, files, skippedLarge, skippedBinary, suppressedFiles, suppressed, addedLines, findings }`,
+`--json` prints `{ score, label, maxScore, maxFindings, maxWarnings, failOn, passed, base, mode, files, skippedLarge, skippedBinary, suppressedFiles, suppressed, addedLines, findings }`,
 `baselined`, the number of hidden findings, when a baseline is read, `staleBaseline`, the number of baseline entries that match nothing, `unusedIgnores` with `--report-unused-ignores`, and `range` when you give one.
 `suppressed` counts findings hidden by `slop-check-ignore` markers, and `suppressedFiles` counts files skipped by whole-file markers.
-`maxScore` and `maxFindings` are the active limits (`number` or `null`), `failOn` is the active severity
+`maxScore`, `maxFindings` and `maxWarnings` (v1.13.0 or later) are the active limits (`number` or `null`), `failOn` is the active severity
 level (`"high"`, `"medium"`, `"low"` or `null`), and `passed` is `true` when the score does
-not exceed `maxScore`, there are at most `maxFindings` findings and no finding is at or above `failOn`. Each finding has `rule`, `weight`, `severity` (`"high"`, `"medium"` or `"low"`),
+not exceed `maxScore`, there are at most `maxFindings` findings and `maxWarnings` warnings, and no finding is at or above `failOn`. Each finding has `rule`, `weight`, `severity` (`"high"`, `"medium"` or `"low"`),
 `message`, and either `file` and `line` or `commit`. `severity` needs v1.10.0 or later.
 A finding of a rule set to `"warn"` also has `level: "warn"`.
 
@@ -971,10 +973,11 @@ with `import type`. Use `'commit' in finding` to distinguish a commit message fr
 | `config` | `.slopcheckrc.json` in the root | Another config file, read from `cwd` |
 | `maxScore` | from the config | A number from 0 to 100, as `--max-score` |
 | `maxFindings` | from the config | A number, 0 or more, as `--max-findings` |
+| `maxWarnings` | from the config | A number, 0 or more, as `--max-warnings` |
 | `failOn` | from the config | `high`, `medium` or `low`, as `--fail-on` |
 
 The result has the same fields as `--json`, plus `warnings`, a list of the messages the command prints as warnings.
-`maxScore`, `maxFindings` and `failOn` decide `passed`. An option wins over the config file, and an empty list changes nothing.
+`maxScore`, `maxFindings`, `maxWarnings` and `failOn` decide `passed`. An option wins over the config file, and an empty list changes nothing.
 The options from `ignore` to `failOn` need v1.13.0 or later. `check()` prints nothing and sets no exit
 code. A broken config, a wrong option and a Git error throw a `SlopCheckError`, which the package exports too. The
 call blocks until the check is done. Other files in the package are internal and can change in any version.

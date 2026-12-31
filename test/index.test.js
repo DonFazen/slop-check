@@ -115,6 +115,7 @@ function makeConfiguredRepo(t) {
   mkdirSync(join(dir, 'old'));
   writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ rules: { 'debug-leftover': 'off' }, ignore: ['skipped/**'], maxScore: 100, maxFindings: 9 }));
   writeFileSync(join(dir, 'ci.json'), JSON.stringify({ rules: { 'empty-catch': 'off' }, failOn: 'high' }));
+  writeFileSync(join(dir, 'warn.json'), JSON.stringify({ rules: { 'empty-catch': 'warn', 'debug-leftover': 'off' }, ignore: ['skipped/**'], maxWarnings: 5 }));
   writeFileSync(join(dir, 'src', 'a.js'), 'try {\n  run();\n} catch (e) {}\ndebugger;\n');
   writeFileSync(join(dir, 'old', 'b.js'), 'try {\n  run();\n} catch (e) {}\n');
   mkdirSync(join(dir, 'skipped'));
@@ -136,6 +137,7 @@ test('check() takes the run options of the command line with the same result (#9
     [{ config: 'ci.json' }, ['--config', 'ci.json'], ['src/a.js debug-leftover']],
     [{ maxScore: 0 }, ['--max-score', '0'], ['old/b.js empty-catch', 'src/a.js empty-catch']],
     [{ maxFindings: 1 }, ['--max-findings', '1'], ['old/b.js empty-catch', 'src/a.js empty-catch']],
+    [{ config: 'warn.json', maxWarnings: 0 }, ['--config', 'warn.json', '--max-warnings', '0'], ['old/b.js empty-catch', 'src/a.js empty-catch']],
     [{ failOn: 'low' }, ['--fail-on', 'low'], ['old/b.js empty-catch', 'src/a.js empty-catch']],
     [{ config: 'ci.json', failOn: 'low', maxScore: 100 }, ['--config', 'ci.json', '--fail-on', 'low', '--max-score', '100'], ['src/a.js debug-leftover']],
   ];
@@ -209,6 +211,7 @@ test('check() rejects a wrong run option with its own name in the message (#968)
     ...['ignore', 'rules', 'skipRules'].flatMap((name) => ['empty-catch', [1], null]
       .map((value) => [{ [name]: value }, new RegExp(`^${name} must be a list of strings$`)])),
     ...[-1, 101, 1.5, NaN, '10', null].map((maxScore) => [{ maxScore }, /^maxScore must be a whole number from 0 to 100$/]),
+    ...[-1, 1.5, '10', null].map((maxWarnings) => [{ maxWarnings }, /^maxWarnings must be a whole number, 0 or more$/]),
     ...[-1, 1.5, Infinity, '10', null].map((maxFindings) => [{ maxFindings }, /^maxFindings must be a whole number, 0 or more$/]),
   ];
   for (const [options, message] of wrong) {

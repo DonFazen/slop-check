@@ -315,7 +315,9 @@ test('--max-warnings prints reason in non-text outputs and uses singular for 1 w
     assert.equal(stderr, 'slop-check: 1 warning is above --max-warnings 0\n', args.join(' '));
   }
   assert.match(run(dir, ['--format', 'markdown', '--max-warnings', '0']).stdout, /^Failed `max-warnings 0`\.$/m);
-  assert.equal(JSON.parse(run(dir, ['--json', '--max-warnings', '0']).stdout).passed, false);
+  const json = JSON.parse(run(dir, ['--json', '--max-warnings', '0']).stdout);
+  assert.equal(json.passed, false);
+  assert.equal(json.maxWarnings, 0);
 });
 
 test('--max-warnings only accepts digits and config maxWarnings is overridden by flag (#671)', (t) => {
@@ -2486,8 +2488,8 @@ test('--print-config lists each rule with the setting that decides it (#385)', (
   const { stdout } = run(join(dir, 'sub'), ['--print-config', 'a.js']);
   const [heading, ...rows] = stdout.trimEnd().split('\n');
   assert.equal(heading, 'sub/a.js is checked as js');
-  assert.deepEqual(rows.slice(0, 5), ['maxScore not set', 'maxFindings not set', 'failOn not set', 'base not set', 'baseline not set']);
-  assert.deepEqual(rows.slice(5).map((row) => row.split(/\s+/)[1]), RULES.map((rule) => rule.id));
+  assert.deepEqual(rows.slice(0, 6), ['maxScore not set', 'maxFindings not set', 'maxWarnings not set', 'failOn not set', 'base not set', 'baseline not set']);
+  assert.deepEqual(rows.slice(6).map((row) => row.split(/\s+/)[1]), RULES.map((rule) => rule.id));
   const row = (id) => rows.find((line) => line.split(/\s+/)[1] === id).replace(/ +/g, ' ');
   assert.equal(row('em-dash'), 'warn em-dash overrides for "sub/**" of .slopcheckrc.json');
   assert.equal(row('empty-catch'), 'off empty-catch overrides for "sub/**" of .slopcheckrc.json');

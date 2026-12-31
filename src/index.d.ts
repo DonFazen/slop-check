@@ -16,6 +16,8 @@ export type CheckOptions = {
   maxScore?: number;
   /** A whole number, 0 or more. Replaces maxFindings of the config. */
   maxFindings?: number;
+  /** A whole number, 0 or more. Replaces maxWarnings of the config. */
+  maxWarnings?: number;
   /** Replaces failOn of the config. */
   failOn?: Severity;
 } & (
@@ -42,6 +44,7 @@ export interface CheckResult {
   label: string;
   maxScore: number | null;
   maxFindings: number | null;
+  maxWarnings: number | null;
   failOn: Severity | null;
   passed: boolean;
   base: string | null;
