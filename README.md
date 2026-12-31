@@ -419,6 +419,8 @@ matching entry wins over the top-level `rules`. Commit messages have no path, so
       "id": "no-fixme",
       "pattern": "\\bFIXME\\b",
       "message": "FIXME left in the change.",
+      "help": "Open an issue and link it instead, so the work is not forgotten.",
+      "url": "https://example.com/team/fixme",
       "weight": "medium",
       "files": ["src/**"],
       "in": "comment"
@@ -432,15 +434,17 @@ Each entry needs `id` (lowercase letters, digits and hyphens, not matching a bui
 `"low"`, default `"medium"`), `files` (the same glob list as `overrides`), `in` (`"code"`,
 `"comment"` or `"commit"`) and `ignoreCase` (boolean, default `false`) are optional. Without `in`, a custom rule checks every added line of
 matching files; `"code"` skips comments and docstrings, `"comment"` checks comment text only, and
-`"commit"` checks commit messages and pull request text. Custom rules work with
+`"commit"` checks commit messages and pull request text. `help` (plain text) and `url` (an `https` link) are
+optional too and tell a reader why the team has the rule. `--explain`, `--list-rules --json` (`help` and `docs`)
+and SARIF (`help.text` and `helpUri`) show them. The link is only printed, never opened. Custom rules work with
 `slop-check-ignore` markers, `rules`, `overrides`, `--fail-on`, `--rule`, `--list-rules`,
 `--print-config`, `extends` and every report format.
 
 A pull request can change the config, so a slow `pattern` must not hang the run. A pattern with nested
 repeats, such as `(a+)+$`, is refused when the config is read. Any other pattern that needs more than
 one second on one line stops the run. Both exit `2`. Custom rules skip lines over 1,000 characters.
-A clashing or duplicate `id`, a pattern that does not compile, and a `message` that is missing or has a
-line break exit `2` too. `customRules` needs v1.12.0 or later.
+A clashing or duplicate `id`, a pattern that does not compile, a `message` that is missing, a `message` or
+`help` with a line break and a `url` that is not `https` exit `2` too. `customRules` needs v1.12.0 or later.
 
 On the command line, `--ignore <glob>` adds a pattern on top of this list. Repeat
 it to add more: `npx @tisankan/slop-check --ignore docs --ignore "**/*.generated.ts"`.
@@ -829,7 +833,7 @@ from either parent stay out of the score. This lets a pre-commit hook check the 
 blocking it on findings that came from the incoming branch.
 
 `--explain <rule>` also describes a custom rule from the repository config or `--config <file>`, including
-its pattern, file filters and the config file that defines it. Custom rules need v1.12.0 or later here.
+its pattern, file filters, `help`, `url` and the config file that defines it. Custom rules need v1.12.0 or later here.
 
 `--stdin` exits 2 when its input is not a unified diff, such as an error page from a failed download. Empty input
 is a diff with no changes and passes, so let the pipeline fail when the command before the pipe fails (in Bash,
@@ -1019,7 +1023,7 @@ npx @tisankan/slop-check --format markdown --output slop-check.md
 `--format sarif` prints a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log
 that GitHub code scanning reads: one result per file finding, with the rule id, the message, the file and the
 line. The level is `error` for weight 5 and above, `warning` for 3 and above, else `note`, the same split as
-`high`, `medium` and `low`. Each rule links to its section in [docs/rules.md](docs/rules.md).
+`high`, `medium` and `low`. Each built-in rule links to its section in [docs/rules.md](docs/rules.md), and a custom rule to its `url`.
 
 Code scanning compares a pull request's alerts with the base branch's, so use the Action with `scope: all`, on
 pull requests and on pushes to the default branch.
