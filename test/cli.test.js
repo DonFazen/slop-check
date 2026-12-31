@@ -864,6 +864,9 @@ test('--explain describes configured rules and their source', (t) => {
   const builtIn = run(tmpdir(), ['--explain', 'empty-catch']);
   writeFileSync(join(dir, '.slopcheckrc.json'), '{broken');
   assert.deepEqual(run(dir, ['--explain', 'empty-catch']), builtIn);
+  const broken = run(dir, ['--explain', rule.id]);
+  assert.equal(broken.code, 2);
+  assert.match(broken.stderr, /could not read \.slopcheckrc\.json/);
 });
 
 test('--explain with an unknown or missing rule exits 2 and lists valid ids', () => {

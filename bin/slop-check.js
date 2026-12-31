@@ -450,10 +450,10 @@ function main() {
       return 0;
     }
     const config = namedConfig || loadConfigIfInRepo(process.cwd());
-    if (namedConfig || flags['strict-config']) {
-      printConfigProblems(config);
-      if (config.errors.length > 0 || (flags['strict-config'] && config.warnings.length > 0)) return 2;
-    }
+    // A config that cannot be read is often why a custom rule is unknown.
+    printConfigProblems(config);
+    if (namedConfig && config.errors.length > 0) return 2;
+    if (flags['strict-config'] && config.errors.length + config.warnings.length > 0) return 2;
     process.stdout.write(explainRule(flags.explain, config));
     return 0;
   }
