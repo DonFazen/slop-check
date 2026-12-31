@@ -2940,53 +2940,24 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     '',
   ].join('\n'));
 
-  const quietDoc = [
-    '# Quiet cases',
-    '',
-    '```json',
-    '{ "scripts": { "setup": "npm run migrate:all" } }',
-    '```',
-    '',
-    '```jsonc',
-    '["npm run migrate:all"]',
-    '```',
+  // Each folder-change block is isolated so it cannot mask unrelated quiet cases.
+  const folderChangesDoc = [
+    '# Folder changes',
     '',
     '```bash',
     'cd bench && npm run migrate:all',
+    '```',
+    '',
+    '```bash',
     '(cd bench && npm run migrate:all)',
+    '```',
+    '',
+    '```bash',
     'pushd packages/api && npm run migrate:all',
+    '```',
+    '',
+    '```bash',
     'Set-Location packages/api; npm run migrate:all',
-    'npm --prefix bench run migrate:all',
-    'npm -C bench run migrate:all',
-    'npm run migrate:all --prefix=bench',
-    'npm run $NAME',
-    'npm run ${SCRIPT_NAME}',
-    'npm run "$NAME"',
-    'npm run migrate:$ENV',
-    'npm run $(get_script)',
-    'npm run %SCRIPT%',
-    'npm run $env:SCRIPT',
-    'npm run <script>',
-    'npm run <script-name>',
-    'npm run migrate:<target>',
-    'npm run [script]',
-    'npm run {script}',
-    'npm run ...',
-    'npm run migrate:all -w packages/db',
-    'npm run migrate:all --workspace=packages/db',
-    'npm run migrate:all --workspace packages/db',
-    'npm run migrate:all --workspaces',
-    'npm run migrate:all -ws',
-    'npm -w packages/db run migrate:all',
-    'npm --workspace=packages/db run migrate:all',
-    'npm run -w packages/db migrate:all',
-    'npm run --workspace packages/db migrate:all',
-    'npm run --if-present migrate:all',
-    'npm run migrate:all --if-present',
-    'npm run "migrate:all',
-    '# npm run migrate:all',
-    'echo "npm run migrate:all"',
-    'npm run canary',
     '```',
     '',
     '```sh',
@@ -3000,6 +2971,73 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     'cd bench && \\',
     '  npm run migrate:all',
     '',
+  ].join('\n');
+  commitFile(dir, 'folder-changes.md', folderChangesDoc);
+
+  // Each fresh context holds non-cd quiet cases and ends with a must-flag control line
+  // to prove nothing in the block accidentally suppresses later lines.
+  const quietDoc = [
+    '# Quiet cases with trailing controls',
+    '',
+    '```json',
+    '{ "scripts": { "setup": "npm run migrate:all" } }',
+    '```',
+    '',
+    '```jsonc',
+    '["npm run migrate:all"]',
+    '```',
+    '',
+    '```bash',
+    'npm --prefix bench run migrate:all',
+    'npm -C bench run migrate:all',
+    'npm run migrate:all --prefix=bench',
+    'npm run migrate:all',
+    '```',
+    '',
+    '```bash',
+    'npm run $NAME',
+    'npm run ${SCRIPT_NAME}',
+    'npm run "$NAME"',
+    'npm run migrate:$ENV',
+    'npm run $(get_script)',
+    'npm run %SCRIPT%',
+    'npm run $env:SCRIPT',
+    'npm run migrate:all',
+    '```',
+    '',
+    '```bash',
+    'npm run <script>',
+    'npm run <script-name>',
+    'npm run migrate:<target>',
+    'npm run [script]',
+    'npm run {script}',
+    'npm run ...',
+    'npm run migrate:all',
+    '```',
+    '',
+    '```bash',
+    'npm run migrate:all -w packages/db',
+    'npm run migrate:all --workspace=packages/db',
+    'npm run migrate:all --workspace packages/db',
+    'npm run migrate:all --workspaces',
+    'npm run migrate:all -ws',
+    'npm -w packages/db run migrate:all',
+    'npm --workspace=packages/db run migrate:all',
+    'npm run -w packages/db migrate:all',
+    'npm run --workspace packages/db migrate:all',
+    'npm run --if-present migrate:all',
+    'npm run migrate:all --if-present',
+    'npm run migrate:all',
+    '```',
+    '',
+    '```bash',
+    'npm run "migrate:all',
+    '# npm run migrate:all',
+    'echo "npm run migrate:all"',
+    'npm run canary',
+    'npm run migrate:all',
+    '```',
+    '',
     'Run `cd bench && npm run migrate:all`.',
     'Run `cd bench` and then `npm run migrate:all`.',
     'Run npm run migrate:all -w packages/db to migrate.',
@@ -3009,6 +3047,7 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     '<!--',
     'npm run migrate:all',
     '-->',
+    'Run `npm run migrate:all` here.',
     '',
   ].join('\n');
   commitFile(dir, 'quiet.md', quietDoc);
@@ -3050,6 +3089,12 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     [
       ['missing-npm-script', 'control.md', 7],
       ['missing-npm-script', 'control.md', 10],
+      ['missing-npm-script', 'quiet.md', 15],
+      ['missing-npm-script', 'quiet.md', 26],
+      ['missing-npm-script', 'quiet.md', 36],
+      ['missing-npm-script', 'quiet.md', 51],
+      ['missing-npm-script', 'quiet.md', 59],
+      ['missing-npm-script', 'quiet.md', 71],
     ],
   );
   assert.equal(existsSync(canary), false);
@@ -3058,6 +3103,96 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
   const diffText = 'diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -0,0 +1,1 @@\n+npm run migrate:all\n';
   assert.deepEqual(runCheck({ cwd: dir, mode: 'stdin', diffText }).findings, []);
   assert.deepEqual(runCheck({ cwd: dir, mode: 'stdin-file', stdinFilename: 'README.md', stdinText: 'npm run migrate:all\n' }).findings, []);
+});
+
+test('missing-npm-script covers .markdown, .mdx, and Markdown notebook cells including unchanged diffs (#919)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'package.json', JSON.stringify({ scripts: { test: 'node --test' } }));
+  commitFile(dir, 'guide.markdown', '# Guide\n\nRun `npm run old:missing`.\n');
+  commitFile(dir, 'page.mdx', '# Page\n\nRun `npm run old:missing`.\n');
+  const notebook = (...cells) => JSON.stringify({ cells }, null, 1);
+  const mdCell = (source) => ({ cell_type: 'markdown', source });
+  const codeCell = (source) => ({ cell_type: 'code', source });
+  commitFile(dir, 'notes.ipynb', notebook(
+    mdCell('Run `npm run old:missing`.'),
+    mdCell('Intro'),
+    codeCell('# npm run old:missing\nprint("ok")'),
+  ));
+
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  commitFile(dir, 'guide.markdown', [
+    '# Guide',
+    '',
+    'Run `npm run old:missing`.',
+    'Run `npm run test` or `npm run <script>`.',
+    '```json',
+    '{ "setup": "npm run migrate:all" }',
+    '```',
+    '```bash',
+    'npm run migrate:all',
+    '```',
+    '',
+  ].join('\n'));
+  commitFile(dir, 'page.mdx', [
+    '# Page',
+    '',
+    'Run `npm run old:missing`.',
+    'Run `npm run test` or `npm run migrate:all -w app`.',
+    '<Callout>Run `npm run migrate:all`</Callout>',
+    '',
+  ].join('\n'));
+  commitFile(dir, 'notes.ipynb', notebook(
+    mdCell('Run `npm run old:missing`.'),
+    mdCell('Intro'),
+    codeCell('# npm run old:missing\nprint("ok")'),
+    mdCell([
+      'Run `npm run test` or `npm run $NAME`.',
+      '```json',
+      '{ "setup": "npm run migrate:all" }',
+      '```',
+      '```bash',
+      'cd bench && npm run migrate:all',
+      '```',
+    ].join('\n')),
+    mdCell([
+      'Run `npm run test`.',
+      '',
+      '```bash',
+      'npm run migrate:all',
+      '```',
+    ].join('\n')),
+    codeCell('cmd = "npm run migrate:all"'),
+  ));
+
+  const branch = runCheck({ cwd: dir, mode: 'branch', ref: 'main', committedOnly: true, notebooks: true });
+  assert.deepEqual(
+    branch.findings.map(({ rule, file, cell, line }) => [rule, file, cell, line]),
+    [
+      ['missing-npm-script', 'guide.markdown', undefined, 9],
+      ['missing-npm-script', 'page.mdx', undefined, 5],
+      ['missing-npm-script', 'notes.ipynb', 5, 4],
+    ],
+  );
+
+  // Full scan checks both the existing and added Markdown cells while keeping quiet and code cells clean.
+  const allNotebook = runCheck({ cwd: dir, mode: 'all', paths: ['notes.ipynb'], notebooks: true });
+  assert.deepEqual(
+    allNotebook.findings.map(({ rule, file, cell, line }) => [rule, file, cell, line]),
+    [
+      ['missing-npm-script', 'notes.ipynb', 1, 1],
+      ['missing-npm-script', 'notes.ipynb', 5, 4],
+    ],
+  );
+
+  // Editing an unrelated cell leaves an unchanged Markdown cell with a missing script quiet on branch diff.
+  git(dir, 'checkout', '-q', '-b', 'feature-unchanged', 'main');
+  commitFile(dir, 'notes.ipynb', notebook(
+    mdCell('Run `npm run old:missing`.'),
+    mdCell('Intro updated with `npm run test`.'),
+    codeCell('# npm run old:missing\nprint("ok")'),
+  ));
+  const unchangedDiff = runCheck({ cwd: dir, mode: 'branch', ref: 'main', committedOnly: true, notebooks: true });
+  assert.deepEqual(unchangedDiff.findings, []);
 });
 
 test('missing-npm-script documentation section matches --explain and SARIF requirements (#919)', () => {
