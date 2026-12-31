@@ -186,7 +186,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Fixed
 
 - `source-code-fence` catches opening fences with a title, file path or line range, and tilde fences.
-  The score can go up.
+  The score can go up
+  ([#1060](https://github.com/tisankanj/slop-check/pull/1060), [@Rockdrigo0806](https://github.com/Rockdrigo0806)).
 - `chat-citation`, `chat-tracking-link` and `sandbox-path` skip Markdown code fences and ignore
   citation markers and links in inline code. Quoted file paths still count. A Markdown diff read with `--stdin` is
   not checked by these rules any more, because the start of a fence can be missing
