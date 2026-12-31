@@ -59,6 +59,11 @@ const SHELL_PROMPT = /^\s*(?:PS(?:\s+[^>\r\n]+)?>|\$|>|%)\s+/;
 const FOLDER_CHANGE_PROSE = /(?:^|[\s`'"(;>&|])(?:(?:cd|pushd)\s+(?:["'][^"']+["']|[^\s;|&)`'"]+)|[Ss]et-[Ll]ocation\s+(?:["'][^"']+["']|[^\s;|&)`'"]+))/;
 const WORKING_DIR_LINE = /^\s*(?:-\s+)?working-directory\s*:/i;
 const LITERAL_SCRIPT_NAME = /^[A-Za-z0-9][A-Za-z0-9:._-]*$/;
+const FOLDER_HINT_PREP = /(?:^|[\s([,;:-])(?:in|inside|from|under|within)(?:\s+the)?\s+\[?$/i;
+const FOLDER_HINT_NOUN = /^\s+(?:directory|dir|folder|subfolder|subdirectory|workspace|package)\b/i;
+const FOLDER_SEGMENT = /^(?:\.\.|(?:@?[A-Za-z0-9]|[._][A-Za-z0-9])[A-Za-z0-9._-]*)$/;
+const FILE_EXT_ENDING = /\.[A-Za-z][A-Za-z0-9]{0,9}$/;
+const ACRONYM_PAIR = /^[A-Z]{2,}\/[A-Z]{2,}$/;
 
 export function isChangelogFile(file) {
   return /^changelog(?:\.|$)/.test(file.path.split('/').pop().toLowerCase());
@@ -653,12 +658,60 @@ function extractScriptsFromProse(proseText) {
   return scripts;
 }
 
+function isDifferentRelativeFolder(raw, hasDirNoun) {
+  if (!raw || /[\s\\$*?<>[\]{}'",;|=:]/.test(raw) || raw.startsWith('/') || raw.startsWith('~')) {
+    return false;
+  }
+  const trailingSlash = raw.endsWith('/');
+  const normalized = raw.replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
+  if (!normalized || normalized === '.') return false;
+  const segments = normalized.split('/');
+  if (!segments.every((seg) => FOLDER_SEGMENT.test(seg) && (seg === '..' || !seg.includes('..')))) {
+    return false;
+  }
+  if (trailingSlash) return true;
+  const last = segments[segments.length - 1];
+  if (FILE_EXT_ENDING.test(last)) return false;
+  if (raw.includes('/')) return !ACRONYM_PAIR.test(normalized);
+  return hasDirNoun && last.toLowerCase() !== 'root';
+}
+
+// Splits non-fenced parts on unescaped prose `|` so table cells evaluate hints independently.
+function splitTableCells(parts) {
+  const cells = [[]];
+  for (const part of parts) {
+    if (part.kind === 'code' || !part.text.includes('|')) {
+      cells[cells.length - 1].push(part);
+      continue;
+    }
+    const segments = part.text.split(/(?<!\\)\|/);
+    for (let i = 0; i < segments.length; i += 1) {
+      if (i > 0) cells.push([]);
+      if (segments[i]) cells[cells.length - 1].push({ kind: 'prose', text: segments[i] });
+    }
+  }
+  return cells;
+}
+
+function hasProseFolderHint(cellParts) {
+  for (let i = 1; i < cellParts.length; i += 1) {
+    if (cellParts[i].kind !== 'code' || cellParts[i - 1].kind !== 'prose') continue;
+    if (!FOLDER_HINT_PREP.test(cellParts[i - 1].text)) continue;
+    const next = cellParts[i + 1];
+    const hasDirNoun = Boolean(next && next.kind === 'prose' && FOLDER_HINT_NOUN.test(next.text));
+    if (isDifferentRelativeFolder(cellParts[i].text, hasDirNoun)) return true;
+  }
+  return false;
+}
+
 export function hasMissingNpmScript(ctx) {
   if (!ctx.npmScripts || !ctx.npmLine || ctx.npmLine.skip || ctx.fenceKnown === false || !ctx.text.includes('npm')) {
     return false;
   }
   const scripts = ctx.npmLine.inCodeBlock
     ? extractScriptsFromCode(ctx.npmLine.codeText)
-    : ctx.npmLine.parts.flatMap((part) => (part.kind === 'code' ? extractScriptsFromCode(part.text) : extractScriptsFromProse(part.text)));
+    : splitTableCells(ctx.npmLine.parts).flatMap((cell) => (hasProseFolderHint(cell)
+      ? []
+      : cell.flatMap((part) => (part.kind === 'code' ? extractScriptsFromCode(part.text) : extractScriptsFromProse(part.text)))));
   return scripts.some((name) => !IMPLICIT_NPM_SCRIPTS.has(name) && !ctx.npmScripts.has(name));
 }

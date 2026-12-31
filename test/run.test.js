@@ -3250,6 +3250,53 @@ test('missing-npm-script covers .markdown, .mdx, and Markdown notebook cells inc
   assert.deepEqual(unchangedDiff.findings, []);
 });
 
+test('missing-npm-script suppresses same-line relative folder hints without hiding current-dir or prose controls (#919)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'package.json', JSON.stringify({ scripts: { test: 'node --test' } }));
+  git(dir, 'checkout', '-q', '-b', 'feature');
+
+  // Quiet cases: explicit relative subfolder hints in prose or the same table cell.
+  commitFile(dir, 'README.md', [
+    'Runs `npm ci` and `npm run build` in `docs/` on Node.js 22.',
+    '| Docs | `npm ci` and `npm run build` in `docs/` |',
+    'Run `npm run build` inside `packages/web/` to bundle the site.',
+    'Run `npm run build` from `packages/web` on CI.',
+    'Run `npm run build` in `./docs` before deploying.',
+    'Run `npm run build` in `../other` first.',
+    'Run `npm run build` in the `docs` directory.',
+    'Run `npm run build` inside the `docs` folder.',
+    'In `docs/`, run `npm run build`.',
+    'Run `npm run build` in [`docs/`](docs/) on Node.js 22.',
+    // Controls that must still flag: current directory, ordinary prose, non-folders, other table cell, next line.
+    'Run `npm run migrate:all` on Node.js 22.',
+    'Run `npm run migrate:all` in production.',
+    'Run `npm run migrate:all` in CI.',
+    'Run `npm run migrate:all` in the root directory.',
+    'Run `npm run migrate:all` in `.`.',
+    'Run `npm run migrate:all` in `./`.',
+    'Run `npm run migrate:all` in the `.` directory.',
+    'Run `npm run migrate:all` in `./.`.',
+    'Run `npm run migrate:all` in `production`.',
+    'Run `npm run migrate:all` in `watch` mode.',
+    'Run `npm run migrate:all` in `package.json`.',
+    'Run `npm run migrate:all` in `src/index.js`.',
+    'Run `npm run migrate:all` in `CI/CD`.',
+    'Run `npm run migrate:all` in `/etc/app/`.',
+    'Run `npm run migrate:all` in `https://example.com/docs/`.',
+    '| `npm run migrate:all` | See examples in `docs/` |',
+    '| Docs | `npm ci` and `npm run build` in `docs/` | `npm run migrate:all` |',
+    '',
+  ].join('\n'));
+
+  const result = runCheck({ cwd: dir, mode: 'branch', committedOnly: true });
+  assert.deepEqual(
+    result.findings.map(({ rule, file, line }) => [rule, file, line]),
+    [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27].map((line) => [
+      'missing-npm-script', 'README.md', line,
+    ]),
+  );
+});
+
 test('missing-npm-script documentation section matches --explain and SARIF requirements (#919)', () => {
   const section = ruleSection('missing-npm-script');
   assert.ok(section, 'missing docs/rules.md section for missing-npm-script');

@@ -706,6 +706,7 @@ Not flagged: scripts declared in an applicable `package.json`, implicit npm scri
 and `start`), repositories without an applicable `package.json`, malformed, unavailable, oversized or
 symlinked manifests, JSON and other non-shell code fences, folder changes on the same line or in an
 earlier shell block within the same heading section (such as `cd bench && ...` or `--prefix`),
+explicit relative subfolder hints on the same prose line or table cell (such as `` in `docs/` ``),
 variable names (`$NAME`), placeholders (`<script>`, `script`, `foo`, `etc`), ambiguous unquoted prose,
 workspace invocations (`-w`, `--workspace`, `--workspaces`), `--if-present`, `--stdin`,
 `--stdin-filename`, and `CHANGELOG.md`.
