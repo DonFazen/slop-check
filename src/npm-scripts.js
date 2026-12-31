@@ -19,17 +19,9 @@ const PLACEHOLDER_SCRIPTS = new Set(
   'script script-name script_name scriptname my-script my_script your-script your_script command command-name task task-name name foo bar baz qux foobar example sample demo placeholder etc'.split(' '),
 );
 
-// Ambiguous English words that follow `npm run` in unquoted prose describing the subcommand.
-const PROSE_STOPWORDS = new Set((
-  'a about accepts across adds after against all allows already also always an and any are args argument arguments as at automatically available '
-  + 'be because been before behavior behaviour being between both bun but by can command commands could custom defined did directly do documentation does during '
-  + 'each either error errors even every executes exits expects existing failed failing fails flag flags for from given had has have here hook hooks how '
-  + 'if in inside instead internally into is it its just lets lifecycle lists local may might more most must my '
-  + 'named needs neither never nor not now npm of on only onto option options or other our output outside over '
-  + 'package passes pnpm prints project requires returns running runs same script scripts sets should since so some specific still subcommand such supports syntax '
-  + 'takes than that the their then there these this those to too under unless until usage uses via '
-  + 'was were what when where whether which while who why will with within without working works would yarn yet your'
-).split(' '));
+// Unquoted prose only checks script-shaped names with punctuation or digits so plain words
+// such as `npm run again`, `first`, `itself`, or `tasks` stay quiet.
+const PROSE_SCRIPT_SHAPE = /[:._0-9-]/;
 
 const SHELL_OR_PLAIN_FENCES = new Set(
   ' sh bash zsh shell console terminal shellsession powershell pwsh ps1 cmd bat dos fish ksh dash ash text txt plain'.split(' '),
@@ -346,8 +338,13 @@ function parseShellCommands(input) {
         if (i + 1 >= text.length) { i += 1; break; }
         value += text[i + 1];
         i += 2;
+      } else if (ch === '$' && text[i + 1] === '(') {
+        // Consume the `$(` opener once so nested paren tracking does not double-count `(`.
+        subDepth += 1;
+        hasExpansion = true;
+        value += '$(';
+        i += 2;
       } else {
-        if (ch === '$' && text[i + 1] === '(') subDepth += 1;
         if (ch === '$' || ch === '`') hasExpansion = true;
         value += ch;
         i += 1;
@@ -438,7 +435,7 @@ function scanMarkdownLine(text, state) {
 }
 
 // Walks the whole Markdown file once to record fence languages, HTML comments, and section-scoped
-// folder changes (a `cd` in a shell block applies to following blocks until the next heading).
+// folder changes (a `cd` in a shell block or non-table line applies until the next heading).
 export function buildMarkdownNpmContext(lines) {
   const result = new Map();
   let open = null;
@@ -531,11 +528,12 @@ export function buildMarkdownNpmContext(lines) {
     }
 
     prevWasProse = true;
-    const inlineCd = parts.some((p) => p.kind === 'code' && hasFolderChangeInCode(p.text));
-    if (inlineCd || FOLDER_CHANGE_PROSE.test(visible)) {
-      continuationFolderChange = continues;
+    const isTableRow = splitTableCells(parts).length > 1;
+    if (sectionFolderChange) {
       result.set(line.number, { skip: true });
-    } else if (sectionFolderChange) {
+    } else if (!isTableRow && hasCellFolderChange(parts)) {
+      sectionFolderChange = true;
+      continuationFolderChange = continues;
       result.set(line.number, { skip: true });
     } else {
       result.set(line.number, { skip: false, inCodeBlock: false, parts });
@@ -599,8 +597,7 @@ function parseNpmRunTokens(tokens, start, isProse) {
 
   const name = isProse && !scriptToken.quoted ? cleanFlag(scriptToken.text) : scriptToken.text;
   if (!isLiteralScriptName(name)) return null;
-  const lower = name.toLowerCase();
-  if (PLACEHOLDER_SCRIPTS.has(lower) || (isProse && !scriptToken.quoted && PROSE_STOPWORDS.has(lower))) {
+  if (PLACEHOLDER_SCRIPTS.has(name.toLowerCase()) || (isProse && !scriptToken.quoted && !PROSE_SCRIPT_SHAPE.test(name))) {
     return null;
   }
   return name;
@@ -693,6 +690,12 @@ function splitTableCells(parts) {
   return cells;
 }
 
+function hasCellFolderChange(cellParts) {
+  return cellParts.some((part) => (part.kind === 'code'
+    ? hasFolderChangeInCode(part.text)
+    : FOLDER_CHANGE_PROSE.test(part.text)));
+}
+
 function hasProseFolderHint(cellParts) {
   for (let i = 1; i < cellParts.length; i += 1) {
     if (cellParts[i].kind !== 'code' || cellParts[i - 1].kind !== 'prose') continue;
@@ -710,7 +713,7 @@ export function hasMissingNpmScript(ctx) {
   }
   const scripts = ctx.npmLine.inCodeBlock
     ? extractScriptsFromCode(ctx.npmLine.codeText)
-    : splitTableCells(ctx.npmLine.parts).flatMap((cell) => (hasProseFolderHint(cell)
+    : splitTableCells(ctx.npmLine.parts).flatMap((cell) => (hasProseFolderHint(cell) || hasCellFolderChange(cell)
       ? []
       : cell.flatMap((part) => (part.kind === 'code' ? extractScriptsFromCode(part.text) : extractScriptsFromProse(part.text)))));
   return scripts.some((name) => !IMPLICIT_NPM_SCRIPTS.has(name) && !ctx.npmScripts.has(name));

@@ -704,12 +704,14 @@ run) without executing any script.
 
 Not flagged: scripts declared in an applicable `package.json`, implicit npm scripts (`env`, `restart`
 and `start`), repositories without an applicable `package.json`, malformed, unavailable, oversized or
-symlinked manifests, JSON and other non-shell code fences, folder changes on the same line or in an
-earlier shell block within the same heading section (such as `cd bench && ...` or `--prefix`),
-explicit relative subfolder hints on the same prose line or table cell (such as `` in `docs/` ``),
-variable names (`$NAME`), placeholders (`<script>`, `script`, `foo`, `etc`), ambiguous unquoted prose,
-workspace invocations (`-w`, `--workspace`, `--workspaces`), `--if-present`, `--stdin`,
-`--stdin-filename`, and `CHANGELOG.md`.
+symlinked manifests, JSON and other non-shell code fences, folder changes in a shell block or
+non-table Markdown line (which apply to following lines and blocks until the next Markdown heading,
+such as `cd bench && ...` or `` - Run `cd client` ``), npm directory flags (`--prefix`, `-C`),
+explicit relative subfolder hints or `cd` commands confined to one table cell (such as `` in `docs/` ``),
+variable names (`$NAME`), placeholders (`<script>`, `script`, `foo`, `etc`), plain single-word names
+in unquoted prose (unquoted prose only checks script-shaped names with punctuation or digits, while
+code fences, inline code and quoted commands check single-word names too), workspace invocations
+(`-w`, `--workspace`, `--workspaces`), `--if-present`, `--stdin`, `--stdin-filename`, and `CHANGELOG.md`.
 
 Why: AI-generated setup guides often invent plausible `npm run` scripts that do not exist in
 `package.json`, leaving broken instructions in the docs.

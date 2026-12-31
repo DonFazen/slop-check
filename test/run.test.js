@@ -2894,12 +2894,16 @@ test('missing-npm-script stays quiet on malformed, oversized, symlinked and boun
   // File symlink on disk stays quiet when the host allows creating file symlinks.
   mkdirSync(join(dir, 'disk-sym'));
   writeFileSync(join(dir, 'disk-sym', 'README.md'), 'Run `npm run migrate:all`.\n');
+  let linked = false;
   try {
     symlinkSync(outsideManifest, join(dir, 'disk-sym', 'package.json'));
-    const diskResult = runCheck({ cwd: dir, mode: 'branch', untracked: true, paths: ['disk-sym/README.md'] });
-    assert.deepEqual(diskResult.findings, []);
+    linked = true;
   } catch (error) {
     if (error.code !== 'EPERM' && error.code !== 'EACCES') throw error;
+  }
+  if (linked) {
+    const diskResult = runCheck({ cwd: dir, mode: 'branch', untracked: true, paths: ['disk-sym/README.md'] });
+    assert.deepEqual(diskResult.findings, []);
   }
 });
 
@@ -2987,6 +2991,16 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     'cd bench && \\',
     '  npm run migrate:all',
     '',
+    '## Command substitution cd',
+    '```bash',
+    'cd $(git rev-parse --show-toplevel)/web',
+    'npm run dev',
+    '```',
+    '',
+    '## List item inline cd',
+    '- Run `cd client`',
+    '- Run `npm run dev`',
+    '',
   ].join('\n');
   commitFile(dir, 'folder-changes.md', folderChangesDoc);
 
@@ -3063,11 +3077,16 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     '# npm run migrate:all',
     'echo "npm run migrate:all"',
     'npm run canary',
+    'echo $(date) && npm run migrate:all',
     'npm run migrate:all',
     '```',
     '',
+    '## Inline cd carried until heading',
     'Run `cd bench && npm run migrate:all`.',
     'Run `cd bench` and then `npm run migrate:all`.',
+    'Run `npm run dev` in the same section.',
+    '',
+    '## Prose quiet cases',
     'Run npm run migrate:all -w packages/db to migrate.',
     'Run npm run migrate:all --workspaces.',
     'Run `npm run $NAME`, `npm run <script>`, `npm run script`, `npm run foo`, or `npm run etc`.',
@@ -3076,6 +3095,10 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     'Use npm run your script name.',
     'Execute npm run via the CLI.',
     'This wraps npm run which sets PATH.',
+    'Run npm run again after fixing.',
+    'Run npm run first before deploying.',
+    'npm run itself sets PATH.',
+    'Use npm run tasks in parallel.',
     '<!-- npm run migrate:all -->',
     '<!--',
     'npm run migrate:all',
@@ -3133,6 +3156,12 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     'npm run migrate:all',
     '```',
     '',
+    '- Run `cd client`',
+    '- Run `npm run dev`',
+    '',
+    '## After list cd',
+    '- Run `npm run migrate:all`',
+    '',
   ].join('\n'));
 
   const result = runCheck({ cwd: dir, mode: 'branch', committedOnly: true });
@@ -3142,14 +3171,16 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
       ['missing-npm-script', 'control.md', 13],
       ['missing-npm-script', 'control.md', 16],
       ['missing-npm-script', 'control.md', 26],
+      ['missing-npm-script', 'control.md', 33],
       ['missing-npm-script', 'quiet.md', 15],
       ['missing-npm-script', 'quiet.md', 22],
       ['missing-npm-script', 'quiet.md', 33],
       ['missing-npm-script', 'quiet.md', 48],
       ['missing-npm-script', 'quiet.md', 63],
       ['missing-npm-script', 'quiet.md', 71],
-      ['missing-npm-script', 'quiet.md', 88],
-      ['missing-npm-script', 'quiet.md', 89],
+      ['missing-npm-script', 'quiet.md', 72],
+      ['missing-npm-script', 'quiet.md', 97],
+      ['missing-npm-script', 'quiet.md', 98],
     ],
   );
   assert.equal(existsSync(canary), false);
@@ -3285,13 +3316,15 @@ test('missing-npm-script suppresses same-line relative folder hints without hidi
     'Run `npm run migrate:all` in `https://example.com/docs/`.',
     '| `npm run migrate:all` | See examples in `docs/` |',
     '| Docs | `npm ci` and `npm run build` in `docs/` | `npm run migrate:all` |',
+    '| `cd bench && npm run bench` | `npm run migrate:all` |',
+    '| Root | `npm run migrate:all` |',
     '',
   ].join('\n'));
 
   const result = runCheck({ cwd: dir, mode: 'branch', committedOnly: true });
   assert.deepEqual(
     result.findings.map(({ rule, file, line }) => [rule, file, line]),
-    [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27].map((line) => [
+    [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29].map((line) => [
       'missing-npm-script', 'README.md', line,
     ]),
   );
