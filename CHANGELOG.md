@@ -5,6 +5,11 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Added
+
+- A `slop-check-pre-push` hook checks the pushed range, including its commit messages, instead of the staging area.
+  If pre-commit supplies no refs, it checks all tracked files.
+
 ## [1.12.0] - 2026-12-31
 
 ### Added

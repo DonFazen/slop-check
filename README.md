@@ -657,8 +657,20 @@ Run `pre-commit install --hook-type commit-msg` so pre-commit also runs the
 respecting `core.commentChar` and `core.commentString`, and checks commit rules
 such as `chat-reply-commit`, `buzzword` and, when enabled, `ai-attribution`).
 
+To check at push time instead, use a revision containing the `slop-check-pre-push` hook
+and install it with `pre-commit install --hook-type pre-push`:
+
+```yaml
+      - id: slop-check-pre-push
+        args: [--max-score, '0']
+```
+
+This hook checks both the files and commit messages in `PRE_COMMIT_FROM_REF..PRE_COMMIT_TO_REF`,
+even with an empty staging area. On an initial push, pre-commit can omit both refs; the
+hook then checks all tracked files, like `--all`, rather than checking commit messages.
+
 The `slop-check` hook checks the staged diff itself, so it does not need filenames passed by pre-commit.
-With these arguments, each hook blocks the commit when the score exceeds its limit. Without a
+With these arguments, the hook blocks the commit or push when the score exceeds its limit. Without a
 score limit in the hook arguments or project configuration, it only reports findings,
 and because the hook then always exits 0, pre-commit hides its output. To see the
 findings without a score limit, set `verbose: true` on the hook:
@@ -777,6 +789,7 @@ and the wrapper) avoids that.
 slop-check [base]          check the current branch against base
 slop-check <A>..<B>        check the commits from the merge base of A and B up to B
   --staged                 check staged changes only
+  --pre-push               check the refs supplied by the pre-commit pre-push hook
   --ignore-whitespace      ignore whitespace-only edits in git diffs
   --commit-msg <file>      check a commit message file (for a commit-msg hook)
   --all                    check every tracked file
