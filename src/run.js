@@ -207,7 +207,7 @@ export function runCheck(options) {
     return line;
   };
   const inPaths = makePathFilter(scopeRoot, options.cwd, options.paths);
-  const readsNotebooks = options.notebooks && ['all', 'staged', 'branch'].includes(options.mode);
+  const readsNotebooks = options.notebooks && ['all', 'staged', 'branch', 'stdin-file'].includes(options.mode);
   const isNotebook = (path) => readsNotebooks && getExtension(path) === 'ipynb';
   const isChecked = (path, fileLines = null) => inPaths(path) && !isIgnored(path, config)
     && (getLanguage(path, firstLineOf(path, fileLines)) !== null || isNotebook(path));
