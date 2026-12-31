@@ -497,6 +497,8 @@ describe('catch-rethrow', () => {
     assert.ok(flagged('try { run(); } catch (e) { rethrow; }'));
     assert.ok(!flagged('try {', '  run();', '} catch (e) {', '  log(e);', '  rethrow;'));
     assert.ok(!flagged('try {', '  run();', '} catch (e) {', '  rethrow;', '} on Exception {', '  log(e);', '}'));
+    assert.ok(!flagged('try { run(); } on StateError catch (e) { rethrow; } catch (e) { log(e); }'));
+    assert.ok(!flagged('try { run(); } catch (e) { rethrow; } on Exception { log(1); }'));
   });
 });
 

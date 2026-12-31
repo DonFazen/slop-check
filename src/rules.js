@@ -1274,7 +1274,7 @@ const NEXT_CATCH_LINE = /^\}?\s*catch\b/;
 const NEXT_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*catch\b/;
 // Dart also starts a clause with its type, as in `} on Exception {`.
 const NEXT_DART_CATCH_LINE = /^(?:\}\s*)?(?:catch\b|on\s+[A-Za-z_$])/;
-const NEXT_DART_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*(?:catch\b|on\s+[A-Za-z_$])/;
+const NEXT_DART_CATCH_SAME_LINE = /\{\s*(?:re)?throw\b[^}]*\}\s*(?:catch\b|on\s+[A-Za-z_$])/;
 
 // The whole name must be the tool with its product, model and version words, so `Claude Opus 4.5`
 // is a tool and `Claude Martin` is a person.
