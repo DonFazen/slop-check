@@ -185,7 +185,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
-- `type-escape` now catches bare `# pyright: ignore` and `# ty: ignore` in Python. A named error code still passes ([#1056](https://github.com/tisankanj/slop-check/pull/1056), [@Enrilefty](https://github.com/Enrilefty)).
+- `type-escape` now catches bare `# pyright: ignore` and `# ty: ignore` in Python, so a score can go up. A named
+  error code still passes
+  ([#1056](https://github.com/tisankanj/slop-check/pull/1056), [@Enrilefty](https://github.com/Enrilefty)).
 - `chat-citation`, `chat-tracking-link` and `sandbox-path` skip Markdown code fences and ignore
   citation markers and links in inline code. Quoted file paths still count. A Markdown diff read with `--stdin` is
   not checked by these rules any more, because the start of a fence can be missing
