@@ -9,7 +9,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 - New option `--max-findings <n>`, `maxFindings` in the config and `max-findings` in the Action: more findings than that
   fail the run, whatever the score, and `--json` prints `maxFindings`
-  ([@DonFazen](https://github.com/DonFazen)).
+  ([#1043](https://github.com/tisankanj/slop-check/pull/1043), [@DonFazen](https://github.com/DonFazen)).
 - `--stdin-filename` reads `--baseline` or the configured baseline so editors hide the same known findings as `--all`
   ([#1022](https://github.com/tisankanj/slop-check/pull/1022), [@Enrilefty](https://github.com/Enrilefty)).
 - New option `--all --prune-baseline <file>` removes fixed entries from a baseline and adds no new ones
