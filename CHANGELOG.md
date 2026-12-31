@@ -166,7 +166,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
-- `--explain` describes custom rules from the selected config and names the file that defines them.
+- `--explain` describes custom rules from the selected config and names the file that defines them
+  ([#1047](https://github.com/tisankanj/slop-check/pull/1047), [@Sumit-tech01](https://github.com/Sumit-tech01)).
 
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
