@@ -1159,13 +1159,32 @@ test('reads the first line after an indented plain block opener (#884)', () => {
 test('keeps skipping comment continuations after prose or a blank comment line (#884)', () => {
   assert.deepEqual(historyLines(['/**', ' * The cache is', ' * updated to match the server.', ' */']), []);
   assert.deepEqual(historyLines(['/* The cache is', ' * updated to match the server.', ' */']), []);
+  assert.deepEqual(historyLines(['/** The cache is', ' * updated to match the server.', ' */']), []);
   assert.deepEqual(historyLines(['// The cache is', '// updated to match the server.']), []);
   assert.deepEqual(historyLines(['/**', ' *', ' * Updated to use the new API.', ' */']), []);
 });
 
-test('distinguishes a documented result from an edit with a purpose (#884)', () => {
-  assert.deepEqual(historyLines(['/**', ' * Updated the current record.', ' */']), []);
-  assert.deepEqual(historyLines(['/**', ' * Updated the current record to use the new API.', ' */']), [2]);
+test('uses the same edit phrases in line comments and at the start of a block (#884)', () => {
+  for (const text of [
+    'Updated the current record.',
+    'Updated the current user record.',
+    'Updated the current record to use the new API.',
+  ]) {
+    assert.deepEqual(historyLines(['// ' + text]), [1]);
+    for (const opener of ['/**', '/*']) {
+      assert.deepEqual(historyLines([opener, ' * ' + text, ' */']), [2]);
+    }
+  }
+  assert.deepEqual(historyLines(['/**', ' * Updated mapping table lives in the cache.', ' */']), []);
+});
+
+test('flags a wrapped edit whether or not the diff includes the opener (#884)', () => {
+  const texts = ['/**', ' * Updated the current record', ' * to use the new API.', ' */'];
+  const sourceLines = texts.map((text, index) => ({ number: index + 1, text }));
+  const file = { path: 'a.js', sourceLines, lines: [sourceLines[1]] };
+  const findings = checkFile(file, new Set(['change-history-comment']));
+  assert.deepEqual(findings.map((f) => f.line), [2]);
+  assert.deepEqual(historyLines(texts), [2]);
 });
 
 test('reads Lua --[[ ]] / --[==[ ]==] and Haskell {- -} block comments (#727)', () => {

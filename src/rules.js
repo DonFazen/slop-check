@@ -1454,13 +1454,9 @@ function isHistoryComment(ctx) {
     return false;
   }
   if (ctx.previousIsComment) {
-    // A bare opener has no sentence for this line to continue.
+    // A bare opener starts no sentence, so use the same edit phrases as for a line comment.
     const opener = ctx.previous?.text.trim();
     if (opener !== '/**' && opener !== '/*') {
-      return false;
-    }
-    // A short summary like "Updated the current record." can describe the result.
-    if (/^updated\s+the\s+current\s+[\w-]+\.?$/i.test(comment)) {
       return false;
     }
   }
