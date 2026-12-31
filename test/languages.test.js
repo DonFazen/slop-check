@@ -207,6 +207,18 @@ test('isTestFile knows Dart, C and C++, Deno, Elixir and Pester names (#692)', (
   }
 });
 
+for (const path of ['cart_test.mjs', 'cart_test.cjs', 'cart_test.jsx', 'cart_test.tsx', 'cart_test.cxx', 'cart_spec.lua']) {
+  test(`isTestFile recognizes ${path} (#915)`, () => {
+    assert.equal(isTestFile(path), true);
+  });
+}
+
+test('isTestFile keeps similarly named product files as product code (#915)', () => {
+  for (const path of ['latest.mjs', 'contest.cxx', 'ab_testing.tsx']) {
+    assert.equal(isTestFile(path), false, path);
+  }
+});
+
 test('JVM packages under src/main are not test folders (#681)', () => {
   for (const path of [
     'src/main/java/com/acme/spec/Api.java',
