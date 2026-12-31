@@ -192,6 +192,16 @@ test('default ignores cover dependencies, builds and lockfiles', (t) => {
   assert.equal(isIgnored('src/distance.js', config), false);
 });
 
+test('default ignores cover minified files', (t) => {
+  const config = loadConfig(dirWithConfig(t));
+  for (const path of ['a.min.js', 'a.min.css', 'a.min.mjs', 'a.min.cjs', 'a-min.js', 'pkg/app.min.css']) {
+    assert.equal(isIgnored(path, config), true, path);
+  }
+  for (const path of ['admin.js', 'domain-minimum.js', 'vite.config.min-size.js', 'a.css', 'a.mjs']) {
+    assert.equal(isIgnored(path, config), false, path);
+  }
+});
+
 test('a config that is not an object is an error', (t) => {
   const config = loadConfig(dirWithConfig(t, 'null'));
   assert.equal(config.errors.length, 1);
