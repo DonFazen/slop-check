@@ -6,7 +6,7 @@ import { allRules, CONFIG_FILE, enabledRules, loadConfig, loadConfigFile, loadCo
 import { commitExists, findRepoRoot, parseRange, SlopCheckError } from '../src/git.js';
 import { checkLimits, SEVERITY_RANK } from '../src/limits.js';
 import { describeFile } from '../src/print-config.js';
-import { formatAnnotations, formatGitlab, formatJson, formatJunit, formatMarkdown, formatSarif, formatText, formatUnusedIgnores } from '../src/report.js';
+import { formatAnnotations, formatGitlab, formatJson, formatJunit, formatMarkdown, formatSarif, formatText, formatUnusedIgnores, skippedNotes } from '../src/report.js';
 import { ruleSection } from '../src/rule-docs.js';
 import { RULES } from '../src/rules.js';
 import { emptyRangeMessage, repoPathOf, runCheck } from '../src/run.js';
@@ -653,6 +653,11 @@ function main() {
   if (!printsTextToStdout && (flags.badge || flags.format === 'gitlab' || flags.format === 'github' || flags.format === 'sarif' || flags.format === 'junit')) {
     for (const line of formatUnusedIgnores(result)) {
       process.stderr.write(`${line}\n`);
+    }
+  }
+  if (!printsTextToStdout && ['gitlab', 'github', 'sarif', 'junit'].includes(flags.format)) {
+    for (const note of skippedNotes(result)) {
+      process.stderr.write(`slop-check: ${note}\n`);
     }
   }
 

@@ -187,6 +187,11 @@ function skippedBinaryNote(result) {
   return [`${result.skippedBinary} ${result.skippedBinary === 1 ? 'file' : 'files'} skipped: binary or non-UTF-8 in diff.`];
 }
 
+// For the formats that have no place for these notes.
+export function skippedNotes(result) {
+  return [...skippedLargeNote(result), ...skippedBinaryNote(result)];
+}
+
 function reportNotes(result) {
   return [...baselineNote(result), ...suppressedNote(result), ...suppressedFilesNote(result), ...skippedLargeNote(result), ...skippedBinaryNote(result)];
 }

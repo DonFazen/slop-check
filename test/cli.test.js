@@ -793,6 +793,23 @@ test('--format junit prints a JUnit XML report (#375)', (t) => {
   assert.match(unknown.stderr, /Use --format gitlab, --format github, --format sarif, --format markdown or --format junit/);
 });
 
+test('gitlab, github, sarif and junit say on stderr that files were skipped (#890)', (t) => {
+  const dir = makeRepo(t);
+  const formats = ['gitlab', 'github', 'sarif', 'junit'];
+  const before = formats.map((format) => run(dir, ['--all', '--format', format]));
+  assert.deepEqual(before.map(({ stderr }) => stderr), ['', '', '', '']);
+  commitFile(dir, 'large.js', 'x'.repeat(1024 * 1024 + 1));
+  formats.forEach((format, index) => {
+    const { code, stdout, stderr } = run(dir, ['--all', '--format', format]);
+    assert.equal(code, 0, format);
+    assert.equal(stdout, before[index].stdout, format);
+    assert.equal(stderr, 'slop-check: 1 file skipped: over 1 MiB.\n', format);
+  });
+  const written = run(dir, ['--all', '--format', 'junit', '--output', 'report.xml']);
+  assert.match(written.stdout, /1 file skipped: over 1 MiB\./);
+  assert.equal(written.stderr, '');
+});
+
 test('--stdin checks a piped diff and matches branch mode findings and score (#193)', (t) => {
   const dir = makeDirtyBranch(t);
   const diff = spawnSync('git', ['diff', 'main'], { cwd: dir, encoding: 'utf8' }).stdout;
