@@ -414,6 +414,8 @@ function main() {
     } else {
       // pre-commit supplies no refs when the push includes the root commit.
       flags.all = true;
+      // Whole files have no old side to compare, and the option must not block the first push.
+      flags['ignore-whitespace'] = false;
     }
   }
   if (flags.stdin && (flags.staged || flags.all)) {

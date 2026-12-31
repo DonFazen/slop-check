@@ -1365,6 +1365,8 @@ test('--pre-push without refs checks all tracked files, like an initial push', (
   const result = run(dir, ['--pre-push', '--json', '--max-score', '0'], env);
   assert.equal(result.code, 1, result.stderr);
   assert.deepEqual(result, run(dir, ['--all', '--json', '--max-score', '0']));
+  // The same hook arguments must work for the first push and for later ones.
+  assert.deepEqual(run(dir, ['--pre-push', '--ignore-whitespace', '--json', '--max-score', '0'], env), result);
 });
 
 test('--pre-push rejects incomplete refs and conflicting input modes', (t) => {

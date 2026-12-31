@@ -674,8 +674,8 @@ Run `pre-commit install --hook-type commit-msg` so pre-commit also runs the
 respecting `core.commentChar` and `core.commentString`, and checks commit rules
 such as `chat-reply-commit`, `buzzword` and, when enabled, `ai-attribution`).
 
-To check at push time instead, use a revision containing the `slop-check-pre-push` hook
-and install it with `pre-commit install --hook-type pre-push`:
+To check at push time instead, use the `slop-check-pre-push` hook. It needs `rev: v1.13.0` or
+later. Install it with `pre-commit install --hook-type pre-push`:
 
 ```yaml
       - id: slop-check-pre-push
