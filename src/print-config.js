@@ -106,7 +106,7 @@ function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
 // `path` is relative to the repository root. The rules do not run.
 // The settings that decide the exit code and the base. JSON keeps a value with a line break on one line.
 function settingRows(config) {
-  return ['maxScore', 'failOn', 'base', 'baseline'].map((key) => {
+  return ['maxScore', 'maxFindings', 'failOn', 'base', 'baseline'].map((key) => {
     const part = config.parts.findLast((item) => (item[key] ?? null) !== null);
     return part ? `${key} ${JSON.stringify(part[key])} from ${part.name}` : `${key} not set`;
   });

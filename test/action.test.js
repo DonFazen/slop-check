@@ -822,6 +822,42 @@ test('pull_request_target with a merge commit that contains the PR head checks t
   assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /empty-catch/);
 });
 
+test('max-findings fails the job under max-score and names the limit (#946)', async (t) => {
+  const { repo, env } = setup(t, { inputs: { 'INPUT_MAX-SCORE': '100', 'INPUT_MAX-FINDINGS': '0', INPUT_COMMENT: 'false' } });
+  const { result, output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(result, { score: 25, failed: true });
+  assert.match(output, /^::error::1 finding is above max-findings 0 \(from action input\)\.$/m);
+  assert.doesNotMatch(output, /max-score/);
+  assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^Failed `max-findings 0`\.$/m);
+  assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), /^passed=false$/m);
+
+  env['INPUT_MAX-FINDINGS'] = '1';
+  const passing = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(passing.result, { score: 25, failed: false });
+});
+
+test('maxFindings comes from the config, and both failed limits share one error (#946)', async (t) => {
+  const { repo, env } = setup(t, { inputs: { 'INPUT_MAX-SCORE': '10', INPUT_COMMENT: 'false' } });
+  commitFile(repo, '.slopcheckrc.json', '{ "maxFindings": 0 }');
+  const both = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.equal(both.result.failed, true);
+  assert.match(both.output, /^::error::Slop score 25 is above max-score 10 \(from action input\)\. 1 finding is above max-findings 0 \(from \.slopcheckrc\.json\)\.$/m);
+
+  env['INPUT_MAX-SCORE'] = '';
+  env['INPUT_MAX-FINDINGS'] = '5';
+  const input = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.equal(input.result.failed, false);
+});
+
+test('an invalid max-findings fails with a clear error', async (t) => {
+  for (const value of ['many', '0x1e', '1e1', '-1']) {
+    const { repo, env } = setup(t, { inputs: { 'INPUT_MAX-FINDINGS': value, INPUT_COMMENT: 'false' } });
+    const { result, output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+    assert.deepEqual(result, { score: null, failed: true, exitCode: 2 }, value);
+    assert.match(output, /::error::.*max-findings must be a whole number, 0 or more/);
+  }
+});
+
 test('an invalid max-score fails with a clear error', async (t) => {
   const { repo, env } = setup(t, { inputs: { 'INPUT_MAX-SCORE': 'high', INPUT_COMMENT: 'false' } });
   const lines = [];
@@ -2192,9 +2228,9 @@ test('one paths selection written in different ways keeps one comment', async (t
   assert.equal(markers.size, 1);
 });
 
-test('a rule set to "warn" emits ::notice and does not fail max-score or fail-on (#283)', async (t) => {
+test('a rule set to "warn" emits ::notice and does not fail max-score, max-findings or fail-on (#283)', async (t) => {
   const { repo, env } = setup(t, {
-    inputs: { 'INPUT_MAX-SCORE': '0', 'INPUT_FAIL-ON': 'low', INPUT_COMMENT: 'false' },
+    inputs: { 'INPUT_MAX-SCORE': '0', 'INPUT_MAX-FINDINGS': '0', 'INPUT_FAIL-ON': 'low', INPUT_COMMENT: 'false' },
   });
   git(repo, 'reset', '-q', '--hard', 'main');
   commitFile(repo, '.slopcheckrc.json', '{"rules":{"empty-catch":"warn"}}');

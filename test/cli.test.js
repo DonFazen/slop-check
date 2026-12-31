@@ -205,6 +205,79 @@ test('--max-score only accepts digits', (t) => {
   assert.equal(run(dir, ['--max-score', ' 7 ']).code, 1);
 });
 
+test('--max-findings fails a large change that has a low score (#946)', (t) => {
+  const dir = makeRepo(t);
+  const clean = Array.from({ length: 1000 }, (_, i) => `export const value${i} = ${i};\n`).join('');
+  writeFileSync(join(dir, 'big.js'), `${clean}try {\n  a();\n} catch (e) {}\ntry {\n  b();\n} catch (e) {}\n`);
+  assert.equal(run(dir, ['--max-score', '5']).code, 0);
+
+  const fail = run(dir, ['--max-score', '5', '--max-findings', '1']);
+  assert.equal(fail.code, 1);
+  assert.match(fail.stdout, /^2 findings are above the limit of 1\.$/m);
+  assert.doesNotMatch(fail.stdout, /^Score .* above the limit/m);
+  assert.equal(fail.stderr, '');
+
+  const pass = run(dir, ['--max-findings', '2']);
+  assert.equal(pass.code, 0);
+  assert.doesNotMatch(pass.stdout, /above the limit/);
+});
+
+test('--max-findings 0 names the limit in every output (#946)', (t) => {
+  const dir = makeDirtyBranch(t);
+  const text = run(dir, ['--max-findings', '0']);
+  assert.equal(text.code, 1);
+  assert.match(text.stdout, /^1 finding is above the limit of 0\.$/m);
+
+  for (const args of [['--format', 'gitlab'], ['--format', 'github'], ['--format', 'sarif'], ['--format', 'junit'], ['--format', 'markdown'], ['--badge'], ['--json']]) {
+    const { code, stderr } = run(dir, [...args, '--max-findings', '0']);
+    assert.equal(code, 1, args.join(' '));
+    assert.equal(stderr, 'slop-check: 1 finding is above --max-findings 0\n', args.join(' '));
+  }
+  assert.match(run(dir, ['--format', 'markdown', '--max-findings', '0']).stdout, /^Failed `max-findings 0`\.$/m);
+  const json = JSON.parse(run(dir, ['--json', '--max-findings', '0']).stdout);
+  assert.equal(json.maxFindings, 0);
+  assert.equal(json.passed, false);
+  assert.equal(run(dir, ['--max-findings', '0', '--exit-zero']).code, 0);
+});
+
+test('--max-findings only accepts digits', (t) => {
+  const dir = makeDirtyBranch(t);
+  for (const value of ['', '0x1e', '1e1', 'many', '1.5', '9'.repeat(400)]) {
+    const { code, stderr } = run(dir, ['--max-findings', value]);
+    assert.equal(code, 2, value);
+    assert.match(stderr, /--max-findings must be a whole number, 0 or more/);
+  }
+  assert.equal(run(dir, ['--max-findings=-1']).code, 2);
+  assert.equal(run(dir, ['--max-findings', ' 0 ']).code, 1);
+  assert.equal(run(dir, ['--max-findings', '101']).code, 0);
+});
+
+test('maxFindings from config is used and the flag wins', (t) => {
+  const dir = makeDirtyBranch(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "maxFindings": 0 }');
+  assert.equal(run(dir, []).code, 1);
+  assert.equal(run(dir, ['--max-findings', '1']).code, 0);
+});
+
+test('--max-findings skips "warn" rules, ignored lines and the baseline (#946)', (t) => {
+  const dir = makeDirtyBranch(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "rules": { "empty-catch": "warn" } }');
+  const warned = run(dir, ['--json', '--max-findings', '0']);
+  assert.equal(warned.code, 0, warned.stderr);
+  assert.equal(JSON.parse(warned.stdout).findings.length, 1);
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{}');
+  assert.equal(run(dir, ['--all', '--max-findings', '0']).code, 1);
+  run(dir, ['--all', '--update-baseline', 'known.json']);
+  assert.equal(run(dir, ['--all', '--baseline', 'known.json', '--max-findings', '0']).code, 0);
+
+  const ignored = makeRepo(t);
+  writeFileSync(join(ignored, 'a.js'), 'try {\n  a();\n} catch (e) {} // slop-check-ignore\n');
+  const hidden = run(ignored, ['--json', '--max-findings', '0']);
+  assert.equal(hidden.code, 0, hidden.stderr);
+  assert.equal(JSON.parse(hidden.stdout).suppressed, 1);
+});
+
 test('--json prints parseable JSON', (t) => {
   const dir = makeDirtyBranch(t);
   const parsed = JSON.parse(run(dir, ['--json']).stdout);
@@ -2316,8 +2389,8 @@ test('--print-config lists each rule with the setting that decides it (#385)', (
   const { stdout } = run(join(dir, 'sub'), ['--print-config', 'a.js']);
   const [heading, ...rows] = stdout.trimEnd().split('\n');
   assert.equal(heading, 'sub/a.js is checked as js');
-  assert.deepEqual(rows.slice(0, 4), ['maxScore not set', 'failOn not set', 'base not set', 'baseline not set']);
-  assert.deepEqual(rows.slice(4).map((row) => row.split(/\s+/)[1]), RULES.map((rule) => rule.id));
+  assert.deepEqual(rows.slice(0, 5), ['maxScore not set', 'maxFindings not set', 'failOn not set', 'base not set', 'baseline not set']);
+  assert.deepEqual(rows.slice(5).map((row) => row.split(/\s+/)[1]), RULES.map((rule) => rule.id));
   const row = (id) => rows.find((line) => line.split(/\s+/)[1] === id).replace(/ +/g, ' ');
   assert.equal(row('em-dash'), 'warn em-dash overrides for "sub/**" of .slopcheckrc.json');
   assert.equal(row('empty-catch'), 'off empty-catch overrides for "sub/**" of .slopcheckrc.json');
