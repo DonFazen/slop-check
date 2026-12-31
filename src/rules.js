@@ -167,6 +167,15 @@ function isYamlBlockText(ctx) {
   return ['yml', 'yaml'].includes(ctx.file.extension) && /^\s/.test(ctx.text);
 }
 
+function isSourceCodeFence(ctx) {
+  if (!ctx.isFileBoundary || isYamlBlockText(ctx)) return false;
+  // Only the opening fence can carry a title, file name or line range.
+  if (ctx.isFirstNonBlank) {
+    return /^\s*(?:`{3,}[^`]*|~{3,}[\w.+#-]*(?:[:\s].*)?)$/.test(ctx.text);
+  }
+  return /^\s*(?:`{3,}[\w.+#-]*|~{3,})\s*$/.test(ctx.text);
+}
+
 function isModelControlTag(ctx) {
   if (ctx.isMarkup || ctx.isCommentLine || ctx.isDocstring || ctx.isDoc || ctx.startsInString || ctx.isStringLine) {
     return false;
@@ -2106,7 +2115,7 @@ export const RULES = [
     scope: 'line',
     message: 'Remove the Markdown code fence left in the source file.',
     appliesTo: (file) => isCodeFile(file) && !file.isFixture,
-    check: (ctx) => ctx.isFileBoundary && /^\s*`{3,}(?:[\w.+#-]+)?\s*$/.test(ctx.text) && !isYamlBlockText(ctx),
+    check: isSourceCodeFence,
   },
   {
     id: 'chat-citation',

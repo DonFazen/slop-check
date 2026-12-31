@@ -2490,6 +2490,21 @@ describe('source-code-fence', () => {
     assert.deepEqual(findings('a.py', [fence + 'python', 'total = 1']), [1]);
     assert.deepEqual(findings('a.py', ['total = 1', fence]), [2]);
   });
+  test('flags fence titles, paths and ranges only on the first non-blank line', () => {
+    const fence = '\x60\x60\x60';
+    for (const opening of [fence + 'ts title="a.ts"', fence + 'typescript:src/b.ts',
+      fence + '12:15:src/c.ts', '~~~ts', fence + 'diff', fence + '\x60ts', fence, '~~~']) {
+      assert.deepEqual(findings('a.ts', ['', '  ' + opening, 'run();'], [2]), [2], opening);
+    }
+    assert.deepEqual(findings('a.ts', ['run();', '~~~', '']), [2]);
+    assert.deepEqual(findings('a.ts', ['/* example', fence + ' */'], [2]), []);
+    assert.deepEqual(findings('a.ts', ['run();', fence + 'ts title="a.ts"'], [2]), []);
+    assert.deepEqual(findings('a.ts', ['run();', '~~~ts'], [2]), []);
+    assert.deepEqual(findings('a.ts', ['~~~value();', 'run();']), []);
+    assert.deepEqual(findings('a.ts', [fence + 'ts' + fence, 'run();']), []);
+    assert.deepEqual(findings('a.ts', ['run();', fence + 'ts']), [2]);
+    assert.deepEqual(findings('a.ts', ['~~~ts', 'run();', '~~~~']), [1, 3]);
+  });
   test('keeps Markdown examples, strings, interior fences and unknown file context quiet', () => {
     const fence = '\x60\x60\x60';
     assert.deepEqual(findings('README.md', [fence + 'ts', 'export const a = 1;', fence]), []);
