@@ -947,9 +947,17 @@ with `import type`. Use `'commit' in finding` to distinguish a commit message fr
 | `base` | found as on the command line | With `branch`, the base or an `A..B` range |
 | `paths` | every file | A list with the same meaning as `--path` |
 | `diffText` | none | With `stdin`, the unified diff to check |
+| `ignore` | none | A list with the same meaning as `--ignore`, on top of the config |
+| `rules` | the rules of the config | A list with the same meaning as `--rule` |
+| `skipRules` | none | A list with the same meaning as `--skip-rule` |
+| `config` | `.slopcheckrc.json` in the root | Another config file, read from `cwd` |
+| `maxScore` | from the config | A number from 0 to 100, as `--max-score` |
+| `maxFindings` | from the config | A number, 0 or more, as `--max-findings` |
+| `failOn` | from the config | `high`, `medium` or `low`, as `--fail-on` |
 
 The result has the same fields as `--json`, plus `warnings`, a list of the messages the command prints as warnings.
-`maxScore`, `maxFindings` and `failOn` come from `.slopcheckrc.json` and decide `passed`. `check()` prints nothing and sets no exit
+`maxScore`, `maxFindings` and `failOn` decide `passed`. An option wins over the config file, and an empty list changes nothing.
+The options from `ignore` to `failOn` need v1.13.0 or later. `check()` prints nothing and sets no exit
 code. A broken config, a wrong option and a Git error throw a `SlopCheckError`, which the package exports too. The
 call blocks until the check is done. Other files in the package are internal and can change in any version.
 
