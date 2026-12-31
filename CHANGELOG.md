@@ -23,6 +23,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - New option `--max-warnings <n>` and `maxWarnings` in the config: more `"warn"` findings than that fail the run in the
   CLI and the Action without changing the score
   ([#1074](https://github.com/tisankanj/slop-check/pull/1074), [@monchorox](https://github.com/monchorox)).
+- `--update-baseline` with `--path` or `--ignore` keeps the entries of the files it did not select, so one team can
+  refresh its folder in a shared baseline. With a baseline from before v1.12.0 such a run exits `2`
+  ([#1075](https://github.com/tisankanj/slop-check/pull/1075), [@Jeanclaudech98](https://github.com/Jeanclaudech98)).
 
 ## [1.12.0] - 2026-12-31
 

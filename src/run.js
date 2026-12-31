@@ -211,7 +211,8 @@ export function runCheck(options) {
   const inPaths = makePathFilter(scopeRoot, options.cwd, options.paths);
   const readsNotebooks = options.notebooks && ['all', 'staged', 'branch', 'stdin-file'].includes(options.mode);
   const isNotebook = (path) => readsNotebooks && getExtension(path) === 'ipynb';
-  const isChecked = (path, fileLines = null) => inPaths(path) && !isIgnored(path, config)
+  const isSelected = (path) => inPaths(path) && !isIgnored(path, config);
+  const isChecked = (path, fileLines = null) => isSelected(path)
     && (getLanguage(path, firstLineOf(path, fileLines)) !== null || isNotebook(path));
 
   let base = null;
@@ -478,7 +479,7 @@ export function runCheck(options) {
   }
 
   const addedLines = countScannedLines(checkedFiles);
-  baseline?.save(checkedFiles.length);
+  baseline?.save(checkedFiles.length, isSelected);
   const readsBaseline = baseline && options.updateBaseline === undefined;
   if (readsBaseline) {
     const checkedPaths = new Set(checkedFiles.map((file) => file.path));
