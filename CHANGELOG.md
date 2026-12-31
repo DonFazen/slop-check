@@ -5,6 +5,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Added
+
+- The GitHub Action accepts `ignore-whitespace: true` with its default diff scope to avoid reporting old findings on reindented lines.
+
 ## [1.12.0] - 2026-12-31
 
 ### Added

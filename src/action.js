@@ -46,6 +46,7 @@ function readInputs(env) {
   const maxFindingsText = (env['INPUT_MAX-FINDINGS'] || '').trim();
   const pullRequestText = (env['INPUT_PULL-REQUEST-TEXT'] || '').trim().toLowerCase();
   const stats = (env.INPUT_STATS || '').trim().toLowerCase();
+  const ignoreWhitespace = (env['INPUT_IGNORE-WHITESPACE'] || '').trim();
   const strictConfig = (env['INPUT_STRICT-CONFIG'] || '').trim().toLowerCase();
   return {
     // Number('0x1e') is 30 and Number('1e1') is 10, so only digits count. An
@@ -55,6 +56,7 @@ function readInputs(env) {
     failOn: (env['INPUT_FAIL-ON'] || '').trim().toLowerCase() || null,
     comment: comment === 'on-findings' ? comment : parseBooleanInput(comment),
     annotations: parseBooleanInput(env.INPUT_ANNOTATIONS),
+    ignoreWhitespace: ignoreWhitespace === '' ? false : parseBooleanInput(ignoreWhitespace),
     stats: stats === '' ? false : parseBooleanInput(stats),
     pullRequestText: pullRequestText === '' ? false : parseBooleanInput(pullRequestText),
     workingDirectory: (env['INPUT_WORKING-DIRECTORY'] || '').trim(),
@@ -664,6 +666,12 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     if (inputs.scope === null) {
       throw new SlopCheckError('scope must be diff or all');
     }
+    if (inputs.ignoreWhitespace === null) {
+      throw new SlopCheckError('ignore-whitespace must be true or false');
+    }
+    if (inputs.ignoreWhitespace && inputs.scope === 'all') {
+      throw new SlopCheckError('ignore-whitespace requires scope: diff');
+    }
     if (inputs.baseline && inputs.scope !== 'all') {
       throw new SlopCheckError('baseline requires scope: all');
     }
@@ -709,6 +717,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
       base = pickBase(env.GITHUB_EVENT_NAME, event, root);
       result = runCheck({
         cwd: workdir, mode: 'branch', ...base, config, paths: inputs.paths, committedOnly: true, notebooks: true,
+        ignoreWhitespace: inputs.ignoreWhitespace,
       });
     }
     if (event.pull_request) {
