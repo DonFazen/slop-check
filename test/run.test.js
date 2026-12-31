@@ -2886,6 +2886,11 @@ test('missing-npm-script stays quiet on malformed, oversized, symlinked and boun
   const reader = createNpmScriptReader({ root: dir });
   assert.equal(reader.scriptsFor('linked-outside/README.md'), null);
 
+  // Git failures on unavailable revisions fail quietly instead of throwing.
+  const unavailable = createNpmScriptReader({ root: dir, revision: 'missing-rev-919' });
+  unavailable.preload(['README.md']);
+  assert.equal(unavailable.scriptsFor('README.md'), null);
+
   // File symlink on disk stays quiet when the host allows creating file symlinks.
   mkdirSync(join(dir, 'disk-sym'));
   writeFileSync(join(dir, 'disk-sym', 'README.md'), 'Run `npm run migrate:all`.\n');
@@ -2938,36 +2943,47 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     'npm run migrate:all',
     '```',
     '',
+    '```bash',
+    'npm run bench:extra',
+    '```',
+    '',
   ].join('\n'));
 
-  // Each folder-change block is isolated so it cannot mask unrelated quiet cases.
+  // Each folder-change block starts under its own heading so earlier `cd` lines do not mask it.
   const folderChangesDoc = [
     '# Folder changes',
     '',
+    '## Same line cd',
     '```bash',
     'cd bench && npm run migrate:all',
     '```',
     '',
+    '## Subshell cd',
     '```bash',
     '(cd bench && npm run migrate:all)',
     '```',
     '',
+    '## pushd',
     '```bash',
     'pushd packages/api && npm run migrate:all',
     '```',
     '',
+    '## Set-Location',
     '```bash',
     'Set-Location packages/api; npm run migrate:all',
     '```',
     '',
+    '## Multiline cd',
     '```sh',
     'cd bench',
     'npm run migrate:all',
     '```',
     '',
+    '## Indented cd',
     '    cd bench',
     '    npm run migrate:all',
     '',
+    '## Continuation cd',
     'cd bench && \\',
     '  npm run migrate:all',
     '',
@@ -2985,6 +3001,13 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     '',
     '```jsonc',
     '["npm run migrate:all"]',
+    '```',
+    '',
+    '```bash',
+    'npm run env',
+    'npm run restart',
+    'npm run start',
+    'npm run migrate:all',
     '```',
     '',
     '```bash',
@@ -3012,6 +3035,11 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     'npm run [script]',
     'npm run {script}',
     'npm run ...',
+    'npm run script',
+    'npm run foo',
+    'npm run bar',
+    'npm run etc',
+    'npm run script-name',
     'npm run migrate:all',
     '```',
     '',
@@ -3042,12 +3070,18 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     'Run `cd bench` and then `npm run migrate:all`.',
     'Run npm run migrate:all -w packages/db to migrate.',
     'Run npm run migrate:all --workspaces.',
-    'Run `npm run $NAME` or `npm run <script>`.',
+    'Run `npm run $NAME`, `npm run <script>`, `npm run script`, `npm run foo`, or `npm run etc`.',
+    'Use npm run all to check every target.',
+    'Use npm run any script in package.json.',
+    'Use npm run your script name.',
+    'Execute npm run via the CLI.',
+    'This wraps npm run which sets PATH.',
     '<!-- npm run migrate:all -->',
     '<!--',
     'npm run migrate:all',
     '-->',
     'Run `npm run migrate:all` here.',
+    'Run npm run migrate:all now.',
     '',
   ].join('\n');
   commitFile(dir, 'quiet.md', quietDoc);
@@ -3068,7 +3102,8 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     overrides: [{ files: ['docs/muted/**'], rules: { 'missing-npm-script': 'off' } }],
   }));
 
-  // Control cases: a separate block after a `cd bench` block and a `CI/CD` prose mention still flag.
+  // Control cases: a `cd` block applies to following blocks until the next heading,
+  // then resets for subsequent headings (ATX and Setext) and `CI/CD` prose still flags.
   commitFile(dir, 'control.md', [
     '```bash',
     'cd bench',
@@ -3076,10 +3111,27 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
     '```',
     '',
     '```bash',
+    'npm run bench:extra',
+    '```',
+    '',
+    '## Migrations',
+    '',
+    '```bash',
     'npm run migrate:all',
     '```',
     '',
     'In CI/CD, run `npm run migrate:all`.',
+    '',
+    '```bash',
+    'cd tools',
+    '```',
+    '',
+    'Deploy',
+    '------',
+    '',
+    '```bash',
+    'npm run migrate:all',
+    '```',
     '',
   ].join('\n'));
 
@@ -3087,14 +3139,17 @@ test('missing-npm-script skips JSON fences, folder changes, variables, placehold
   assert.deepEqual(
     result.findings.map(({ rule, file, line }) => [rule, file, line]),
     [
-      ['missing-npm-script', 'control.md', 7],
-      ['missing-npm-script', 'control.md', 10],
+      ['missing-npm-script', 'control.md', 13],
+      ['missing-npm-script', 'control.md', 16],
+      ['missing-npm-script', 'control.md', 26],
       ['missing-npm-script', 'quiet.md', 15],
-      ['missing-npm-script', 'quiet.md', 26],
-      ['missing-npm-script', 'quiet.md', 36],
-      ['missing-npm-script', 'quiet.md', 51],
-      ['missing-npm-script', 'quiet.md', 59],
+      ['missing-npm-script', 'quiet.md', 22],
+      ['missing-npm-script', 'quiet.md', 33],
+      ['missing-npm-script', 'quiet.md', 48],
+      ['missing-npm-script', 'quiet.md', 63],
       ['missing-npm-script', 'quiet.md', 71],
+      ['missing-npm-script', 'quiet.md', 88],
+      ['missing-npm-script', 'quiet.md', 89],
     ],
   );
   assert.equal(existsSync(canary), false);

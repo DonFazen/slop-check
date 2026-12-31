@@ -702,11 +702,13 @@ and none of those manifests declares that script. Applicable manifests are read 
 matching source (working tree, index for `--staged`, or target commit for a range or committed-only
 run) without executing any script.
 
-Not flagged: scripts declared in an applicable `package.json`, repositories without an applicable
-`package.json`, malformed, oversized or symlinked manifests, JSON and other non-shell code fences,
-folder changes on the same line or earlier in the same block (such as `cd bench && ...` or `--prefix`),
-variable names (`$NAME`), placeholders (`<script>`), workspace invocations (`-w`, `--workspace`,
-`--workspaces`), `--if-present`, `--stdin`, `--stdin-filename`, and `CHANGELOG.md`.
+Not flagged: scripts declared in an applicable `package.json`, implicit npm scripts (`env`, `restart`
+and `start`), repositories without an applicable `package.json`, malformed, unavailable, oversized or
+symlinked manifests, JSON and other non-shell code fences, folder changes on the same line or in an
+earlier shell block within the same heading section (such as `cd bench && ...` or `--prefix`),
+variable names (`$NAME`), placeholders (`<script>`, `script`, `foo`, `etc`), ambiguous unquoted prose,
+workspace invocations (`-w`, `--workspace`, `--workspaces`), `--if-present`, `--stdin`,
+`--stdin-filename`, and `CHANGELOG.md`.
 
 Why: AI-generated setup guides often invent plausible `npm run` scripts that do not exist in
 `package.json`, leaving broken instructions in the docs.

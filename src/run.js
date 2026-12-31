@@ -12,6 +12,7 @@ import { commitSha, defaultBaseRef, findBase, findBaseFromSha, findRepoRoot, get
 import { getExtension, getLanguage, getRuleExtension, isExampleFile, isExtensionlessPath, isFixtureFile, isTestFile } from './languages.js';
 import { changedCells, readNotebook } from './notebooks.js';
 import { createNpmScriptReader, isChangelogFile } from './npm-scripts.js';
+import { isMarkdownFile } from './rules.js';
 import { scoreFindings } from './score.js';
 import { hasStringBlocks } from './string-blocks.js';
 
@@ -365,30 +366,21 @@ export function runCheck(options) {
   const knownRuleIds = knownIdsFor(customRules);
   const hasOverrides = Boolean(config.overrides?.length);
   const warned = warnRules(config);
-  const npmReader = !isStdin && !isStdinFile ? createNpmScriptReader({ root, revision, sparse }) : null;
-  const wantsNpmScripts = (path, lines, fileEnabled) => npmReader !== null
-    && fileEnabled.has('missing-npm-script')
+  const canCheckNpm = !isStdin && !isStdinFile && (hasOverrides || enabled.has('missing-npm-script'));
+  const npmReader = canCheckNpm ? createNpmScriptReader({ root, revision, sparse }) : null;
+  const isNpmCandidate = (path, lines, firstLine = '') => npmReader !== null
+    && (isNotebook(path) || isMarkdownFile({ extension: getRuleExtension(path, firstLine) }))
     && !isTestFile(path) && !isFixtureFile(path) && !isExampleFile(path)
     && !isChangelogFile({ path })
     && lines.some((line) => line.text.includes('npm'));
   if (npmReader) {
     const manifestUsers = [];
     for (const file of files) {
+      if (!isNpmCandidate(file.path, file.lines, file.firstLine)) continue;
       const fileEnabled = hasOverrides ? enabledRules(config, file.path) : enabled;
-      if (isNotebook(file.path)) {
-        if (wantsNpmScripts(file.path, file.lines, fileEnabled)) {
-          manifestUsers.push(file.path);
-        }
-        continue;
-      }
-      const ext = getRuleExtension(file.path, file.firstLine);
-      if ((ext === 'md' || ext === 'mdx') && wantsNpmScripts(file.path, file.lines, fileEnabled)) {
-        manifestUsers.push(file.path);
-      }
+      if (fileEnabled.has('missing-npm-script')) manifestUsers.push(file.path);
     }
-    if (manifestUsers.length > 0) {
-      npmReader.preload(manifestUsers);
-    }
+    if (manifestUsers.length > 0) npmReader.preload(manifestUsers);
   }
   const unusedIgnores = options.reportUnusedIgnores ? [] : null;
   const collectUnusedIgnores = (path, parts) => {
@@ -410,7 +402,9 @@ export function runCheck(options) {
       }
       const fileEnabled = hasOverrides ? enabledRules(config, file.path) : enabled;
       const fileWarned = hasOverrides ? warnRules(config, file.path) : warned;
-      const npmScripts = wantsNpmScripts(file.path, file.lines, fileEnabled) ? npmReader.scriptsFor(file.path) : null;
+      const npmScripts = fileEnabled.has('missing-npm-script') && isNpmCandidate(file.path, file.lines)
+        ? npmReader.scriptsFor(file.path)
+        : null;
       const notebookParts = npmScripts
         ? notebook.files.map((cell) => (cell.type === 'markdown' ? { ...cell, npmScripts } : cell))
         : notebook.files;
@@ -449,8 +443,7 @@ export function runCheck(options) {
     }
     const ruleExtension = getRuleExtension(file.path, file.firstLine);
     const fileEnabled = hasOverrides ? enabledRules(config, file.path) : enabled;
-    const npmScripts = (ruleExtension === 'md' || ruleExtension === 'mdx')
-      && wantsNpmScripts(file.path, file.lines, fileEnabled)
+    const npmScripts = fileEnabled.has('missing-npm-script') && isNpmCandidate(file.path, file.lines, file.firstLine)
       ? npmReader.scriptsFor(file.path)
       : null;
     if (unusedIgnores) collectUnusedIgnores(file.path, [{ ...file, fenceKnown: true, npmScripts }]);
