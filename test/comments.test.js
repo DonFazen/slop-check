@@ -322,6 +322,18 @@ test('PowerShell here-strings end only at a matching terminator in column one', 
   }
 });
 
+test('PowerShell plain strings keep hash lines as text until the closing quote', () => {
+  for (const quote of ['"', "'"]) {
+    const state = { quote: null, blockDepth: 0 };
+    const read = (line) => getComment(line, 'hash', 'ps1', state);
+    read('$help = ' + quote + 'Usage:');
+    assert.equal(read('# rest of the code remains the same'), null);
+    assert.equal(read('more' + quote + ' # real comment'), 'real comment');
+    assert.equal(read("# don't hide the next line"), "don't hide the next line");
+    assert.equal(read('# next'), 'next');
+  }
+});
+
 test('PowerShell lookalikes do not hide later comments', () => {
   for (const line of ['# @"', '<# @" #>', '$s = "user@"', '$s = @"text"@', 'Write-Host `@"', 'mail me@"']) {
     const state = { quote: null, blockDepth: 0 };
