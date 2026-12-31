@@ -25,6 +25,10 @@ const realPathOf = realpathSync.native;
 export const DEFAULT_IGNORE = [
   '**/node_modules/**',
   '**/vendor/**',
+  '**/third_party/**',
+  '**/Pods/**',
+  '**/bower_components/**',
+  '**/.yarn/releases/**',
   '**/dist/**',
   '**/build/**',
   '**/out/**',
