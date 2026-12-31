@@ -187,6 +187,39 @@ test('scope diff on a schedule run checks nothing and does not suggest --all', a
   assert.doesNotMatch(summary, /--all/);
 });
 
+test('ignore-whitespace skips an indentation edit but still checks a new line', async (t) => {
+  const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false' } });
+  commitFile(repo, 'old.js', 'debugger;\n');
+  const base = git(repo, 'rev-parse', 'HEAD').trim();
+  writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({ pull_request: { number: 7, base: { sha: base } } }));
+  commitFile(repo, 'old.js', '  debugger;\n');
+  commitFile(repo, 'new.js', 'debugger;\n');
+
+  for (const [value, count] of [[undefined, 2], ['false', 2], ['true', 1]]) {
+    const inputs = value === undefined ? env : { ...env, 'INPUT_IGNORE-WHITESPACE': value };
+    writeFileSync(env.GITHUB_OUTPUT, '');
+    writeFileSync(env.GITHUB_STEP_SUMMARY, '');
+    const result = await quietly(() => runAction({ env: inputs, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+    assert.equal(result.failed, false);
+    assert.ok(readFileSync(env.GITHUB_OUTPUT, 'utf8').includes(`findings=${count}\n`));
+    const summary = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
+    assert.match(summary, /new\.js/);
+    assert.equal(summary.includes('old.js'), count === 2);
+  }
+});
+
+test('ignore-whitespace rejects a typo and cannot be enabled for scope all', async (t) => {
+  for (const [inputs, message] of [
+    [{ 'INPUT_IGNORE-WHITESPACE': 'yes' }, 'ignore-whitespace must be true or false'],
+    [{ INPUT_SCOPE: 'all', 'INPUT_IGNORE-WHITESPACE': 'true' }, 'ignore-whitespace requires scope: diff'],
+  ]) {
+    const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false', ...inputs } });
+    const { result, output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+    assert.equal(result.exitCode, 2);
+    assert.ok(output.includes(message), output);
+  }
+});
+
 test('an unknown scope fails the job instead of checking the diff', async (t) => {
   const { repo, env } = setupMergedSchedule(t, 'al');
   const { fetchFn } = fakeFetch([]);
@@ -856,6 +889,21 @@ test('an invalid max-findings fails with a clear error', async (t) => {
     assert.deepEqual(result, { score: null, failed: true, exitCode: 2 }, value);
     assert.match(output, /::error::.*max-findings must be a whole number, 0 or more/);
   }
+});
+
+test('maxWarnings from config fails the job when exceeded and passes within limit (#671)', async (t) => {
+  const { repo, env } = setup(t, { inputs: { 'INPUT_MAX-SCORE': '0', INPUT_COMMENT: 'false' } });
+  commitFile(repo, '.slopcheckrc.json', JSON.stringify({ rules: { 'empty-catch': 'warn' }, maxWarnings: 0 }));
+
+  const fail = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(fail.result, { score: 0, failed: true });
+  assert.match(fail.output, /^::error::1 warning is above max-warnings 0 \(from \.slopcheckrc\.json\)\.$/m);
+  assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^Failed `max-warnings 0`\.$/m);
+  assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), /^passed=false$/m);
+
+  commitFile(repo, '.slopcheckrc.json', JSON.stringify({ rules: { 'empty-catch': 'warn' }, maxWarnings: 1 }));
+  const pass = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(pass.result, { score: 0, failed: false });
 });
 
 test('an invalid max-score fails with a clear error', async (t) => {

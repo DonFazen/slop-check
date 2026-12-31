@@ -1135,6 +1135,58 @@ test('restating JSX comments are checked as standalone comment lines (#696)', ()
   }
 });
 
+function historyLines(texts) {
+  const lines = texts.map((text, index) => ({ number: index + 1, text }));
+  return checkFile({ path: 'a.js', lines }, new Set(['change-history-comment'])).map((f) => f.line);
+}
+
+test('flags an edit right after a bare block comment opener (#884)', () => {
+  assert.deepEqual(historyLines([
+    '/**',
+    ' * Updated to use the new cache API.',
+    ' */',
+    'export function get() {}',
+    '',
+    '// Updated to use the new cache API.',
+    'export function put() {}',
+  ]), [2, 6]);
+});
+
+test('reads the first line after an indented plain block opener (#884)', () => {
+  assert.deepEqual(historyLines(['  /*  ', '  Removed unused imports.', '  */']), [2]);
+});
+
+test('keeps skipping comment continuations after prose or a blank comment line (#884)', () => {
+  assert.deepEqual(historyLines(['/**', ' * The cache is', ' * updated to match the server.', ' */']), []);
+  assert.deepEqual(historyLines(['/* The cache is', ' * updated to match the server.', ' */']), []);
+  assert.deepEqual(historyLines(['/** The cache is', ' * updated to match the server.', ' */']), []);
+  assert.deepEqual(historyLines(['// The cache is', '// updated to match the server.']), []);
+  assert.deepEqual(historyLines(['/**', ' *', ' * Updated to use the new API.', ' */']), []);
+});
+
+test('uses the same edit phrases in line comments and at the start of a block (#884)', () => {
+  for (const text of [
+    'Updated the current record.',
+    'Updated the current user record.',
+    'Updated the current record to use the new API.',
+  ]) {
+    assert.deepEqual(historyLines(['// ' + text]), [1]);
+    for (const opener of ['/**', '/*']) {
+      assert.deepEqual(historyLines([opener, ' * ' + text, ' */']), [2]);
+    }
+  }
+  assert.deepEqual(historyLines(['/**', ' * Updated mapping table lives in the cache.', ' */']), []);
+});
+
+test('flags a wrapped edit whether or not the diff includes the opener (#884)', () => {
+  const texts = ['/**', ' * Updated the current record', ' * to use the new API.', ' */'];
+  const sourceLines = texts.map((text, index) => ({ number: index + 1, text }));
+  const file = { path: 'a.js', sourceLines, lines: [sourceLines[1]] };
+  const findings = checkFile(file, new Set(['change-history-comment']));
+  assert.deepEqual(findings.map((f) => f.line), [2]);
+  assert.deepEqual(historyLines(texts), [2]);
+});
+
 test('reads Lua --[[ ]] / --[==[ ]==] and Haskell {- -} block comments (#727)', () => {
   const check = (path, lines) => checkFile(
     { path, lines: lines.map((text, index) => ({ number: index + 1, text })) },
@@ -1253,5 +1305,42 @@ test('more regex forms in Perl and Ruby leave the next comment visible (#641)', 
     [`my $half = $m/2; # note and/or more`, 'pl'], [`y = split / 2 # note and/or more`, 'rb'],
   ]) {
     assert.match(String(getComment(line, 'hash', extension)), /^note/, line);
+  }
+});
+
+test('JSX text in a .js file does not hide the comment after it', () => {
+  assert.equal(getComment("const a = <p>don't</p> // rest of the code remains the same", 'slash', 'js'), 'rest of the code remains the same');
+  assert.equal(getComment('const b = <p>Press the ` key</p>;', 'slash', 'js'), null);
+  assert.equal(getComment('// rest of the code remains the same', 'slash', 'js'), 'rest of the code remains the same');
+});
+
+test('JSX text in a .js file leaves plain JavaScript comments visible', () => {
+  const plain = [
+    'if (a < b) { run(); } // rest of the code remains the same',
+    'const c = a <b && b > 0; // rest of the code remains the same',
+    'const r = /<div>/g; // rest of the code remains the same',
+    'const t = `<p>${x}</p>`; // rest of the code remains the same',
+    'const d = x / 2; // rest of the code remains the same',
+    'const q = a < b ? 1 : 2; // rest of the code remains the same',
+  ];
+  for (const line of plain) {
+    assert.equal(getComment(line, 'slash', 'js'), 'rest of the code remains the same', line);
+  }
+});
+
+test('HTML in template strings opens no JSX element, so the comment after it is read (#896)', () => {
+  const note = '// rest of the code remains the same';
+  for (const extension of ['js', 'jsx', 'tsx']) {
+    for (const line of [
+      "const s = `${a ? `<b>` : ''}`;",
+      "const s = `${a ? `<b title=\"${b}\">` : ''}`;",
+      "const s = `<ul>${list.map((x) => `<li>${x}`).join('')}`;",
+    ]) {
+      assert.equal(getComment(`${line} ${note}`, 'slash', extension), 'rest of the code remains the same', `${extension} ${line}`);
+    }
+    const texts = ['const s = `', `  <p>\`; ${note}`, 'const t = `x`;', note, `const u = \`\${a ? \`<b>it's\` : ''}\`; ${note}`];
+    const lines = texts.map((text, i) => ({ number: i + 1, text }));
+    const findings = checkFile({ path: `a.${extension}`, lines }, new Set(['placeholder-code']));
+    assert.deepEqual(findings.map((finding) => finding.line), [2, 4, 5], extension);
   }
 });

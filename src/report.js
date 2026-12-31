@@ -242,6 +242,9 @@ export function formatText(result, options) {
   if (options.findingsLimitHit) {
     out.push(paint(`${findingsAre(options.counted)} above the limit of ${options.maxFindings}.`, 'red', useColor));
   }
+  if (options.warningsLimitHit) {
+    out.push(paint(`${warningsAre(options.warningCount)} above the limit of ${options.maxWarnings}.`, 'red', useColor));
+  }
   out.push(...formatUnusedIgnores(result));
   out.push('');
   return out.join('\n');
@@ -250,6 +253,11 @@ export function formatText(result, options) {
 // The start of the sentence for a failed `maxFindings`.
 export function findingsAre(count) {
   return count === 1 ? '1 finding is' : `${count} findings are`;
+}
+
+// The start of the sentence for a failed `maxWarnings`.
+export function warningsAre(count) {
+  return count === 1 ? '1 warning is' : `${count} warnings are`;
 }
 
 function appendFindings(out, findings, useColor) {
@@ -527,6 +535,7 @@ export function formatJunit(result) {
 export function jsonFields(result, options = {}) {
   const maxScore = options.maxScore ?? null;
   const maxFindings = options.maxFindings ?? null;
+  const maxWarnings = options.maxWarnings ?? null;
   const failOn = options.failOn ?? null;
   const passed = options.passed ?? (maxScore === null || result.score <= maxScore);
   const fields = {
@@ -534,6 +543,7 @@ export function jsonFields(result, options = {}) {
     label: result.label,
     maxScore,
     maxFindings,
+    maxWarnings,
     failOn,
     passed,
     base: result.base,
@@ -712,6 +722,7 @@ function renderMarkdown(result, text, options, fence) {
   const failed = [];
   if (options.scoreLimitHit) failed.push(`\`max-score ${options.maxScore}\``);
   if (options.findingsLimitHit) failed.push(`\`max-findings ${options.maxFindings}\``);
+  if (options.warningsLimitHit) failed.push(`\`max-warnings ${options.maxWarnings}\``);
   if (options.failOnHit) failed.push(`\`fail-on ${options.failOn}\``);
   if (failed.length) lines.push(`Failed ${failed.join(', ').replace(/, (?=[^,]*$)/, ' and ')}.`, '');
   if (options.configChanged) lines.push('This pull request changes the slop-check config.', '');

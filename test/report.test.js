@@ -181,7 +181,7 @@ test('text report says when files were skipped by slop-check-ignore-file (#49)',
 
 test('json report has the documented keys', () => {
   const parsed = JSON.parse(formatJson(RESULT));
-  assert.deepEqual(Object.keys(parsed), ['score', 'label', 'maxScore', 'maxFindings', 'failOn', 'passed', 'base', 'mode', 'files', 'skippedLarge', 'skippedBinary', 'suppressedFiles', 'suppressed', 'addedLines', 'findings']);
+  assert.deepEqual(Object.keys(parsed), ['score', 'label', 'maxScore', 'maxFindings', 'maxWarnings', 'failOn', 'passed', 'base', 'mode', 'files', 'skippedLarge', 'skippedBinary', 'suppressedFiles', 'suppressed', 'addedLines', 'findings']);
   assert.equal(parsed.maxScore, null);
   assert.equal(parsed.failOn, null);
   assert.equal(parsed.passed, true);
@@ -362,6 +362,28 @@ test('shortened Markdown keeps the scope, counts and skipped files (#677)', () =
   assert.ok(Buffer.byteLength(summary) <= 1000);
   const shown = summary.match(/^- \[/gm).length;
   assert.ok(summary.includes(`${900 - shown} findings not shown`));
+});
+
+test('shortened stats Markdown retains all suppression and skipped-file notes', () => {
+  const result = {
+    ...RESULT, files: 40, addedLines: 40,
+    baselined: 3, suppressed: 2, suppressedFiles: 1, skippedLarge: 1,
+    findings: Array.from({ length: 40 }, (_, i) => ({
+      ...RESULT.findings[0], rule: `sample-${i}`, file: `src/${'界'.repeat(2000)}-${i}.js`,
+    })),
+  };
+  const comment = formatMarkdown(result, { stats: true });
+  const summary = formatMarkdown(result, { stats: true, maxBytes: 4096 });
+  for (const report of [comment, summary]) {
+    assert.match(report, /report cut short/);
+    assert.match(report, /Baseline hid 3 findings\./);
+    assert.match(report, /Markers hid 2 findings\./);
+    assert.match(report, /1 file skipped by file markers\./);
+    assert.match(report, /1 file skipped: over 1 MiB\./);
+  }
+  const body = /slop-check  .*in the text output\./s.exec(comment)[0];
+  assert.ok(body.length <= 60000);
+  assert.ok(Buffer.byteLength(summary) <= 4096);
 });
 
 test('shortened Markdown counts the unused markers that it does not list', () => {

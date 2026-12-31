@@ -135,7 +135,7 @@ function isDigitSeparator(text, index, previous) {
   return start - 1 === previous || /\d/.test(text[start]);
 }
 
-const JSX_EXTENSIONS = new Set(['jsx', 'tsx']);
+const JSX_EXTENSIONS = new Set(['js', 'jsx', 'tsx']);
 const REGEX_PREFIX_KEYWORDS = new Set([
   'return',
   'throw',
@@ -228,7 +228,7 @@ export function readHtmlComments(text, state = {}) {
   return { comments, markupText: markupText + ' '.repeat(text.length - markupText.length) };
 }
 
-function isRegexStart(text, index, extension) {
+export function isRegexStart(text, index, extension) {
   let previous = index - 1;
 
   while (previous >= 0 && /\s/.test(text[previous])) {
@@ -284,7 +284,7 @@ export function newLineMemory(text) {
 }
 
 // The index of the `/` that closes the regex opened at `start`, or -1.
-function skipRegexLiteral(line, start) {
+export function skipRegexLiteral(line, start) {
   line.regexEnds ??= readRegexEnds(line.text);
   return line.regexEnds[start + 1];
 }
@@ -637,13 +637,13 @@ export function skipJsxExpression(line, open) {
 // apostrophe in JSX text does not open a string that eats the rest of the line. One walk
 // per line, not one per character: a long line would otherwise cost far more than it is
 // worth. `openAtEnd` says the line ends inside an element.
-function readJsxText(text) {
+function readJsxText(text, startsInTemplate) {
   const mask = new Uint8Array(text.length);
   // Each open element is one entry, so closing a child returns to its parent's
   // text instead of ending it.
   const open = [];
   const line = newLineMemory(text);
-  let quote = null;
+  let quote = startsInTemplate ? '`' : null;
 
   for (let i = 0; i < text.length; i += 1) {
     const char = text[i];
@@ -651,6 +651,9 @@ function readJsxText(text) {
     if (quote) {
       if (char === '\\') {
         i += 1;
+      } else if (quote === '`' && text.startsWith('${', i)) {
+        // The expression can hold another template, whose HTML is not JSX.
+        i = skipJsxExpression(line, i + 1) - 1;
       } else if (char === quote) {
         quote = null;
       }
@@ -692,6 +695,16 @@ function readJsxText(text) {
       continue;
     }
 
+    // A regex literal such as `/<div>/g` is JavaScript, not a tag, so its `<` must not open
+    // an element that hides the rest of the line. `//` and `/*` are comments, not regexes.
+    if (char === '/' && text[i + 1] !== '/' && text[i + 1] !== '*' && isRegexStart(text, i)) {
+      const regexEnd = skipRegexLiteral(line, i);
+      if (regexEnd !== -1) {
+        i = regexEnd;
+        continue;
+      }
+    }
+
     if (QUOTES.includes(char)) {
       quote = char;
     } else if (char === '<') {
@@ -708,7 +721,7 @@ function readJsxText(text) {
   return { mask, openAtEnd: open.length > 0 };
 }
 
-function findInlineMarker(text, marker, extension, state, code) {
+function findInlineMarker(text, marker, extension, state, code, codeColumns) {
   let quote = state?.quote ?? null;
   let rustRaw = state?.rustRaw ?? false;
   let rRaw = state?.rRaw ?? false;
@@ -718,7 +731,7 @@ function findInlineMarker(text, marker, extension, state, code) {
   let shellEscapes = state?.shellEscapes ?? false;
   const line = newLineMemory(text);
   // A line without `<` holds no tag, so it holds no JSX text either.
-  const jsx = JSX_EXTENSIONS.has(extension) && text.includes('<') ? readJsxText(text) : null;
+  const jsx = JSX_EXTENSIONS.has(extension) && text.includes('<') ? readJsxText(text, quote === '`') : null;
   // Each open ${...} expression has its own brace depth; a nested template
   // can start another expression before the outer one ends.
   const interpolation = state?.interpolation;
@@ -969,6 +982,7 @@ function findInlineMarker(text, marker, extension, state, code) {
       i = literalEnd;
       continue;
     }
+    if (codeColumns) codeColumns[i] = 1;
     code?.push(char);
   }
 
@@ -1661,7 +1675,7 @@ export function consumeHeredocLine(text, extension, state) {
 }
 
 // Unlike comment text, code can resume on the same line after a block comment.
-export function readTestCode(lines, extension) {
+export function readTestCode(lines, extension, columnsForLine) {
   let state;
   return lines.map(({ number, text }, index) => {
     if (number !== lines[index - 1]?.number + 1) {
@@ -1676,16 +1690,18 @@ export function readTestCode(lines, extension) {
         return '';
       }
     }
+    let codeColumns = columnsForLine?.(index, text);
     if (state.inBlock) {
       const end = text.indexOf('*/');
       if (end === -1) {
         return '';
       }
       text = text.slice(end + 2);
+      codeColumns = codeColumns?.subarray(end + 2);
       state.inBlock = false;
     }
     const code = state.quote ? ['""'] : [];
-    findInlineMarker(text, extension === 'rb' || extension === 'py' ? '#' : '//', extension, state, code);
+    findInlineMarker(text, extension === 'rb' || extension === 'py' ? '#' : '//', extension, state, code, codeColumns);
     return code.join('');
   });
 }

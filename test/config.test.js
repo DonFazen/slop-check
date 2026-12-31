@@ -118,7 +118,7 @@ test('dots and other characters are literal', () => {
 
 test('no config file gives defaults', (t) => {
   const config = loadConfig(dirWithConfig(t));
-  assert.deepEqual(config, { rules: {}, ignore: [], overrides: [], maxScore: null, maxFindings: null, failOn: null, warnings: [], errors: [], files: [], parts: [] });
+  assert.deepEqual(config, { rules: {}, ignore: [], overrides: [], maxScore: null, maxFindings: null, maxWarnings: null, failOn: null, warnings: [], errors: [], files: [], parts: [] });
   assert.ok(enabledRules(config).has('empty-catch'));
   assert.ok(!enabledRules(config).has('em-dash'));
   assert.ok(!enabledRules(config).has('ai-attribution'));
@@ -288,6 +288,20 @@ test('maxFindings takes a whole number, and a config overrides the one it extend
     const config = loadConfig(dirWithConfig(t, `{ "maxFindings": ${value} }`));
     assert.deepEqual(config.errors, ['"maxFindings" in .slopcheckrc.json must be a whole number, 0 or more'], value);
     assert.equal(config.maxFindings, null);
+  }
+});
+
+test('maxWarnings takes a whole number, and a config overrides the one it extends (#671)', (t) => {
+  const dir = dirWithConfig(t, '{ "extends": "./base.json" }');
+  writeFileSync(join(dir, 'base.json'), '{ "maxWarnings": 5 }');
+  assert.equal(loadConfig(dir).maxWarnings, 5);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "extends": "./base.json", "maxWarnings": 0 }');
+  assert.equal(loadConfig(dir).maxWarnings, 0);
+
+  for (const value of ['"3"', '-1', '1.5', 'null']) {
+    const config = loadConfig(dirWithConfig(t, `{ "maxWarnings": ${value} }`));
+    assert.deepEqual(config.errors, ['"maxWarnings" in .slopcheckrc.json must be a whole number, 0 or more'], value);
+    assert.equal(config.maxWarnings, null);
   }
 });
 

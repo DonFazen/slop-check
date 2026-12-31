@@ -7,7 +7,7 @@ import { basename, dirname, isAbsolute, normalize, relative, resolve, sep } from
 import { CONFIG_FILE, customRulesOf, enabledRules, loadConfig, loadConfigFile, warnRules } from './config.js';
 import { checkPullRequestText } from './check.js';
 import { changedPaths, commitExists, findBaseFromSha, findRepoRoot, git, headContains, isShallowRepository, SlopCheckError } from './git.js';
-import { checkedInputs, codeFence, countSeverities, docsUrl, escapeMessage, findingsAre, formatAnnotations, formatMarkdown, formatSarif, formatText } from './report.js';
+import { checkedInputs, codeFence, countSeverities, docsUrl, escapeMessage, findingsAre, formatAnnotations, formatMarkdown, formatSarif, formatText, warningsAre } from './report.js';
 import { runCheck, tagWarnings } from './run.js';
 import { scoreFindings } from './score.js';
 
@@ -46,6 +46,7 @@ function readInputs(env) {
   const maxFindingsText = (env['INPUT_MAX-FINDINGS'] || '').trim();
   const pullRequestText = (env['INPUT_PULL-REQUEST-TEXT'] || '').trim().toLowerCase();
   const stats = (env.INPUT_STATS || '').trim().toLowerCase();
+  const ignoreWhitespace = (env['INPUT_IGNORE-WHITESPACE'] || '').trim();
   const strictConfig = (env['INPUT_STRICT-CONFIG'] || '').trim().toLowerCase();
   return {
     // Number('0x1e') is 30 and Number('1e1') is 10, so only digits count. An
@@ -55,6 +56,7 @@ function readInputs(env) {
     failOn: (env['INPUT_FAIL-ON'] || '').trim().toLowerCase() || null,
     comment: comment === 'on-findings' ? comment : parseBooleanInput(comment),
     annotations: parseBooleanInput(env.INPUT_ANNOTATIONS),
+    ignoreWhitespace: ignoreWhitespace === '' ? false : parseBooleanInput(ignoreWhitespace),
     stats: stats === '' ? false : parseBooleanInput(stats),
     pullRequestText: pullRequestText === '' ? false : parseBooleanInput(pullRequestText),
     workingDirectory: (env['INPUT_WORKING-DIRECTORY'] || '').trim(),
@@ -664,6 +666,12 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     if (inputs.scope === null) {
       throw new SlopCheckError('scope must be diff or all');
     }
+    if (inputs.ignoreWhitespace === null) {
+      throw new SlopCheckError('ignore-whitespace must be true or false');
+    }
+    if (inputs.ignoreWhitespace && inputs.scope === 'all') {
+      throw new SlopCheckError('ignore-whitespace requires scope: diff');
+    }
     if (inputs.baseline && inputs.scope !== 'all') {
       throw new SlopCheckError('baseline requires scope: all');
     }
@@ -709,6 +717,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
       base = pickBase(env.GITHUB_EVENT_NAME, event, root);
       result = runCheck({
         cwd: workdir, mode: 'branch', ...base, config, paths: inputs.paths, committedOnly: true, notebooks: true,
+        ignoreWhitespace: inputs.ignoreWhitespace,
       });
     }
     if (event.pull_request) {
@@ -781,10 +790,13 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
   }
   const maxScore = inputs.maxScore ?? config.maxScore;
   const maxFindings = inputs.maxFindings ?? config.maxFindings;
+  const maxWarnings = config.maxWarnings;
   const scoreLimitHit = maxScore !== null && result.score > maxScore;
   const failOn = inputs.failOn ?? config.failOn;
   const enforced = result.findings.filter((finding) => finding.level !== 'warn');
+  const warningCount = result.findings.length - enforced.length;
   const findingsLimitHit = maxFindings !== null && enforced.length > maxFindings;
+  const warningsLimitHit = maxWarnings !== null && warningCount > maxWarnings;
   const counts = countSeverities(enforced);
   const worst = counts.high > 0 ? 'high' : counts.medium > 0 ? 'medium' : counts.low > 0 ? 'low' : null;
   const findingsAtOrAbove = {
@@ -798,7 +810,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
   const reportOptions = {
     checked: checkedInputs(inputs),
     marker, docsUrl: docsUrl(), fullReport: 'in the job log',
-    maxScore, scoreLimitHit, maxFindings, findingsLimitHit, failOn, failOnHit, configChanged, linkBase, stats: inputs.stats,
+    maxScore, scoreLimitHit, maxFindings, findingsLimitHit, maxWarnings, warningsLimitHit, failOn, failOnHit, configChanged, linkBase, stats: inputs.stats,
   };
   if (env.GITHUB_STEP_SUMMARY) {
     appendFileSync(env.GITHUB_STEP_SUMMARY, formatMarkdown(result, { ...reportOptions, maxBytes: MAX_STEP_SUMMARY_BYTES }));
@@ -834,7 +846,10 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
   if (findingsLimitHit) {
     limitErrors.push(`${findingsAre(enforced.length)} above max-findings ${maxFindings} (from ${sourceOf(inputs.maxFindings)}).`);
   }
-  // One line for both, since GitHub shows only 10 errors and up to 8 of them are findings.
+  if (warningsLimitHit) {
+    limitErrors.push(`${warningsAre(warningCount)} above max-warnings ${maxWarnings} (from ${sourceOf(null)}).`);
+  }
+  // One line for all limit failures, since GitHub shows only 10 errors and up to 8 of them are findings.
   if (limitErrors.length > 0) {
     process.stdout.write(`::error::${limitErrors.join(' ')}\n`);
   }
@@ -843,7 +858,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     process.stdout.write(`::error::A ${worst} finding is at or above fail-on ${failOn}.\n`);
   }
 
-  const passed = !scoreLimitHit && !findingsLimitHit && !failOnHit;
+  const passed = !scoreLimitHit && !findingsLimitHit && !warningsLimitHit && !failOnHit;
   if (env.GITHUB_OUTPUT) {
     const outputs = [
       `score=${result.score}`,

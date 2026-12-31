@@ -9,7 +9,7 @@ import { codeWithoutComments, RULES } from './rules.js';
 
 export const CONFIG_FILE = '.slopcheckrc.json';
 
-export const KNOWN_KEYS = ['extends', 'rules', 'customRules', 'ignore', 'overrides', 'maxScore', 'maxFindings', 'failOn', 'baseline', 'base'];
+export const KNOWN_KEYS = ['extends', 'rules', 'customRules', 'ignore', 'overrides', 'maxScore', 'maxFindings', 'maxWarnings', 'failOn', 'baseline', 'base'];
 // Allowed so a config can point at schema/slopcheckrc.schema.json for editor completion.
 export const ALLOWED_KEYS = ['$schema'];
 const OVERRIDE_KEYS = ['files', 'rules'];
@@ -558,7 +558,7 @@ function readOverrides(rawOverrides, knownIds, warnings, name, deferUnknown = fa
 }
 
 function defaultConfig() {
-  return { rules: {}, ignore: [], overrides: [], maxScore: null, maxFindings: null, failOn: null, warnings: [], errors: [], files: [], parts: [] };
+  return { rules: {}, ignore: [], overrides: [], maxScore: null, maxFindings: null, maxWarnings: null, failOn: null, warnings: [], errors: [], files: [], parts: [] };
 }
 
 function isWithinRoot(rootPath, targetPath) {
@@ -619,6 +619,9 @@ function mergeConfigs(configs) {
     if (part.maxFindings !== null) {
       merged.maxFindings = part.maxFindings;
     }
+    if (part.maxWarnings !== null) {
+      merged.maxWarnings = part.maxWarnings;
+    }
     if (part.failOn !== null) {
       merged.failOn = part.failOn;
     }
@@ -634,6 +637,7 @@ function mergeConfigs(configs) {
     merged.parts.push({
       maxScore: part.maxScore,
       maxFindings: part.maxFindings,
+      maxWarnings: part.maxWarnings,
       failOn: part.failOn,
       baseline: part.baseline,
       base: part.base,
@@ -687,6 +691,21 @@ export function loadConfigFile(path, name, rootDir) {
   const parts = [];
   addConfigFile(resolve(path), name, { rootDir, open: new Map(), seen: new Set(), stopped: false, parts });
   return mergeConfigs(parts.reverse());
+}
+
+// Reads the file given as `--config`, or as `config` in the Node API. `option` is that name.
+export function loadNamedConfig(file, cwd, option) {
+  if (file === '') {
+    throw new SlopCheckError(`${option} needs a config file`);
+  }
+  let repoRoot;
+  try {
+    repoRoot = findRepoRoot(cwd);
+  } catch {
+    // A diff and --list-rules work outside a repository. The config's folder is the limit then.
+    repoRoot = undefined;
+  }
+  return loadConfigFile(resolve(cwd, file), file, repoRoot);
 }
 
 // Adds a config file to `parts`, then the files it extends, the last one first. In this order
@@ -854,6 +873,14 @@ function readConfigFile(path, name) {
     }
   }
 
+  if (raw.maxWarnings !== undefined) {
+    if (Number.isInteger(raw.maxWarnings) && raw.maxWarnings >= 0) {
+      config.maxWarnings = raw.maxWarnings;
+    } else {
+      config.errors.push(`"maxWarnings" in ${name} must be a whole number, 0 or more`);
+    }
+  }
+
   return { config, extendPaths: readExtendsList(raw.extends, name, config.errors) };
 }
 
@@ -969,6 +996,31 @@ export function ruleSettings(config, path) {
     settings.set(id, { value: 'off', from: null });
   }
   return settings;
+}
+
+function knownRules(ruleIds, config) {
+  const knownIds = allRules(config).map((rule) => rule.id);
+  const unknown = ruleIds.find((ruleId) => !knownIds.includes(ruleId));
+  if (unknown !== undefined) {
+    throw new SlopCheckError(`unknown rule "${unknown}". Valid rules: ${knownIds.join(', ')}`);
+  }
+  return [...new Set(ruleIds)];
+}
+
+// Applies `--rule` and `--skip-rule`, or `rules` and `skipRules` in the Node API, to the config.
+// `names` holds the two names for the error. An empty list means no filter.
+export function filterRules(config, names, only = [], skipped = []) {
+  if (only.length > 0) {
+    config.onlyRules = knownRules(only, config);
+  }
+  if (skipped.length > 0) {
+    config.skipRules = knownRules(skipped, config);
+  }
+  // Such a rule would not run, and a gate with no rule left always passes.
+  const contradicted = only.find((ruleId) => skipped.includes(ruleId));
+  if (contradicted !== undefined) {
+    throw new SlopCheckError(`rule "${contradicted}" is in both ${names.join(' and ')}`);
+  }
 }
 
 export function enabledRules(config, path) {

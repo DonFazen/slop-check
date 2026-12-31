@@ -1868,6 +1868,94 @@ test('a baseline matches trimmed lines by rule and file, once per recorded copy'
   assert.equal(scan({ baseline }).score, 0);
 });
 
+test('--update-baseline with --path or --ignore keeps the entries of files it did not select (#878)', (t) => {
+  const cwd = makeRepo(t);
+  const baseline = 'known.json';
+  const scan = (flags) => runCheck({ cwd, mode: 'all', notebooks: true, ...flags });
+  const entries = () => JSON.parse(readFileSync(join(cwd, baseline), 'utf8')).findings;
+  const files = () => entries().map((entry) => entry.file);
+  for (const folder of ['app', 'lib', 'old']) {
+    mkdirSync(join(cwd, folder));
+    writeFileSync(join(cwd, folder, 'a.js'), '} catch (err) {}\ndebugger;\n');
+  }
+  git(cwd, 'add', '.');
+  scan({ updateBaseline: baseline });
+  const first = entries();
+  assert.deepEqual(files(), ['app/a.js', 'app/a.js', 'lib/a.js', 'lib/a.js', 'old/a.js', 'old/a.js']);
+
+  scan({ updateBaseline: baseline, paths: ['app'] });
+  assert.deepEqual(entries(), first);
+
+  // A fixed line leaves the list and a new file in the selected folder joins it.
+  writeFileSync(join(cwd, 'app/a.js'), 'debugger;\n');
+  writeFileSync(join(cwd, 'app/new.js'), 'debugger;\n');
+  // The entry of a file that moved outside the selection still matches by its line.
+  git(cwd, 'mv', 'old/a.js', 'old/moved.js');
+  // A new finding outside the selection is not recorded.
+  writeFileSync(join(cwd, 'lib/new.js'), '} catch (other) {}\n');
+  git(cwd, 'add', '.');
+  scan({ updateBaseline: baseline, paths: ['app'] });
+  assert.deepEqual(files(), ['app/a.js', 'app/new.js', 'lib/a.js', 'lib/a.js', 'old/a.js', 'old/a.js']);
+  const checked = scan({ baseline });
+  assert.equal(checked.baselined, 6);
+  assert.deepEqual(checked.findings.map(({ file }) => file), ['lib/new.js']);
+  git(cwd, 'rm', '-qf', 'app/new.js');
+  scan({ updateBaseline: baseline, paths: ['app'] });
+  assert.deepEqual(files(), ['app/a.js', 'lib/a.js', 'lib/a.js', 'old/a.js', 'old/a.js']);
+
+  // `--ignore` leaves files out too, here on top of `--path`.
+  const config = loadConfig(cwd);
+  config.ignore = [...config.ignore, 'lib/a.js'];
+  writeFileSync(join(cwd, 'lib/a.js'), 'const fixed = 1;\n');
+  scan({ updateBaseline: baseline, paths: ['lib'], config, extraIgnores: true });
+  assert.deepEqual(files(), ['app/a.js', 'lib/a.js', 'lib/a.js', 'lib/new.js', 'old/a.js', 'old/a.js']);
+  scan({ updateBaseline: baseline, config, extraIgnores: true });
+  assert.deepEqual(files(), ['app/a.js', 'lib/a.js', 'lib/a.js', 'lib/new.js', 'old/moved.js', 'old/moved.js']);
+
+  // Without a filter the whole list is replaced.
+  scan({ updateBaseline: baseline });
+  assert.deepEqual(files(), ['app/a.js', 'lib/new.js', 'old/moved.js', 'old/moved.js']);
+});
+
+test('a file moved into the selected folder leaves a stale entry that --prune-baseline removes (#878)', (t) => {
+  const cwd = makeRepo(t);
+  const baseline = 'known.json';
+  const scan = (flags) => runCheck({ cwd, mode: 'all', notebooks: true, ...flags });
+  const files = () => JSON.parse(readFileSync(join(cwd, baseline), 'utf8')).findings.map((entry) => entry.file);
+  mkdirSync(join(cwd, 'app'));
+  mkdirSync(join(cwd, 'lib'));
+  writeFileSync(join(cwd, 'lib/a.js'), 'debugger;\n');
+  git(cwd, 'add', '.');
+  scan({ updateBaseline: baseline });
+  git(cwd, 'mv', 'lib/a.js', 'app/a.js');
+  scan({ updateBaseline: baseline, paths: ['app'] });
+  assert.deepEqual(files(), ['app/a.js', 'lib/a.js']);
+  assert.equal(scan({ baseline }).staleBaseline, 1);
+
+  scan({ pruneBaseline: baseline });
+  assert.deepEqual(files(), ['app/a.js']);
+  writeFileSync(join(cwd, 'app/a.js'), 'debugger;\ndebugger;\n');
+  assert.equal(scan({ baseline }).findings.length, 1);
+});
+
+test('a filtered --update-baseline refuses a version 1 baseline (#878)', (t) => {
+  const cwd = makeRepo(t);
+  const baseline = 'known.json';
+  const scan = (flags) => runCheck({ cwd, mode: 'all', notebooks: true, ...flags });
+  const v1 = JSON.stringify({ version: 1, findings: ['a'.repeat(64)] });
+  writeFileSync(join(cwd, baseline), v1);
+  for (const filter of [{ paths: ['clean.js'] }, { extraIgnores: true }]) {
+    assert.throws(() => scan({ updateBaseline: baseline, ...filter }), (error) => {
+      assert.ok(error instanceof SlopCheckError);
+      assert.match(error.message, /known\.json has no file names.*Run --update-baseline once without --path and --ignore/);
+      return true;
+    });
+    assert.equal(readFileSync(join(cwd, baseline), 'utf8'), v1);
+  }
+  scan({ updateBaseline: baseline });
+  assert.deepEqual(JSON.parse(readFileSync(join(cwd, baseline), 'utf8')), { version: 2, findings: [] });
+});
+
 test('--prune-baseline drops fixed entries without adding new ones, preserves renames and v1, and skips partial scans (#964)', (t) => {
   const cwd = makeRepo(t);
   const scan = (flags) => runCheck({ cwd, mode: 'all', notebooks: true, ...flags });

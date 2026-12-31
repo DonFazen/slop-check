@@ -604,6 +604,44 @@ describe('debug-leftover', () => {
       assert.deepEqual(findings.map((finding) => finding.line), [4], call);
     }
   });
+  test('ignores console.log samples in strings and comments (#879)', () => {
+    assertClean('debug-leftover', 'help.js', "const help = \"Add console.log('here') to trace the call\";");
+    assertClean('debug-leftover', 'help.js', "run(); // console.log('here')");
+    assertClean('debug-leftover', 'help.js', "save(); /* console.log('user:', user) */");
+    assertClean('debug-leftover', 'snippet.py', "SNIPPET = \"console.log('debug', user)\"");
+    assertClean('debug-leftover', 'a.js', "console.log(output); // console.log('here')");
+    assertClean('debug-leftover', 'a.ts', "const note = `console.log('user:', user)`; console.log(output)");
+    assertClean('debug-leftover', 'a.js', "const pattern = /console.log('here')/;");
+  });
+  test('checks the message of each real console.log call (#879)', () => {
+    for (const text of [
+      "run(); console.log('here')",
+      "run(); console.log('user:', user)",
+      "s.replace(/'/g, ''); console.log('here')",
+      'run(); console.log(`debug: ${user}`)',
+      "const message = `${console.log('here')}`;",
+      "const tip = \"console.log('here')\"; console.log('user:', user)",
+      "run(); /* console.log('here') */ console.log('here')",
+      "console.log(output); console.log ('here')",
+    ]) {
+      const file = { path: 'a.js', lines: [{ number: 1, text }] };
+      assert.equal(checkFile(file, new Set(['debug-leftover'])).length, 1, text);
+    }
+  });
+  test('keeps console.log positions across comments and script blocks (#879)', () => {
+    const text = [
+      '<script>',
+      "const hint = \"console.log('here')\";",
+      'run(); /*',
+      "console.log('here')",
+      "*/ console.log('user:', user)",
+      '</script>',
+    ];
+    const lines = text.map((text, i) => ({ number: i + 1, text }));
+    const file = { path: 'a.vue', lines: lines.slice(1, 5), sourceLines: lines };
+    const findings = checkFile(file, new Set(['debug-leftover']));
+    assert.deepEqual(findings.map((finding) => finding.line), [5]);
+  });
   test('ignores breakpoint and console.debug in strings, comments and method names (#466)', () => {
     assertClean('debug-leftover', 'a.py', 'HELP = "Call breakpoint() to stop here."');
     assertClean('debug-leftover', 'a.py', 'run()  # you can add breakpoint() here');
@@ -1450,6 +1488,7 @@ describe('emoji-in-code', () => {
     assertClean('emoji-in-code', 'a.js', 'const icon = "🚀"; console.log(name(id), "(");');
     assertClean('emoji-in-code', 'a.js', 'const sample = "console.log(🚀)";');
     assertClean('emoji-in-code', 'a.js', 'console.log("go"); // launch 🚀');
+    assertFlags('emoji-in-code', 'a.js', 'const r = /<div>/g; console.log("🚀");');
     assertClean('emoji-in-code', 'a.rb', 'puts "ready"; icon = "🚀"');
     assertClean('emoji-in-code', 'a.php', 'echo "ready"; $icon = "🚀";');
     assertFlags('emoji-in-code', 'a.js', 'console.log("go"); console.warn(format(id), ") 🚀");');

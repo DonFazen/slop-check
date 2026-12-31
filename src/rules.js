@@ -1,7 +1,7 @@
 // Every rule slop-check knows. Each rule looks at one added line (or one line of a
 // commit message) and answers yes or no. Weights: high 5, medium 3, low 1.
 
-import { findStop, newLineMemory, skipJsxExpression } from './comments.js';
+import { findStop, isRegexStart, newLineMemory, skipJsxExpression, skipRegexLiteral } from './comments.js';
 import { hasMissingNpmScript, isChangelogFile } from './npm-scripts.js';
 
 export const EM_DASH = String.fromCharCode(0x2014);
@@ -544,7 +544,7 @@ const DEBUG_PRINT_BY_EXTENSION = Object.fromEntries(
     new RegExp(String.raw`(?<![\w$.>:])(?:${calls})\s*\(?\s*${DEBUG_PRINT_TEXT}`, 'i'),
   ]),
 );
-const DEBUG_CONSOLE_LOG = new RegExp(String.raw`\bconsole\.log\s*\(\s*${DEBUG_PRINT_TEXT}`, 'i');
+const DEBUG_CONSOLE_LOG = new RegExp(String.raw`\bconsole\.log\s*\(\s*${DEBUG_PRINT_TEXT}`, 'gi');
 const DEBUG_PYTHON_PRINT = new RegExp(
   String.raw`\bprint\s*\(\s*(?:f["'][^"']*\{[A-Za-z_][\w.]*(?:![rs])?\s*=\s*(?::[^}]*)?\}|f?${DEBUG_PRINT_TEXT})`,
   'i',
@@ -561,9 +561,25 @@ const DEBUG_OUTPUT_CODE_ONLY = {
 // Other files, such as the script in an HTML page, have no reader for these calls yet.
 const DEBUG_OUTPUT_RAW = [...DEBUG_OUTPUT_CODE_ONLY.js, /\bbreakpoint\(\)/, /\bpdb\.set_trace\(\)/];
 const DEBUG_OUTPUT_TEXT = [
-  /\bconsole\.log\(\s*(['"`])[A-Za-z]\w*:\s*\1\s*,/,
+  /\bconsole\.log\(\s*(['"`])[A-Za-z]\w*:\s*\1\s*,/g,
   DEBUG_CONSOLE_LOG,
 ];
+
+const CONSOLE_LOG_CALL = /\bconsole\.log\s*\(/i;
+
+export function needsLogColumns(text, extension) {
+  return CONSOLE_LOG_CALL.test(text) && (extension === 'py' || JAVASCRIPT_EXTENSIONS.includes(extension));
+}
+
+function hasDebugLog({ text, codeColumns }) {
+  if (!codeColumns && !CONSOLE_LOG_CALL.test(text)) return false;
+  for (const pattern of DEBUG_OUTPUT_TEXT) {
+    for (const match of text.matchAll(pattern)) {
+      if (!codeColumns || codeColumns[match.index]) return true;
+    }
+  }
+  return false;
+}
 
 // The text that closes a multi-line string, for the languages where string state is tracked
 // but the string is not blanked. A PowerShell here-string closes with `"@` at the start of a line.
@@ -1342,7 +1358,7 @@ function withoutStrings(text) {
   return text.replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
 }
 
-const JSX_EXTENSIONS = ['jsx', 'tsx'];
+const JSX_EXTENSIONS = ['js', 'jsx', 'tsx'];
 const JSX_TAG_START = /[A-Za-z/>]/;
 const JSX_NOT_A_TAG_CLOSER = new Set(['=', '-', '!', '<', '>']);
 // The `>` that closes a tag, and the operators that no tag holds outside braces and quotes.
@@ -1404,6 +1420,15 @@ export function withoutJsxTextLines(codes, extension) {
         i += 1;
         continue;
       }
+      // A regex literal such as `/<div>/g` is code, not a tag, so its `<` opens no element.
+      if (code[i] === '/' && code[i + 1] !== '/' && code[i + 1] !== '*' && isRegexStart(code, i)) {
+        const end = skipRegexLiteral(line, i);
+        if (end !== -1) {
+          out += code.slice(i, end + 1);
+          i = end + 1;
+          continue;
+        }
+      }
       out += code[i];
       i += 1;
     }
@@ -1446,7 +1471,20 @@ function codeBeforeComment(text, marker) {
   return index === -1 ? text : text.slice(0, index);
 }
 
-function isHistoryComment(comment) {
+function isHistoryComment(ctx) {
+  const { comment } = ctx;
+  // A docstring may record API history on purpose, such as the text under a
+  // Sphinx `.. versionchanged::` line.
+  if (comment === null || ctx.isDocstring) {
+    return false;
+  }
+  if (ctx.previousIsComment) {
+    // A bare opener starts no sentence, so use the same edit phrases as for a line comment.
+    const opener = ctx.previous?.text.trim();
+    if (opener !== '/**' && opener !== '/*') {
+      return false;
+    }
+  }
   // A URL directly after "from" credits the source of the code. From one URL to another is an edit.
   if (/^(?:modified|changed|replaced)\s+from:?\s+<?https?:\/\/[^\s/]\S*(?!\S)(?!\s+to\s+<?https?:)/i.test(comment)) {
     return false;
@@ -2222,13 +2260,17 @@ export const RULES = [
     weight: MEDIUM,
     defaultOn: true,
     scope: 'line',
-    needsCode: /\bdebugger\b|\bbreakpoint\(|\bset_trace\(|\bIPython\.embed\(|\bconsole\.debug\(/,
+    needsCode: /\bdebugger\b|\bbreakpoint\(|\bset_trace\(|\bIPython\.embed\(|\bconsole\.(?:debug|log)\s*\(/i,
     message: 'Debug output left behind.',
     // An example prints to show its output, so its `console.log` is the point (#73).
     appliesTo: (file) => hasCatchAndDebugRules(file) && !file.isTest && !file.isExample && !isScriptFile(file),
     check: (rawCtx) => {
-      if (rawCtx.isCommentLine || rawCtx.isStringLine || rawCtx.isMarkup) {
+      if (rawCtx.isStringLine || rawCtx.isMarkup) {
         return false;
+      }
+      if (rawCtx.isCommentLine) {
+        // A call can follow the end of a block comment on the same line.
+        return Boolean(rawCtx.codeColumns && hasDebugLog(rawCtx));
       }
       let ctx = rawCtx;
       // A line that starts inside a string only runs what follows its closing quotes (#699).
@@ -2239,7 +2281,7 @@ export const RULES = [
         }
         ctx = { ...ctx, text: tail, code: undefined, startsInString: false };
       }
-      if (matchesAny(ctx.text, DEBUG_OUTPUT_TEXT)) {
+      if (hasDebugLog(ctx)) {
         return true;
       }
       const extension = ctx.blockExtension || ctx.file.extension;
@@ -2320,9 +2362,7 @@ export const RULES = [
     scope: 'line',
     message: 'Comments describe the code, not your edit. Put history in the commit.',
     appliesTo: isCodeFile,
-    // A docstring may record API history on purpose, such as the text under a
-    // Sphinx `.. versionchanged::` line.
-    check: (ctx) => ctx.comment !== null && !ctx.isDocstring && !ctx.previousIsComment && isHistoryComment(ctx.comment),
+    check: isHistoryComment,
   },
   {
     id: 'pointer-comment',
