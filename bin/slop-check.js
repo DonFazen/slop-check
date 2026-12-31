@@ -160,7 +160,7 @@ function listRules(json, config) {
   const rules = allRules(config);
   if (json) {
     const version = readVersion();
-    const list = rules.map(({ id, weight, message, custom }) => ({
+    const list = rules.map(({ id, weight, message, custom, help, url }) => ({
       id,
       weight,
       severity: weightName(weight),
@@ -168,7 +168,8 @@ function listRules(json, config) {
       ...(warned.has(id) && { level: 'warn' }),
       ...(custom && { custom: true }),
       message,
-      ...(!custom && { docs: `https://github.com/tisankanj/slop-check/blob/v${version}/docs/rules.md#${id}` }),
+      docs: custom ? url : `https://github.com/tisankanj/slop-check/blob/v${version}/docs/rules.md#${id}`,
+      help,
     }));
     return `${JSON.stringify(list, null, 2)}\n`;
   }
@@ -200,6 +201,8 @@ function explainRule(ruleId, config) {
     `## ${custom.id}`,
     `weight: ${custom.weight}`,
     `message: ${custom.message}`,
+    ...(custom.help ? [`help: ${custom.help}`] : []),
+    ...(custom.url ? [`url: ${custom.url}`] : []),
     `pattern: ${JSON.stringify(custom.pattern)}`,
     `files: ${JSON.stringify(custom.files ?? null)}${custom.files ? '' : ' (all files)'}`,
     `in: ${custom.in ?? 'any text'}`,

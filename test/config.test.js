@@ -918,6 +918,28 @@ test('config rejects invalid customRules, clashing ids and bad regexes (#284)', 
   assert.equal(warnOnly.warnings.length, 2);
 });
 
+test('config keeps the help and url of a custom rule and rejects bad ones (#951)', (t) => {
+  const rule = { id: 'no-fixme', pattern: 'FIXME', message: 'Fix it.' };
+  const load = (extra) => loadConfig(dirWithConfig(t, JSON.stringify({ customRules: [{ ...rule, ...extra }] })));
+  const extra = { help: 'Open an issue and link it instead.', url: 'https://example.com/rules?id=1#fixme' };
+  const good = load(extra);
+  assert.deepEqual([good.errors, good.warnings], [[], []]);
+  assert.deepEqual(good.customRules, [{ ...rule, ...extra, weight: 'medium' }]);
+  assert.deepEqual(load({}).customRules, [{ ...rule, weight: 'medium' }]);
+
+  const schema = JSON.parse(readFileSync(new URL('../schema/slopcheckrc.schema.json', import.meta.url), 'utf8'));
+  const { help, url } = schema.properties.customRules.items.properties;
+  assert.match(extra.help, new RegExp(help.pattern, 'u'));
+  assert.match(extra.url, new RegExp(url.pattern, 'u'));
+
+  for (const value of ['', '  ', 5, null, 'one\n::error::two', 'red \u001b[31m']) {
+    assert.match(load({ help: value }).errors.join(), /"help" in customRules\[0\] of \.slopcheckrc\.json must be a non-empty string on one line/);
+  }
+  for (const value of ['', 5, null, 'example.com', 'http://example.com', 'javascript:alert(1)', 'https://', 'https://exa mple.com', 'https://example.com/\n::error::two', 'https://example.com/\u001b[31m']) {
+    assert.match(load({ url: value }).errors.join(), /"url" in customRules\[0\] of \.slopcheckrc\.json must be a link that starts with https:/);
+  }
+});
+
 test('config rejects customRules patterns with nested repeats so slow patterns fail fast (#284)', (t) => {
   const slowPatterns = ['(a+)+$', '(a*)*$', '(?:a+)+$', '([a-z]+)+', '(a+){2,}', '(a+b?)+'];
   for (const pattern of slowPatterns) {

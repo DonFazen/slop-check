@@ -13,7 +13,7 @@ export const KNOWN_KEYS = ['extends', 'rules', 'customRules', 'ignore', 'overrid
 // Allowed so a config can point at schema/slopcheckrc.schema.json for editor completion.
 export const ALLOWED_KEYS = ['$schema'];
 const OVERRIDE_KEYS = ['files', 'rules'];
-const CUSTOM_RULE_KEYS = ['id', 'pattern', 'message', 'weight', 'files', 'in', 'ignoreCase'];
+const CUSTOM_RULE_KEYS = ['id', 'pattern', 'message', 'help', 'url', 'weight', 'files', 'in', 'ignoreCase'];
 const WEIGHT_VALUES = { high: 5, medium: 3, low: 1 };
 const CUSTOM_RULE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CUSTOM_RULE_IN = new Set(['code', 'comment', 'commit']);
@@ -381,6 +381,10 @@ export function hasNestedRepeat(pattern) {
   return false;
 }
 
+function isHttpsLink(value) {
+  return typeof value === 'string' && /^https:\/\/[^\s\p{Cc}]+$/u.test(value) && URL.canParse(value);
+}
+
 function readCustomRules(rawCustomRules, builtInIds, warnings, errors, name) {
   if (rawCustomRules === undefined) {
     return [];
@@ -441,8 +445,17 @@ function readCustomRules(rawCustomRules, builtInIds, warnings, errors, name) {
     }
 
     // The message is printed in the log, where a line break could start a workflow command.
-    if (typeof entry.message !== 'string' || entry.message.trim() === '' || /\p{Cc}/u.test(entry.message)) {
-      errors.push(`"message" in ${location} must be a non-empty string on one line`);
+    for (const key of ['message', 'help']) {
+      const text = entry[key];
+      if (key === 'help' && text === undefined) continue;
+      if (typeof text !== 'string' || text.trim() === '' || /\p{Cc}/u.test(text)) {
+        errors.push(`"${key}" in ${location} must be a non-empty string on one line`);
+        valid = false;
+      }
+    }
+
+    if (entry.url !== undefined && !isHttpsLink(entry.url)) {
+      errors.push(`"url" in ${location} must be a link that starts with https://`);
       valid = false;
     }
 
@@ -481,6 +494,8 @@ function readCustomRules(rawCustomRules, builtInIds, warnings, errors, name) {
         id: entry.id,
         pattern: entry.pattern,
         message: entry.message,
+        ...(entry.help !== undefined && { help: entry.help }),
+        ...(entry.url !== undefined && { url: entry.url }),
         weight,
         ...(entry.files !== undefined && { files: [...entry.files] }),
         ...(entry.in !== undefined && { in: entry.in }),
@@ -887,6 +902,8 @@ function compileCustomRule(entry) {
     custom: true,
     scope,
     message: entry.message,
+    help: entry.help,
+    url: entry.url,
     appliesTo(file) {
       if (scope === 'commit') return false;
       if (file.path === '') return false;

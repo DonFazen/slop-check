@@ -510,6 +510,7 @@ export function runCheck(options) {
     notebookWarnings,
     addedLines,
     findings,
+    ...(config.customRules && { customRules: config.customRules }),
     score: score.score,
     label: score.label,
     color: score.color,
