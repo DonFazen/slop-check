@@ -2810,14 +2810,14 @@ test('missing-npm-script respects working tree, index, revision and sparse sourc
   }
   assert.equal(revReader.readCount, 2);
 
-  // Sparse checkout reads absent manifests from index :0.
-  commitFile(dir, 'packages/a/README.md', 'Run `npm run a:run` and `npm run migrate:all`.\n');
+  // Sparse checkout reads absent manifests from index :0 (line 1 declared there, line 2 missing).
+  commitFile(dir, 'packages/a/README.md', 'Run `npm run a:run`.\nRun `npm run migrate:all`.\n');
   git(dir, 'sparse-checkout', 'set', '--cone', 'docs');
   assert.equal(existsSync(join(dir, 'packages', 'a', 'package.json')), false);
   const sparseResult = runCheck({ cwd: dir, mode: 'all', paths: ['packages/a/README.md'] });
   assert.deepEqual(
     sparseResult.findings.map(({ rule, file, line }) => [rule, file, line]),
-    [['missing-npm-script', 'packages/a/README.md', 1]],
+    [['missing-npm-script', 'packages/a/README.md', 2]],
   );
 });
 
