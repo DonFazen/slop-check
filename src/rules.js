@@ -80,11 +80,12 @@ function hasPlaceholderTestCall(code) {
 
 // Python: a `def test_...` whose whole body is `assert True` (#186). One line cannot tell
 // a test body from a helper, a fixture string or a test of a test runner, so the line
-// above must be the test header and the lines below must leave its body. A one-line
+// above the comments and docstring must start a test, with no more code below. A one-line
 // `def test_x(): pass` counts only at module or top-level class depth: deeper ones are
 // usually fixtures inside a test of unittest or pytest themselves. A `pass` body on its
 // own line is not read: skipped tests and abstract hooks are written that way by hand.
-const PYTHON_TEST_HEADER = /^(\s*)(?:async\s+)?def\s+test_\w*\s*\([^)]*\)\s*(?:->\s*[^:]+)?:\s*$/;
+const PYTHON_TEST_HEADER = /^(\s*)(?:async\s+)?def\s+test_\w*\s*\((?:[^()]|\([^()]*\))*\)\s*(?:->\s*[^:]+)?:\s*$/;
+const PYTHON_SHORT_DOCSTRING = /^\s*[rRuU]?(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')$/;
 const PYTHON_ONE_LINE_PASS = /^(\s*)(?:async\s+)?def\s+test_\w*\s*\([^)]*\)\s*(?:->\s*[^:]+)?:\s*pass\s*$/;
 const PYTHON_ONLY_STATEMENT = /^\s*(?:assert True|self\.assertTrue\(\s*True\s*\))\s*$/;
 const MAX_ONE_LINE_TEST_INDENT = 4;
@@ -93,7 +94,28 @@ function indentOf(text) {
   return text.length - text.trimStart().length;
 }
 
+function pythonTestHeader(ctx) {
+  const parts = [];
+  for (const line of ctx.codeAbove?.() ?? [ctx.previous]) {
+    if (line.isDocstring || line.isDoc) {
+      // A second statement on the closing line still counts.
+      if (/(?:"{3}|'{3})\s*;\s*[^\s#]/.test(line.text)) return null;
+      continue;
+    }
+    if (line.isCommentLine) continue;
+    const part = codeBeforeComment(line.text, '#').trimEnd();
+    if (parts.length === 0 && PYTHON_SHORT_DOCSTRING.test(part)) continue;
+    if (parts.length === 0 && !part.endsWith(':')) return null;
+    parts.push(part);
+    if (/^\s*(?:async\s+)?def\b/.test(part)) {
+      return PYTHON_TEST_HEADER.exec(parts.reverse().join(' '));
+    }
+  }
+  return null;
+}
+
 function isPlaceholderPythonTest(ctx) {
+  if (ctx.startsInString || ctx.isStringLine) return false;
   const code = codeBeforeComment(ctx.text, '#');
   const oneLine = PYTHON_ONE_LINE_PASS.exec(code);
   if (oneLine) {
@@ -102,12 +124,11 @@ function isPlaceholderPythonTest(ctx) {
   if (!PYTHON_ONLY_STATEMENT.test(code) || !ctx.previous) {
     return false;
   }
-  const header = PYTHON_TEST_HEADER.exec(codeBeforeComment(ctx.previous.text, '#'));
+  const header = pythonTestHeader(ctx);
   if (!header || indentOf(ctx.text) <= header[1].length) {
     return false;
   }
-  // A comment at the margin does not end the test, so the line after it decides.
-  const below = ctx.lookahead.find((line) => line.text.trim() !== '' && !(line.isCommentLine && indentOf(line.text) <= header[1].length));
+  const below = (ctx.codeBelow?.() ?? ctx.lookahead).find((line) => line.text.trim() !== '' && !line.isCommentLine);
   return !below || indentOf(below.text) <= header[1].length;
 }
 
