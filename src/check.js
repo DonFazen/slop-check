@@ -713,6 +713,17 @@ function readLookahead(lines, comments, index) {
 // How far to look below a line for code, so a long block of comments stays cheap to read.
 const MAX_LOOKAHEAD_SCAN = 100;
 
+// Walk back only on demand. A header can span several lines, and a gap in
+// a partial diff can hide a real statement.
+function* readCodeAbove(lines, comments, index) {
+  const start = Math.max(0, index - MAX_LOOKAHEAD_SCAN);
+  for (let i = index - 1; i >= start; i -= 1) {
+    if (lines[i].number !== lines[i + 1].number - 1) break;
+    if (lines[i].text.trim() === '') continue;
+    yield { text: lines[i].text, ...comments[i] };
+  }
+}
+
 // The next lines that hold code, skipping blank and comment lines. A catch or
 // except handler can sit below a long comment (#447).
 function readLookaheadCode(lines, comments, index) {
@@ -1593,7 +1604,9 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
     const lookahead = contextIndex === undefined
       ? readLookahead(file.lines, comments, i)
       : readLookahead(contextLines, contextComments, contextIndex);
-    // Only a catch header asks for this, so it is read on demand.
+    const codeAbove = () => (contextIndex === undefined
+      ? readCodeAbove(file.lines, comments, i)
+      : readCodeAbove(contextLines, contextComments, contextIndex));
     const codeBelow = () => (contextIndex === undefined
       ? readLookaheadCode(file.lines, comments, i)
       : readLookaheadCode(contextLines, contextComments, contextIndex));
@@ -1601,7 +1614,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
       ? readCommentBlock(file.lines, comments, i, isNewLine)
       : readCommentBlock(contextLines, contextComments, contextIndex, isNewLine));
     const text = isBoundaryMarkup ? line.text : (comments[i].markupText ?? line.text);
-    const baseCtx = { text, ...comments[i], previousIsComment, previous: above, next, lookahead, codeBelow, commentBlock, file: activeInfo, debugWrappers: debugWrappers ? debugWrappers[i] : null, inFence: Boolean(fenced && fenced.has(line.number)), fenceKnown: file.fenceKnown,
+    const baseCtx = { text, ...comments[i], previousIsComment, previous: above, next, lookahead, codeAbove, codeBelow, commentBlock, file: activeInfo, debugWrappers: debugWrappers ? debugWrappers[i] : null, inFence: Boolean(fenced && fenced.has(line.number)), fenceKnown: file.fenceKnown,
       isFileBoundary: boundaryLines.has(line.number), isFirstNonBlank: line.number === firstNonBlank?.number,
       hasPairedThinking, npmScripts: file.npmScripts ?? null, npmLine: npmContext?.get(line.number) ?? null };
     const lineComments = comments[i].comments;

@@ -16,6 +16,65 @@ function lines(...texts) {
   return texts.map((text, index) => [index + 1, text]);
 }
 
+describe('Python placeholder tests (#893)', () => {
+  function findings(texts, added) {
+    const markerLines = texts.map((text, i) => ({ number: i + 1, text }));
+    const changed = added ? markerLines.filter((line) => added.includes(line.number)) : markerLines;
+    return checkFile({ path: 'test_cart.py', lines: changed, markerLines }, new Set(['placeholder-test']))
+      .map((finding) => finding.line);
+  }
+
+  test('skips the docstring, comments and empty lines above the only assertion', () => {
+    assert.deepEqual(findings([
+      'def test_total():',
+      '    """Total includes tax."""',
+      '    assert True',
+      '',
+      'def test_discount():',
+      '    # A discount is applied at checkout.',
+      '',
+      '    assert True',
+      '',
+      'def test_empty_cart():',
+      '    assert True',
+    ]), [3, 8, 11]);
+  });
+
+  test('reads a short quoted docstring under a header with a default argument', () => {
+    assert.deepEqual(findings(['def test_total(', '    cart=Cart(),', '):', '    "Check tax."', '    assert True']), [5]);
+  });
+
+  test('reads a multiline method header and docstring from unchanged context', () => {
+    assert.deepEqual(findings([
+      'class TestCart:',
+      '    async def test_total(',
+      '        self,',
+      '        cart,  # before checkout',
+      '    ) -> None:',
+      '        """Total includes tax.',
+      '',
+      '        The amount is rounded.',
+      '        """',
+      '        self.assertTrue(True)',
+    ], [10]), [10]);
+  });
+
+  test('keeps helpers, sample strings and real test bodies quiet', () => {
+    for (const body of [
+      ['def helper():', '    # Note', '    assert True'],
+      ['example = """', 'def test_generated():', '    assert True', '"""'],
+      ['def test_total():', '    """Total."""', '    prepare()', '    # Note', '    assert True'],
+      ['def test_total():', '    # Note', '    assert True', '', '', '', '', '    check_total()'],
+      ['def test_total():', '    if cart:', '        assert True'],
+      ['def test_total():', '    if ready():', '        assert True'],
+      ['def test_total():', '    """Total."""; prepare()', '    assert True'],
+    ]) {
+      assert.deepEqual(findings(body), [], body.join('\n'));
+    }
+    assert.deepEqual(ruleIds('test_cart.py', [[1, 'def test_total():'], [3, '    assert True']]), []);
+  });
+});
+
 describe('secret-fallback', () => {
   test('reports a wrapped Python fallback once', () => {
     for (const call of ['os.getenv', 'os.environ.get', 'env', 'config']) {
@@ -430,6 +489,16 @@ describe('catch-rethrow', () => {
     assert.ok(flagged('  } on FormatException catch (e) {', '    throw e;', '  }', '} on Exception catch (e) {'));
     // Only Dart has this clause.
     assert.ok(ruleIds('a.js', lines('} catch (e) {', '  throw e;', '}', 'on ready')).includes('catch-rethrow'));
+  });
+  test('flags a Dart catch that only says rethrow (#912)', () => {
+    const flagged = (...text) => ruleIds('a.dart', lines(...text)).includes('catch-rethrow');
+    assert.ok(flagged('try {', '  run();', '} catch (e) {', '  rethrow;'));
+    assert.ok(flagged('try {', '  run();', '} on Exception catch (e) {', '  rethrow;'));
+    assert.ok(flagged('try { run(); } catch (e) { rethrow; }'));
+    assert.ok(!flagged('try {', '  run();', '} catch (e) {', '  log(e);', '  rethrow;'));
+    assert.ok(!flagged('try {', '  run();', '} catch (e) {', '  rethrow;', '} on Exception {', '  log(e);', '}'));
+    assert.ok(!flagged('try { run(); } on StateError catch (e) { rethrow; } catch (e) { log(e); }'));
+    assert.ok(!flagged('try { run(); } catch (e) { rethrow; } on Exception { log(1); }'));
   });
 });
 

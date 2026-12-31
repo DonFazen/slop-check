@@ -83,7 +83,8 @@ way.
    calibration table or `--rule` counts in the pull request and say how many
    findings were wrong.
 4. Add a section to `docs/rules.md` with a bad and a good example, and a row to
-   the rules table in `README.md`.
+   the rules table in `README.md`. `node --test test/docs-examples.test.js` runs the
+   examples of every rule.
 
 ## Code style
 

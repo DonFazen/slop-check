@@ -369,9 +369,11 @@ Catches a test whose body cannot fail:
   `test('adds', async () => {})`, or an empty callback that takes a parameter,
   such as `it('saves', async ({ page }) => {})` or `test('saves', t => {})`. A
   `done`, `cb` or `callback` parameter is not flagged, because the test waits for it;
-- Python: a `def test_...` whose only line is `assert True` or `self.assertTrue(True)`, or a one-line
-  `def test_total(): pass`. `assert True` in a helper, a fixture string or a test
-  with more lines is not flagged, and a `pass` on its own line is not read.
+- Python: a `def test_...` whose only statement after the docstring is `assert True` or
+  `self.assertTrue(True)`, or a one-line `def test_total(): pass`. The header can
+  span several lines. Blank lines and comments do not count as statements.
+  A helper, a fixture string, a test with other statements and a `pass` on its own
+  line are left alone.
 - Java, Kotlin, C#, Go, Rust and Swift: `assertTrue(true)`, `Assert.True(true)`,
   `Assert.IsTrue(true)`, `assert.True(t, true)`, `require.True(t, true)`,
   `assert!(true)` and `XCTAssertTrue(true)`. A second argument or a value such as
@@ -403,7 +405,7 @@ how many published Dart tests mark that a point was reached.
 Medium. On by default.
 
 Catches a catch block whose only statement throws the same error again. A `catch` without a name counts too:
-`throw;` in C#, `throw` or `throw $_` in PowerShell and `throw error` in Swift.
+`throw;` in C#, `throw` or `throw $_` in PowerShell and `throw error` in Swift. So does `rethrow;` in Dart.
 
 Why: it does nothing except add noise and a stack frame.
 
@@ -892,9 +894,11 @@ Catches a variable whose name ends in `SECRET`, `PASSWORD`, `TOKEN`, `API_KEY`,
 `:?` guards, defaults from another variable or command, and text between single quotes in shell are
 left alone. The report does not print the fallback. `TOKEN_TTL` and `PASSWORD_MIN_LENGTH` do not count.
 Empty strings, `null` and `undefined` are not flagged, because the app can check for them.
+In `process.env`, `Bun.env` and `import.meta.env`, names that start with `NEXT_PUBLIC_`, `REACT_APP_`,
+`EXPO_PUBLIC_`, `NUXT_PUBLIC_`, `VITE_` or `PUBLIC_` are left alone, because the framework puts their values
+in the client bundle.
 Destructuring defaults from `process.env` (`const { JWT_SECRET = 'dev' } = process.env`)
-and `Bun.env`, `Deno.env.get('JWT_SECRET')`, `import.meta.env.JWT_SECRET` (not the public
-`VITE_` and `PUBLIC_` names),
+and `Bun.env`, `Deno.env.get('JWT_SECRET')`, `import.meta.env.JWT_SECRET` and
 TypeScript casts (`(process.env.JWT_SECRET as string) || 'dev'`),
 Python `or 'x'`, bytes defaults (`os.getenv('SECRET_KEY', b'x')`), and `django-environ` /
 `python-decouple` calls with `default=` (`env('SECRET_KEY', default='x')`,

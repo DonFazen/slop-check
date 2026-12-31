@@ -80,11 +80,12 @@ function hasPlaceholderTestCall(code) {
 
 // Python: a `def test_...` whose whole body is `assert True` (#186). One line cannot tell
 // a test body from a helper, a fixture string or a test of a test runner, so the line
-// above must be the test header and the lines below must leave its body. A one-line
+// above the comments and docstring must start a test, with no more code below. A one-line
 // `def test_x(): pass` counts only at module or top-level class depth: deeper ones are
 // usually fixtures inside a test of unittest or pytest themselves. A `pass` body on its
 // own line is not read: skipped tests and abstract hooks are written that way by hand.
-const PYTHON_TEST_HEADER = /^(\s*)(?:async\s+)?def\s+test_\w*\s*\([^)]*\)\s*(?:->\s*[^:]+)?:\s*$/;
+const PYTHON_TEST_HEADER = /^(\s*)(?:async\s+)?def\s+test_\w*\s*\((?:[^()]|\([^()]*\))*\)\s*(?:->\s*[^:]+)?:\s*$/;
+const PYTHON_SHORT_DOCSTRING = /^\s*[rRuU]?(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')$/;
 const PYTHON_ONE_LINE_PASS = /^(\s*)(?:async\s+)?def\s+test_\w*\s*\([^)]*\)\s*(?:->\s*[^:]+)?:\s*pass\s*$/;
 const PYTHON_ONLY_STATEMENT = /^\s*(?:assert True|self\.assertTrue\(\s*True\s*\))\s*$/;
 const MAX_ONE_LINE_TEST_INDENT = 4;
@@ -93,7 +94,28 @@ function indentOf(text) {
   return text.length - text.trimStart().length;
 }
 
+function pythonTestHeader(ctx) {
+  const parts = [];
+  for (const line of ctx.codeAbove?.() ?? [ctx.previous]) {
+    if (line.isDocstring || line.isDoc) {
+      // A second statement on the closing line still counts.
+      if (/(?:"{3}|'{3})\s*;\s*[^\s#]/.test(line.text)) return null;
+      continue;
+    }
+    if (line.isCommentLine) continue;
+    const part = codeBeforeComment(line.text, '#').trimEnd();
+    if (parts.length === 0 && PYTHON_SHORT_DOCSTRING.test(part)) continue;
+    if (parts.length === 0 && !part.endsWith(':')) return null;
+    parts.push(part);
+    if (/^\s*(?:async\s+)?def\b/.test(part)) {
+      return PYTHON_TEST_HEADER.exec(parts.reverse().join(' '));
+    }
+  }
+  return null;
+}
+
 function isPlaceholderPythonTest(ctx) {
+  if (ctx.startsInString || ctx.isStringLine) return false;
   const code = codeBeforeComment(ctx.text, '#');
   const oneLine = PYTHON_ONE_LINE_PASS.exec(code);
   if (oneLine) {
@@ -102,12 +124,11 @@ function isPlaceholderPythonTest(ctx) {
   if (!PYTHON_ONLY_STATEMENT.test(code) || !ctx.previous) {
     return false;
   }
-  const header = PYTHON_TEST_HEADER.exec(codeBeforeComment(ctx.previous.text, '#'));
+  const header = pythonTestHeader(ctx);
   if (!header || indentOf(ctx.text) <= header[1].length) {
     return false;
   }
-  // A comment at the margin does not end the test, so the line after it decides.
-  const below = ctx.lookahead.find((line) => line.text.trim() !== '' && !(line.isCommentLine && indentOf(line.text) <= header[1].length));
+  const below = (ctx.codeBelow?.() ?? ctx.lookahead).find((line) => line.text.trim() !== '' && !line.isCommentLine);
   return !below || indentOf(below.text) <= header[1].length;
 }
 
@@ -783,9 +804,12 @@ const QUOTED_SECRET_NAME = `\\s*['"]${SECRET_NAME}['"]\\s*`;
 // A string that starts with an interpolation, such as `${config.secret}`, is not written in the code.
 const NON_EMPTY_STRING = '(?:\'[^\']|"(?!#\\{)[^"]|`(?!\\$\\{)[^`])';
 const PYTHON_NON_EMPTY_STRING = `(?:[bB][rR]?|[rR][bB]?|[uU])?${NON_EMPTY_STRING}`;
-// Vite and Astro put these names in client code, so they are public by design.
-const PRIVATE_META_NAME = `(?!(?:VITE|PUBLIC)_)${SECRET_NAME}`;
-const JS_ENV_SECRET = `(?:\\b(?:process|Bun)\\.env(?:\\??\\.${SECRET_NAME}|(?:\\?\\.)?\\[${QUOTED_SECRET_NAME}\\])|\\bimport\\.meta\\.env(?:\\??\\.${PRIVATE_META_NAME}|(?:\\?\\.)?\\[\\s*['"]${PRIVATE_META_NAME}['"]\\s*\\]))!?`;
+// Vite, Astro, Next.js, Create React App, Expo and Nuxt put these names in client code,
+// so their values are public by design.
+const PUBLIC_ENV_PREFIX = '(?!(?:NEXT_PUBLIC|REACT_APP|EXPO_PUBLIC|NUXT_PUBLIC|VITE|PUBLIC)_)';
+const PRIVATE_META_NAME = `${PUBLIC_ENV_PREFIX}${SECRET_NAME}`;
+const QUOTED_PRIVATE_NAME = `\\s*['"]${PRIVATE_META_NAME}['"]\\s*`;
+const JS_ENV_SECRET = `(?:\\b(?:process|Bun)\\.env(?:\\??\\.${PRIVATE_META_NAME}|(?:\\?\\.)?\\[${QUOTED_PRIVATE_NAME}\\])|\\bimport\\.meta\\.env(?:\\??\\.${PRIVATE_META_NAME}|(?:\\?\\.)?\\[\\s*['"]${PRIVATE_META_NAME}['"]\\s*\\]))!?`;
 const SECRET_FALLBACKS = [
   // JavaScript / TypeScript: process.env.NAME || 'x', Bun.env.NAME || 'x', import.meta.env.NAME || 'x'
   new RegExp(`${JS_ENV_SECRET}(?:\\s+(?:as|[|&])\\s*[^\\s,|&;()]+)*\\s*(?:\\|\\||\\?\\?)=?\\s*${NON_EMPTY_STRING}`, 'g'),
@@ -809,7 +833,7 @@ const PYTHON_SECRET_FALLBACK = new RegExp(
 // `} = process.env`, but not a property of it, such as `} = process.env.config`.
 const ENV_DESTRUCTURE_TARGET = /\}\s*=\s*(?:process|Bun)\??\.env\b(?!\s*(?:\?\.|[.[]))/g;
 const DESTRUCTURED_SECRET_BINDING = new RegExp(
-  `^(?:${SECRET_NAME}|\\[${QUOTED_SECRET_NAME}\\])(?:\\s*:\\s*[A-Za-z_$][\\w$]*)?\\s*=\\s*${NON_EMPTY_STRING}`,
+  `^(?:${PRIVATE_META_NAME}|\\[${QUOTED_PRIVATE_NAME}\\])(?:\\s*:\\s*[A-Za-z_$][\\w$]*)?\\s*=\\s*${NON_EMPTY_STRING}`,
 );
 // Most lines do not read the environment. This check first keeps the rule fast.
 const READS_ENVIRONMENT = /(?:process|Bun|import\.meta|Deno)\??\.env|environ|getenv|ENV|\b(?:env(?:\.str)?|config)\(/;
@@ -1243,13 +1267,14 @@ const RUBY_END_LINE = /^end\s*(?:#.*)?$/;
 
 const RETHROW_SAME_LINE = /\bcatch\s*(?:\(([^)]*)\)\s*)?\{\s*(throw(?:\s+(?:\$_\b|\$?\w+))?\s*;?)\s*\}/;
 const RETHROW_BARE_SAME_LINE = /\bcatch\s*\([^)]*\)\s*\{\s*throw\s*;\s*\}/;
+const RETHROW_DART_SAME_LINE = /\bcatch\s*\([^)]*\)\s*\{\s*rethrow\s*;\s*\}/;
 const CATCH_NAME_OPENS = /\bcatch\s*(?:\(([^)]*)\)\s*)?\{\s*$/;
 const CATCH_NAME_NO_BRACE = /\bcatch\s*(?:\(([^)]*)\)\s*)?$/;
 const NEXT_CATCH_LINE = /^\}?\s*catch\b/;
 const NEXT_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*catch\b/;
 // Dart also starts a clause with its type, as in `} on Exception {`.
 const NEXT_DART_CATCH_LINE = /^(?:\}\s*)?(?:catch\b|on\s+[A-Za-z_$])/;
-const NEXT_DART_CATCH_SAME_LINE = /\{\s*throw\b[^}]*\}\s*(?:catch\b|on\s+[A-Za-z_$])/;
+const NEXT_DART_CATCH_SAME_LINE = /\{\s*(?:re)?throw\b[^}]*\}\s*(?:catch\b|on\s+[A-Za-z_$])/;
 
 // The whole name must be the tool with its product, model and version words, so `Claude Opus 4.5`
 // is a tool and `Claude Martin` is a person.
@@ -1647,6 +1672,10 @@ function rethrowsTheSameError(ctx, code, nextLine) {
   if (RETHROW_BARE_SAME_LINE.test(code)) {
     return true;
   }
+  // Dart throws the same error again with `rethrow;`.
+  if ((ctx.blockExtension || ctx.file.extension) === 'dart' && RETHROW_DART_SAME_LINE.test(code)) {
+    return true;
+  }
   const ext = ctx.blockExtension || ctx.file.extension;
   const sameLine = RETHROW_SAME_LINE.exec(code);
   if (sameLine) {
@@ -1670,6 +1699,7 @@ function rethrowsTheSameError(ctx, code, nextLine) {
 
 function isBareRethrow(ext, line) {
   if (ext === 'cs' || ext === 'csx') return line === 'throw;';
+  if (ext === 'dart') return line === 'rethrow;';
   if (ext === 'ps1' || ext === 'psm1' || ext === 'psd1') return /^throw(?:\s+\$_)?\s*;?$/i.test(line);
   if (ext === 'swift') return line === 'throw error';
   return false;
@@ -1681,6 +1711,9 @@ function isRethrowOf(line, params, ext) {
     return isBareRethrow(ext, line);
   }
   if (line === 'throw;') {
+    return true;
+  }
+  if (ext === 'dart' && line === 'rethrow;') {
     return true;
   }
   const name = catchBindingName(params);

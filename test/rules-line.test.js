@@ -2328,6 +2328,18 @@ describe('secret-fallback', () => {
     assertClean('secret-fallback', 'a.ts', 'const g = Bun.env.NODE_ENV || "development";');
     assertClean('secret-fallback', 'a.ts', 'const h = import.meta.env.MODE || "development";');
   });
+  test('leaves the public framework prefixes alone in process.env (#886)', () => {
+    assertClean('secret-fallback', 'map.js', "const a = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || 'pk.demo';");
+    assertClean('secret-fallback', 'map.js', "const b = process.env.REACT_APP_MAPBOX_TOKEN ?? 'pk.demo';");
+    assertClean('secret-fallback', 'map.js', "const c = process.env.EXPO_PUBLIC_POSTHOG_API_KEY || 'phc_demo';");
+    assertClean('secret-fallback', 'map.js', "const d = process.env.NUXT_PUBLIC_API_KEY || 'x';");
+    assertClean('secret-fallback', 'map.js', "const e = process.env['NEXT_PUBLIC_X_TOKEN'] || 'x';");
+    assertClean('secret-fallback', 'map.js', 'const { NEXT_PUBLIC_TOKEN = "x" } = process.env;');
+    assertFlags('secret-fallback', 'map.js', "const f = process.env.JWT_SECRET || 'dev';");
+    assertFlags('secret-fallback', 'map.js', "const g = process.env.MAPBOX_TOKEN || 'x';");
+    assertFlags('secret-fallback', 'map.js', "const h = process.env.PUBLICATION_API_KEY || 'x';");
+    assertFlags('secret-fallback', 'map.js', 'const { JWT_SECRET = "dev" } = process.env;');
+  });
   test('flags django-environ and python-decouple default= secret fallbacks (#754)', () => {
     assertFlags('secret-fallback', 'settings.py', 'SECRET_KEY = env("SECRET_KEY", default="django-insecure-abc")');
     assertFlags('secret-fallback', 'settings.py', "API_KEY = env.str('API_KEY', default='dev-key')");

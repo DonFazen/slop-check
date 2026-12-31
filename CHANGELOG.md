@@ -7,6 +7,11 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `catch-rethrow` reads a Dart `rethrow;` as throwing the same error again, so a catch that only says it is
+  flagged and a score can go up ([#1063](https://github.com/tisankanj/slop-check/pull/1063), [@cxi09l](https://github.com/cxi09l)).
+- `secret-fallback` leaves the `NEXT_PUBLIC_`, `REACT_APP_`, `EXPO_PUBLIC_`, `NUXT_PUBLIC_`, `VITE_` and `PUBLIC_`
+  names alone in `process.env`, `Bun.env` and destructuring, because those values are public by design
+  ([#1064](https://github.com/tisankanj/slop-check/pull/1064), [@cxi09l](https://github.com/cxi09l)).
 - The built-in ignore list also skips `third_party/`, `Pods/`, `bower_components/` and `.yarn/releases/`, so a
   dependency update in one of them no longer fails the check ([#1058](https://github.com/tisankanj/slop-check/pull/1058), [@cxi09l](https://github.com/cxi09l)).
 - A custom rule can say why the team has it: `help` (plain text) and `url` (an `https` link) show in `--explain`,
@@ -190,6 +195,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `placeholder-test` catches a lone `assert True` or `self.assertTrue(True)` after a Python test's docstring,
+  comments or multiline header, so a score can go up
+  ([#1062](https://github.com/tisankanj/slop-check/pull/1062), [@Enrilefty](https://github.com/Enrilefty)).
 - `type-escape` now catches bare `# pyright: ignore` and `# ty: ignore` in Python, so a score can go up. A named
   error code still passes
   ([#1056](https://github.com/tisankanj/slop-check/pull/1056), [@Enrilefty](https://github.com/Enrilefty)).
