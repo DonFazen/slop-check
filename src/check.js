@@ -3,7 +3,7 @@
 import { BLOCK_LINE_STAR, PHP_EXTENSIONS, consumeHeredocLine, findHtmlCommentEnd, getBlockCommentSyntax, getComment, readBladeComments, readBlockLine, readHtmlComments, readSlashComments, readTestCode, scanSlashBlock, trackAfterBlock, tracksMultilineStrings } from './comments.js';
 import { getExtension, getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
 import { buildMarkdownNpmContext } from './npm-scripts.js';
-import { RULES, isMarkdownFile, withoutJsxTextLines } from './rules.js';
+import { RULES, isMarkdownFile, needsLogColumns, withoutJsxTextLines } from './rules.js';
 import { readStringBlocks } from './string-blocks.js';
 
 // Very long lines are almost always minified or generated code.
@@ -1197,6 +1197,17 @@ function mergeCommentText(htmlText, templateMask) {
   return out;
 }
 
+// The code reader shortens each string to "". For calls that depend on the
+// quoted message, keep the original code positions on candidate lines too.
+function readRuleCode(lines, extension, data) {
+  return readTestCode(lines, extension, (index, text) => {
+    if (!needsLogColumns(text, extension)) return;
+    const columns = new Uint8Array(text.length);
+    data[index].codeColumns = columns;
+    return columns;
+  });
+}
+
 function readTemplateLineData(lines, needsCode, extension) {
   const scanned = scanTemplateTags(lines, extension);
   const htmlLines = scanned.map((entry) => entry.htmlLine);
@@ -1213,7 +1224,7 @@ function readTemplateLineData(lines, needsCode, extension) {
     const part = (isMarkup ? htmlLines : lines).slice(start, end);
     const partData = readComments(part, style, blockExt);
     const isScript = !isMarkup && style === 'slash';
-    const code = needsCode && isScript ? readTestCode(part, blockExt) : null;
+    const code = needsCode && isScript ? readRuleCode(part, blockExt, partData) : null;
     const jsxCode = code ? withoutJsxTextLines(code, blockExt) : null;
     for (let j = 0; j < partData.length; j += 1) {
       const i = start + j;
@@ -1262,7 +1273,7 @@ function readTemplateLineData(lines, needsCode, extension) {
     }
     const codeData = readComments(codePart, templateLang.style, templateLang.extension);
     const isJs = templateLang.style === 'slash';
-    const code = needsCode && isJs ? readTestCode(codePart, templateLang.extension) : null;
+    const code = needsCode && isJs ? readRuleCode(codePart, templateLang.extension, codeData) : null;
     const jsxCode = code ? withoutJsxTextLines(code, templateLang.extension) : null;
     for (let j = 0; j < codeData.length; j += 1) {
       const i = runStart + j;
@@ -1303,7 +1314,7 @@ function readMarkupLineData(lines, needsCode, extension = '') {
     const { style, extension, isMarkup } = sections[start];
     const partData = readComments(part, style, extension);
     const isScript = !isMarkup && style === 'slash';
-    const code = needsCode && isScript ? readTestCode(part, extension) : null;
+    const code = needsCode && isScript ? readRuleCode(part, extension, partData) : null;
     const jsxCode = code ? withoutJsxTextLines(code, extension) : null;
     partData.forEach((entry, index) => {
       if (!needsCode) {
@@ -1329,7 +1340,7 @@ function readAddedLineData(file, info, needsCode) {
   // Unchanged lines supply lexical context, but are not passed to the rules.
   const data = readComments(lines, info.style, commentExtension(info));
   if (needsCode) {
-    const code = readTestCode(readStringBlocks(lines, info.extension).lines, info.extension);
+    const code = readRuleCode(readStringBlocks(lines, info.extension).lines, info.extension, data);
     const jsxCode = withoutJsxTextLines(code, info.extension);
     for (let i = 0; i < lines.length; i += 1) {
       data[i].code = code[i];

@@ -5,6 +5,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Fixed
+
+- `debug-leftover` no longer flags `console.log` examples inside strings or comments.
+
 ## [1.12.0] - 2026-12-31
 
 ### Added
