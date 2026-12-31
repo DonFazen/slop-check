@@ -11,7 +11,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   when no `package.json` in the same folder or an ancestor through the repository root declares that script, so a score
   can go up. Existing scripts, missing or unreadable manifests, JSON fences, folder changes, variables, placeholders,
   workspace flags, stdin modes and `CHANGELOG.md` stay quiet
-  ([#919](https://github.com/tisankanj/slop-check/issues/919), [@flipcyde101](https://github.com/flipcyde101)).
+  ([#1044](https://github.com/tisankanj/slop-check/pull/1044), [@flipcyde101](https://github.com/flipcyde101)).
 - `--stdin-filename` reads `--baseline` or the configured baseline so editors hide the same known findings as `--all`
   ([#1022](https://github.com/tisankanj/slop-check/pull/1022), [@Enrilefty](https://github.com/Enrilefty)).
 - New option `--all --prune-baseline <file>` removes fixed entries from a baseline and adds no new ones
