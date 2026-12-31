@@ -9,8 +9,9 @@ import { customRulesOf, enabledRules, globMatches, isIgnored, loadConfig, warnRu
 import { parseDiffWithBinary, parseStagedDiff } from './diff.js';
 import { isGeneratedFile } from './generated.js';
 import { commitSha, defaultBaseRef, findBase, findBaseFromSha, findRepoRoot, getAllFiles, getBranchPaths, getCommentPrefix, getCommitFiles, getCommits, getDiffText, getStagedPaths, getUntrackedFiles, isOverSizeLimit, linguistIgnoredPaths, MAX_READ_BYTES, parseRange, readCommitMessage, readFilesAtRevision, readFirstLine, readFirstLineAtRevision, readSourceLines, refExists, requireCommits, SlopCheckError, trackedPaths } from './git.js';
-import { getExtension, getLanguage, getRuleExtension, isExtensionlessPath } from './languages.js';
+import { getExtension, getLanguage, getRuleExtension, isExampleFile, isExtensionlessPath, isFixtureFile, isTestFile } from './languages.js';
 import { changedCells, readNotebook } from './notebooks.js';
+import { createNpmScriptReader, isChangelogFile } from './npm-scripts.js';
 import { scoreFindings } from './score.js';
 import { hasStringBlocks } from './string-blocks.js';
 
@@ -364,6 +365,31 @@ export function runCheck(options) {
   const knownRuleIds = knownIdsFor(customRules);
   const hasOverrides = Boolean(config.overrides?.length);
   const warned = warnRules(config);
+  const npmReader = !isStdin && !isStdinFile ? createNpmScriptReader({ root, revision, sparse }) : null;
+  const wantsNpmScripts = (path, lines, fileEnabled) => npmReader !== null
+    && fileEnabled.has('missing-npm-script')
+    && !isTestFile(path) && !isFixtureFile(path) && !isExampleFile(path)
+    && !isChangelogFile({ path })
+    && lines.some((line) => line.text.includes('npm'));
+  if (npmReader) {
+    const manifestUsers = [];
+    for (const file of files) {
+      const fileEnabled = hasOverrides ? enabledRules(config, file.path) : enabled;
+      if (isNotebook(file.path)) {
+        if (wantsNpmScripts(file.path, file.lines, fileEnabled)) {
+          manifestUsers.push(file.path);
+        }
+        continue;
+      }
+      const ext = getRuleExtension(file.path, file.firstLine);
+      if ((ext === 'md' || ext === 'mdx') && wantsNpmScripts(file.path, file.lines, fileEnabled)) {
+        manifestUsers.push(file.path);
+      }
+    }
+    if (manifestUsers.length > 0) {
+      npmReader.preload(manifestUsers);
+    }
+  }
   const unusedIgnores = options.reportUnusedIgnores ? [] : null;
   const collectUnusedIgnores = (path, parts) => {
     const rules = hasOverrides ? enabledRules(config, path) : enabled;
@@ -384,7 +410,11 @@ export function runCheck(options) {
       }
       const fileEnabled = hasOverrides ? enabledRules(config, file.path) : enabled;
       const fileWarned = hasOverrides ? warnRules(config, file.path) : warned;
-      if (unusedIgnores) collectUnusedIgnores(file.path, notebook.files);
+      const npmScripts = wantsNpmScripts(file.path, file.lines, fileEnabled) ? npmReader.scriptsFor(file.path) : null;
+      const notebookParts = npmScripts
+        ? notebook.files.map((cell) => (cell.type === 'markdown' ? { ...cell, npmScripts } : cell))
+        : notebook.files;
+      if (unusedIgnores) collectUnusedIgnores(file.path, notebookParts);
       const allLines = notebook.files.flatMap((cell) => markerContext(cell.path, cell.lines).lines);
       // A file marker in one cell counts for the whole notebook, as it does for a source file.
       const ignored = ignoredRulesForFile(allLines, knownRuleIds);
@@ -393,7 +423,7 @@ export function runCheck(options) {
         suppressedFiles += 1;
         continue;
       }
-      const cells = file.baseCells ? changedCells(notebook.files, file.baseCells) : notebook.files;
+      const cells = file.baseCells ? changedCells(notebookParts, file.baseCells) : notebookParts;
       if (file.baseCells && cells.length === 0) continue;
       checkedFiles.push({ path: file.path, lines: cells.flatMap((cell) => cell.lines) });
       for (const cell of cells) {
@@ -417,7 +447,13 @@ export function runCheck(options) {
       // Only context for the changed lines: without it they are read on their own.
       wholeFile = revision || sparse.has(file.path) ? sources.get(file.path) ?? null : readSourceLines(root, file.path);
     }
-    if (unusedIgnores) collectUnusedIgnores(file.path, [{ ...file, fenceKnown: true }]);
+    const ruleExtension = getRuleExtension(file.path, file.firstLine);
+    const fileEnabled = hasOverrides ? enabledRules(config, file.path) : enabled;
+    const npmScripts = (ruleExtension === 'md' || ruleExtension === 'mdx')
+      && wantsNpmScripts(file.path, file.lines, fileEnabled)
+      ? npmReader.scriptsFor(file.path)
+      : null;
+    if (unusedIgnores) collectUnusedIgnores(file.path, [{ ...file, fenceKnown: true, npmScripts }]);
     // Without the whole file (--stdin) a fence opened above the diff is unseen, so Markdown fences are unknown.
     const fenceKnown = wholeFile !== null || options.mode === 'all';
     const markers = markerContext(file.path, wholeFile || file.lines, fenceKnown);
@@ -426,13 +462,11 @@ export function runCheck(options) {
       suppressedFiles += 1;
       continue;
     }
-    const ruleExtension = getRuleExtension(file.path, file.firstLine);
     const sourceLines = tracksMultilineStrings(ruleExtension) || hasStringBlocks(ruleExtension) ? wholeFile : null;
-    const fileEnabled = hasOverrides ? enabledRules(config, file.path) : enabled;
     const fileWarned = hasOverrides ? warnRules(config, file.path) : warned;
     checkedFiles.push(file);
     findings.push(...tagWarnings(
-      checkFile({ ...file, sourceLines, markerLines: wholeFile, markerContext: markers, fenceKnown }, fileEnabled, baseline, file.path, stats, customRules),
+      checkFile({ ...file, sourceLines, markerLines: wholeFile, markerContext: markers, fenceKnown, npmScripts }, fileEnabled, baseline, file.path, stats, customRules),
       fileWarned,
     ));
   }

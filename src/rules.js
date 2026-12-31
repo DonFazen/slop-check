@@ -2,6 +2,7 @@
 // commit message) and answers yes or no. Weights: high 5, medium 3, low 1.
 
 import { findStop, newLineMemory, skipJsxExpression } from './comments.js';
+import { hasMissingNpmScript, isChangelogFile } from './npm-scripts.js';
 
 export const EM_DASH = String.fromCharCode(0x2014);
 
@@ -2262,6 +2263,15 @@ export const RULES = [
     // check.js marks lines inside a code fence; a sample there is not the assistant talking.
     // With --stdin the fences above a diff are unknown, so the rule stays silent there.
     check: (ctx) => ctx.fenceKnown !== false && !ctx.inFence && CHAT_REPLY.test(ctx.text.trimStart()),
+  },
+  {
+    id: 'missing-npm-script',
+    weight: MEDIUM,
+    defaultOn: true,
+    scope: 'line',
+    message: 'This npm script is not in package.json. Add it or fix the command.',
+    appliesTo: (file) => isMarkdownFile(file) && !file.isTest && !file.isFixture && !file.isExample && !isChangelogFile(file),
+    check: hasMissingNpmScript,
   },
   {
     id: 'sandbox-path',

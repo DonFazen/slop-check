@@ -690,6 +690,39 @@ Run `npm install`, then `npm test`.
 `Let me ...` and `I've added ...` are not flagged in Markdown: they are normal in a blog post.
 `Of course, this is optional.` is not flagged either.
 
+## missing-npm-script
+
+Medium. On by default. Markdown files (`.md`, `.markdown`, `.mdx`) and notebook Markdown cells only;
+skips test files, fixtures, example files and `CHANGELOG.md`. With `--stdin` or `--stdin-filename` the
+rule stays quiet.
+
+Catches a literal `npm run <script>` command (such as `npm run migrate:all`) in an added Markdown line
+when at least one `package.json` exists in the same folder or an ancestor through the repository root
+and none of those manifests declares that script. Applicable manifests are read once per run from the
+matching source (working tree, index for `--staged`, or target commit for a range or committed-only
+run) without executing any script.
+
+Not flagged: scripts declared in an applicable `package.json`, repositories without an applicable
+`package.json`, malformed, oversized or symlinked manifests, JSON and other non-shell code fences,
+folder changes on the same line or earlier in the same block (such as `cd bench && ...` or `--prefix`),
+variable names (`$NAME`), placeholders (`<script>`), workspace invocations (`-w`, `--workspace`,
+`--workspaces`), `--if-present`, `--stdin`, `--stdin-filename`, and `CHANGELOG.md`.
+
+Why: AI-generated setup guides often invent plausible `npm run` scripts that do not exist in
+`package.json`, leaving broken instructions in the docs.
+
+~~~~markdown
+<!-- Bad (README.md, when package.json has no "migrate:all" script) -->
+```bash
+npm run migrate:all
+```
+
+<!-- Good (README.md, using a script declared in package.json) -->
+```bash
+npm run migrate
+```
+~~~~
+
 ## sandbox-path
 
 Medium. On by default. Skips test files and fixtures. Reads code, Markdown, text files and commit
