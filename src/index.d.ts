@@ -27,6 +27,7 @@ export interface CheckResult {
   score: number;
   label: string;
   maxScore: number | null;
+  maxFindings: number | null;
   failOn: Severity | null;
   passed: boolean;
   base: string | null;

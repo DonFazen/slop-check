@@ -1401,13 +1401,15 @@ function rstExampleLines(lines) {
   return inside;
 }
 
-// AsciiDoc source/listing and literal blocks use matching runs of dashes or dots.
+// AsciiDoc source/listing and literal blocks use matching runs of dashes or dots, or Markdown's
+// backticks, where the opening line can name a language.
 function asciiDocExampleLines(lines) {
   const inside = new Set();
   let open = null;
   let start = 0;
   for (let i = 0; i < lines.length; i += 1) {
-    const delimiter = /^(?:-{4,}|\.{4,})$/.test(lines[i].text.trim()) ? lines[i].text.trim() : null;
+    const match = /^(?:(-{4,}|\.{4,})|(`{3,})[^`]*)$/.exec(lines[i].text.trim());
+    const delimiter = match ? match[1] ?? match[2] : null;
     if (open !== null && delimiter === open) {
       for (let j = start; j <= i; j += 1) inside.add(lines[j].number);
       open = null;

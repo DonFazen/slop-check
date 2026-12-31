@@ -666,8 +666,8 @@ the diff cannot be seen.
 Catches a chat reply pasted into Markdown, MDX, R Markdown, Quarto, editor rule, reStructuredText or AsciiDoc files. The line must start with
 one of these openers:
 
-- `Certainly!`, `Absolutely!`, `Sure! Here`, or `Sure, here's the updated ...`
-- `Of course! Here's the updated ...`
+- `Certainly!`, `Absolutely!` or `Sure! Here`, also in bold, as in `**Certainly!**`
+- `Sure, here's the` or `Of course! Here's the`, then the same words as in the next line
 - `Here is the`, `Here's the` or `Here's your`, then `updated`, `revised`, `complete`,
   `improved` or `polished`, then `version`, `README`, `file`, `code`, `document` or `draft`
 - `I hope this helps`
@@ -694,7 +694,8 @@ Run `npm install`, then `npm test`.
 
 ## missing-npm-script
 
-Medium. On by default. Markdown files (`.md`, `.markdown`, `.mdx`) and notebook Markdown cells only;
+Medium. On by default. Markdown files, the other documents read like Markdown (such as `.mdc` and `.rst`) and
+notebook Markdown cells only;
 skips test files, fixtures, example files and `CHANGELOG.md`. With `--stdin` or `--stdin-filename` the
 rule stays quiet.
 
@@ -774,13 +775,15 @@ In HTML, Vue, Svelte and Astro files it reads script and style blocks, not the p
 Catches quoted paths and `file://` URLs into one person's home folder:
 
 - `/Users/<name>/...`;
-- `C:\Users\<name>\...` (with `\`, `\\` or `/`, on any drive letter);
+- `C:\Users\<name>\...` (with `\`, `\\` or `/`, on any drive letter), also when the name holds spaces, as in
+  `C:\Users\John Doe\shop`;
 - `/home/<name>/...` when the path ends in a file name with an extension (such as `data.csv`).
 
-`/home/` paths without a file extension stay quiet so web routes are not flagged. Common service, container, built-in and example account names such as `runner`, `node`, `app`,
-`ubuntu`, `user`, `Shared`, `Public`, `Default`, `me`, `you`, `foo`, `youruser`,
-`yourusername`, `your-username` and `xxx` are skipped, as are `$HOME`, URL routes such as
-`/users/:id`, and paths in comments. The message never prints the user name.
+`/home/` paths without a file extension stay quiet so web routes are not flagged. Common service,
+container, built-in and example account names such as `runner`, `node`, `app`, `ubuntu`, `user`,
+`Shared`, `Public`, `Default`, `All Users`, `me`, `you`, `foo`, `youruser`, `yourusername`,
+`your-username`, `Your Name` and `xxx` are skipped, as are `$HOME`, URL routes such as `/users/:id`,
+and paths in comments. The message never prints the user name.
 
 Why: an absolute path into one machine's home folder fails on other machines and in CI, and
 publishes a local user name.

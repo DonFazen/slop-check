@@ -230,7 +230,7 @@ const HOME_PATH_SERVICE_USERS = new Set([
   'vagrant', 'builder', 'build', 'ci', 'deploy', 'dev', 'test', 'worker', 'service',
   'system', 'username', 'yourname', 'your-name', 'your_name', 'example',
   'me', 'you', 'foo', 'youruser', 'yourusername', 'your-username', 'xxx',
-  'default user', 'all users', 'your name', 'public documents', 'shared files',
+  'default user', 'all users', 'your name', 'user name', 'your user name', 'first last', 'public documents', 'shared files',
 ]);
 const FILE_URL_PREFIX = /^file:\/\/(?:localhost)?/i;
 const FILE_URL_TOKEN = /\bfile:\/\/(?:localhost)?[^\s"'`<>()[\]{};,]+/gi;
@@ -601,6 +601,11 @@ const CHAT_REPLY = new RegExp(
   String.raw`^(?:certainly!|absolutely!|sure! here\b|sure, here(?:[’']s|\s+is) (?:the |your )?(?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|of course! here(?:[’']s|\s+is) (?:the |your )?(?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|here(?:[’']s the|\s+is the|[’']s your) (?:updated|revised|complete|improved|polished) (?:version|readme|file|code|document|draft)\b|i hope this helps\b|let me know if you(?:[’']d| would) like (?:me to|any)\b|as an ai (?:language )?model\b)`,
   'i',
 );
+
+// `**Certainly!** Here is ...` is the same reply with the opener in bold.
+function withoutBoldOpener(text) {
+  return text.replace(/^(\*\*|__)([^*_]+)\1/, '$2');
+}
 
 // After `Sure,` it is always a reply. Without it, the words have to end the line or lead to a colon,
 // so `Here is the commit message parser` is prose.
@@ -2275,7 +2280,7 @@ export const RULES = [
     appliesTo: (file) => isMarkdownFile(file) && !file.isTest && !file.isExample,
     // check.js marks lines inside a code fence; a sample there is not the assistant talking.
     // With --stdin the fences above a diff are unknown, so the rule stays silent there.
-    check: (ctx) => ctx.fenceKnown !== false && !ctx.inFence && CHAT_REPLY.test(ctx.text.trimStart()),
+    check: (ctx) => ctx.fenceKnown !== false && !ctx.inFence && CHAT_REPLY.test(withoutBoldOpener(ctx.text.trimStart())),
   },
   {
     id: 'missing-npm-script',
@@ -2417,7 +2422,7 @@ export const RULES = [
     appliesTo: () => false,
     check: (ctx) => {
       const line = ctx.text.trimStart();
-      return CHAT_REPLY.test(line) || COMMIT_MESSAGE_INTRO.test(line) || SUGGESTED_COMMIT.test(line) || PR_INTRO.test(line);
+      return CHAT_REPLY.test(withoutBoldOpener(line)) || COMMIT_MESSAGE_INTRO.test(line) || SUGGESTED_COMMIT.test(line) || PR_INTRO.test(line);
     },
   },
   {

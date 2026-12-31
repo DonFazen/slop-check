@@ -1907,6 +1907,7 @@ describe('additional document code blocks', () => {
     ['manual.rst', ['.. code-block:: text', '   :linenos:', '', '   ' + reply, '', reply]],
     ['manual.adoc', ['[source,text]', '----', reply, '----', reply]],
     ['manual.adoc', ['....', reply, '....', reply]],
+    ['manual.adoc', ['```text', reply, '----', reply, '```', reply]],
     ['analysis.Rmd', ['```{r}', reply, '```', reply]],
     ['report.qmd', ['~~~{python}', reply, '~~~', reply]],
     ['rules.mdc', ['```txt', reply, '```', reply]],

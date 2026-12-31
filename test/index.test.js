@@ -36,6 +36,14 @@ test('the declaration lists exactly the options check() accepts (#972)', () => {
   });
 });
 
+test('the declaration names every field check() returns (#972)', (t) => {
+  const types = readFileSync(join(ROOT, 'src/index.d.ts'), 'utf8');
+  const fields = /export interface CheckResult \{([\s\S]+?)\n\}/.exec(types)[1];
+  for (const name of Object.keys(check({ cwd: makeDirtyBranch(t) }))) {
+    assert.match(fields, new RegExp(`\\b${name}\\??:`), name);
+  }
+});
+
 test('check() returns the fields of --json in each mode (#387)', (t) => {
   const dir = makeDirtyBranch(t);
   writeFileSync(join(dir, 'c.js'), 'debugger;\n');

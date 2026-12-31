@@ -1929,6 +1929,9 @@ describe('chat-reply-markdown', () => {
     assertFlags('chat-reply-markdown', 'README.md', "Sure, here's the updated README:");
     assertFlags('chat-reply-markdown', 'README.md', 'Sure, here is the updated README.');
     assertFlags('chat-reply-markdown', 'README.md', "Of course! Here's the updated file.");
+    assertFlags('chat-reply-markdown', 'README.md', '**Certainly!** Here is the README.');
+    assertFlags('chat-reply-markdown', 'README.md', '__Sure!__ Here is the README.');
+    assertClean('chat-reply-markdown', 'README.md', '**Of course**, this is optional.');
 
     assertFlags('chat-reply-markdown', 'README.md', 'Certainly! Here is the updated README:');
     assertFlags('chat-reply-markdown', 'README.md', "Here's the updated version of the file:");
@@ -2519,6 +2522,8 @@ describe('home-path', () => {
       ['src/c.js', "const dir = 'C:\\\\Users\\\\Default User\\\\x';"],
       ['src/c.js', "const dir = 'C:\\\\Users\\\\All Users\\\\x';"],
       ['src/c.js', "const dir = 'C:\\\\Users\\\\Your Name\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\User Name\\\\x';"],
+      ['src/c.js', "const dir = 'C:\\\\Users\\\\First Last\\\\x';"],
       ['src/c.js', "const dir = 'C:\\\\Users\\\\Public Documents\\\\x';"],
       ['src/c.js', "const dir = 'C:\\\\Users\\\\Shared Files\\\\x';"],
       ['src/e.js', "// const root = 'C:/Users/John Doe/shop';"],
@@ -2555,7 +2560,6 @@ describe('home-path', () => {
       [],
     );
   });
-});
 
   test('skips example home names on each operating system', () => {
     for (const user of ['me', 'you', 'foo', 'youruser', 'yourusername', 'your-username', 'xxx']) {
@@ -2564,6 +2568,7 @@ describe('home-path', () => {
       assertClean('home-path', 'src/a.js', `const root = 'C:\\Users\\${user}\\shop';`);
     }
   });
+});
 
 describe('model-control-tag', () => {
   const rule = new Set(['model-control-tag']);
