@@ -1243,6 +1243,7 @@ const RUBY_END_LINE = /^end\s*(?:#.*)?$/;
 
 const RETHROW_SAME_LINE = /\bcatch\s*(?:\(([^)]*)\)\s*)?\{\s*(throw(?:\s+(?:\$_\b|\$?\w+))?\s*;?)\s*\}/;
 const RETHROW_BARE_SAME_LINE = /\bcatch\s*\([^)]*\)\s*\{\s*throw\s*;\s*\}/;
+const RETHROW_DART_SAME_LINE = /\bcatch\s*\([^)]*\)\s*\{\s*rethrow\s*;\s*\}/;
 const CATCH_NAME_OPENS = /\bcatch\s*(?:\(([^)]*)\)\s*)?\{\s*$/;
 const CATCH_NAME_NO_BRACE = /\bcatch\s*(?:\(([^)]*)\)\s*)?$/;
 const NEXT_CATCH_LINE = /^\}?\s*catch\b/;
@@ -1647,6 +1648,10 @@ function rethrowsTheSameError(ctx, code, nextLine) {
   if (RETHROW_BARE_SAME_LINE.test(code)) {
     return true;
   }
+  // Dart throws the same error again with `rethrow;`.
+  if ((ctx.blockExtension || ctx.file.extension) === 'dart' && RETHROW_DART_SAME_LINE.test(code)) {
+    return true;
+  }
   const ext = ctx.blockExtension || ctx.file.extension;
   const sameLine = RETHROW_SAME_LINE.exec(code);
   if (sameLine) {
@@ -1670,6 +1675,7 @@ function rethrowsTheSameError(ctx, code, nextLine) {
 
 function isBareRethrow(ext, line) {
   if (ext === 'cs' || ext === 'csx') return line === 'throw;';
+  if (ext === 'dart') return line === 'rethrow;';
   if (ext === 'ps1' || ext === 'psm1' || ext === 'psd1') return /^throw(?:\s+\$_)?\s*;?$/i.test(line);
   if (ext === 'swift') return line === 'throw error';
   return false;
@@ -1681,6 +1687,9 @@ function isRethrowOf(line, params, ext) {
     return isBareRethrow(ext, line);
   }
   if (line === 'throw;') {
+    return true;
+  }
+  if (ext === 'dart' && line === 'rethrow;') {
     return true;
   }
   const name = catchBindingName(params);
