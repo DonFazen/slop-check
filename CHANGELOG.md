@@ -8,7 +8,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Fixed
 
 - `--update-baseline` with `--path` or `--ignore` keeps the entries of the files it did not select, so one team can
-  refresh its folder in a shared baseline. With a baseline from before v1.12.0 such a run exits `2`.
+  refresh its folder in a shared baseline. With a baseline from before v1.12.0 such a run exits `2`
+  ([#1075](https://github.com/tisankanj/slop-check/pull/1075), [@Jeanclaudech98](https://github.com/Jeanclaudech98)).
 
 ## [1.12.0] - 2026-12-31
 
