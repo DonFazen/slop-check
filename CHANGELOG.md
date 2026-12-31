@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `--explain empty-catch` shows a Python example, so a Python user sees the Bad and the Good case in their own
+  language ([#1050](https://github.com/tisankanj/slop-check/pull/1050), [@cxi09l](https://github.com/cxi09l)).
 - New rule `missing-npm-script` flags a literal `npm run <script>` command such as `npm run migrate:all` in Markdown
   when no `package.json` in the same folder, above it up to the repository root or below it declares that script, so a
   score can go up. Existing scripts, missing or unreadable manifests, JSON fences, folder changes, variables, placeholders,

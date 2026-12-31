@@ -80,6 +80,21 @@ The promise check skips held receivers and results after an assignment,
 `return`, `yield` or an earlier arrow on the line. Calls inside an arrow
 callback and `.catch()` on a held promise can therefore pass silently.
 
+```python
+# Bad
+try:
+    save(user)
+except Exception:
+    pass
+
+# Good
+try:
+    save(user)
+except Exception as error:
+    logger.error("user.save_failed", extra={"user_id": user.id})
+    raise
+```
+
 ```go
 // Bad
 if err != nil {
