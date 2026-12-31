@@ -20,7 +20,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   If pre-commit supplies no refs, it checks all tracked files
   ([#1077](https://github.com/tisankanj/slop-check/pull/1077), [@GodBoii](https://github.com/GodBoii)).
 - New Action input `commits`: with `false`, commit messages are skipped while file checks and
-  `pull-request-text` stay unchanged.
+  `pull-request-text` stay unchanged
+  ([#1081](https://github.com/tisankanj/slop-check/pull/1081), [@GodBoii](https://github.com/GodBoii)).
 
 ### Fixed
 
