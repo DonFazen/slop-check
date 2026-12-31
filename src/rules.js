@@ -783,9 +783,12 @@ const QUOTED_SECRET_NAME = `\\s*['"]${SECRET_NAME}['"]\\s*`;
 // A string that starts with an interpolation, such as `${config.secret}`, is not written in the code.
 const NON_EMPTY_STRING = '(?:\'[^\']|"(?!#\\{)[^"]|`(?!\\$\\{)[^`])';
 const PYTHON_NON_EMPTY_STRING = `(?:[bB][rR]?|[rR][bB]?|[uU])?${NON_EMPTY_STRING}`;
-// Vite and Astro put these names in client code, so they are public by design.
-const PRIVATE_META_NAME = `(?!(?:VITE|PUBLIC)_)${SECRET_NAME}`;
-const JS_ENV_SECRET = `(?:\\b(?:process|Bun)\\.env(?:\\??\\.${SECRET_NAME}|(?:\\?\\.)?\\[${QUOTED_SECRET_NAME}\\])|\\bimport\\.meta\\.env(?:\\??\\.${PRIVATE_META_NAME}|(?:\\?\\.)?\\[\\s*['"]${PRIVATE_META_NAME}['"]\\s*\\]))!?`;
+// Vite, Astro, Next.js, Create React App, Expo and Nuxt put these names in client code,
+// so their values are public by design.
+const PUBLIC_ENV_PREFIX = '(?!(?:NEXT_PUBLIC|REACT_APP|EXPO_PUBLIC|NUXT_PUBLIC|VITE|PUBLIC)_)';
+const PRIVATE_META_NAME = `${PUBLIC_ENV_PREFIX}${SECRET_NAME}`;
+const QUOTED_PRIVATE_NAME = `\\s*['"]${PRIVATE_META_NAME}['"]\\s*`;
+const JS_ENV_SECRET = `(?:\\b(?:process|Bun)\\.env(?:\\??\\.${PRIVATE_META_NAME}|(?:\\?\\.)?\\[${QUOTED_PRIVATE_NAME}\\])|\\bimport\\.meta\\.env(?:\\??\\.${PRIVATE_META_NAME}|(?:\\?\\.)?\\[\\s*['"]${PRIVATE_META_NAME}['"]\\s*\\]))!?`;
 const SECRET_FALLBACKS = [
   // JavaScript / TypeScript: process.env.NAME || 'x', Bun.env.NAME || 'x', import.meta.env.NAME || 'x'
   new RegExp(`${JS_ENV_SECRET}(?:\\s+(?:as|[|&])\\s*[^\\s,|&;()]+)*\\s*(?:\\|\\||\\?\\?)=?\\s*${NON_EMPTY_STRING}`, 'g'),
@@ -809,7 +812,7 @@ const PYTHON_SECRET_FALLBACK = new RegExp(
 // `} = process.env`, but not a property of it, such as `} = process.env.config`.
 const ENV_DESTRUCTURE_TARGET = /\}\s*=\s*(?:process|Bun)\??\.env\b(?!\s*(?:\?\.|[.[]))/g;
 const DESTRUCTURED_SECRET_BINDING = new RegExp(
-  `^(?:${SECRET_NAME}|\\[${QUOTED_SECRET_NAME}\\])(?:\\s*:\\s*[A-Za-z_$][\\w$]*)?\\s*=\\s*${NON_EMPTY_STRING}`,
+  `^(?:${PRIVATE_META_NAME}|\\[${QUOTED_PRIVATE_NAME}\\])(?:\\s*:\\s*[A-Za-z_$][\\w$]*)?\\s*=\\s*${NON_EMPTY_STRING}`,
 );
 // Most lines do not read the environment. This check first keeps the rule fast.
 const READS_ENVIRONMENT = /(?:process|Bun|import\.meta|Deno)\??\.env|environ|getenv|ENV|\b(?:env(?:\.str)?|config)\(/;
