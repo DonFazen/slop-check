@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `debug-leftover` flags `IPython.embed()`, `wdb.set_trace()` and `debugpy.breakpoint()` in Python, so a score can go
+  up ([#1054](https://github.com/tisankanj/slop-check/pull/1054), [@cxi09l](https://github.com/cxi09l)).
 - The built-in ignore list also skips `*.min.css`, `*.min.mjs`, `*.min.cjs` and `*-min.js`, so one long minified
   line no longer raises findings ([#1052](https://github.com/tisankanj/slop-check/pull/1052), [@cxi09l](https://github.com/cxi09l)).
 - `--explain empty-catch` shows a Python example, so a Python user sees the Bad and the Good case in their own

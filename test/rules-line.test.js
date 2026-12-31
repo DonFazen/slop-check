@@ -590,6 +590,15 @@ describe('debug-leftover', () => {
     assertFlags('debug-leftover', 'a.py', 'print("here")');
     assertFlags('debug-leftover', 'a.py', 'print("debug:", user)');
   });
+  test('flags the other Python debugger breaks (#938)', () => {
+    assertFlags('debug-leftover', 'a.py', 'import IPython; IPython.embed()');
+    assertFlags('debug-leftover', 'a.py', 'import wdb; wdb.set_trace()');
+    assertFlags('debug-leftover', 'a.py', 'debugpy.breakpoint()');
+    assertClean('debug-leftover', 'a.py', 'model.embed(text)');
+    assertClean('debug-leftover', 'a.py', 'embed(text)');
+    assertClean('debug-leftover', 'a.py', 'note = "IPython.embed()"');
+    assertClean('debug-leftover', 'a.py', '# debugpy.breakpoint()');
+  });
   test('ignores breakpoint and console.debug in strings, comments and method names (#466)', () => {
     assertClean('debug-leftover', 'a.py', 'HELP = "Call breakpoint() to stop here."');
     assertClean('debug-leftover', 'a.py', 'run()  # you can add breakpoint() here');
