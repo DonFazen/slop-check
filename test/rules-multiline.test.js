@@ -431,6 +431,14 @@ describe('catch-rethrow', () => {
     // Only Dart has this clause.
     assert.ok(ruleIds('a.js', lines('} catch (e) {', '  throw e;', '}', 'on ready')).includes('catch-rethrow'));
   });
+  test('flags a Dart catch that only says rethrow (#912)', () => {
+    const flagged = (...text) => ruleIds('a.dart', lines(...text)).includes('catch-rethrow');
+    assert.ok(flagged('try {', '  run();', '} catch (e) {', '  rethrow;'));
+    assert.ok(flagged('try {', '  run();', '} on Exception catch (e) {', '  rethrow;'));
+    assert.ok(flagged('try { run(); } catch (e) { rethrow; }'));
+    assert.ok(!flagged('try {', '  run();', '} catch (e) {', '  log(e);', '  rethrow;'));
+    assert.ok(!flagged('try {', '  run();', '} catch (e) {', '  rethrow;', '} on Exception {', '  log(e);', '}'));
+  });
 });
 
 describe('restating-comment', () => {
