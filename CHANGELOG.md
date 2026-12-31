@@ -202,6 +202,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- Test that shortened Markdown stats keep baseline, marker and skipped-file notes within comment and byte limits
+  ([#1070](https://github.com/tisankanj/slop-check/pull/1070), [@Murtuza-Chawala](https://github.com/Murtuza-Chawala)).
+
 - `placeholder-test` catches a lone `assert True` or `self.assertTrue(True)` after a Python test's docstring,
   comments or multiline header, so a score can go up
   ([#1062](https://github.com/tisankanj/slop-check/pull/1062), [@Enrilefty](https://github.com/Enrilefty)).
