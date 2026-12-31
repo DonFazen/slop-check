@@ -1,7 +1,7 @@
 // Every rule slop-check knows. Each rule looks at one added line (or one line of a
 // commit message) and answers yes or no. Weights: high 5, medium 3, low 1.
 
-import { findStop, newLineMemory, skipJsxExpression } from './comments.js';
+import { findStop, isRegexStart, newLineMemory, skipJsxExpression, skipRegexLiteral } from './comments.js';
 import { hasMissingNpmScript, isChangelogFile } from './npm-scripts.js';
 
 export const EM_DASH = String.fromCharCode(0x2014);
@@ -1358,7 +1358,7 @@ function withoutStrings(text) {
   return text.replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
 }
 
-const JSX_EXTENSIONS = ['jsx', 'tsx'];
+const JSX_EXTENSIONS = ['js', 'jsx', 'tsx'];
 const JSX_TAG_START = /[A-Za-z/>]/;
 const JSX_NOT_A_TAG_CLOSER = new Set(['=', '-', '!', '<', '>']);
 // The `>` that closes a tag, and the operators that no tag holds outside braces and quotes.
@@ -1419,6 +1419,15 @@ export function withoutJsxTextLines(codes, extension) {
         out += ' ';
         i += 1;
         continue;
+      }
+      // A regex literal such as `/<div>/g` is code, not a tag, so its `<` opens no element.
+      if (code[i] === '/' && code[i + 1] !== '/' && code[i + 1] !== '*' && isRegexStart(code, i)) {
+        const end = skipRegexLiteral(line, i);
+        if (end !== -1) {
+          out += code.slice(i, end + 1);
+          i = end + 1;
+          continue;
+        }
       }
       out += code[i];
       i += 1;
