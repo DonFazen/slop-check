@@ -736,10 +736,10 @@ Catches quoted paths and `file://` URLs into one person's home folder:
 - `C:\Users\<name>\...` (with `\`, `\\` or `/`, on any drive letter);
 - `/home/<name>/...` when the path ends in a file name with an extension (such as `data.csv`).
 
-`/home/` paths without a file extension stay quiet so web routes are not flagged. Common service,
-container and built-in account names such as `runner`, `node`, `app`, `ubuntu`, `user`, `Shared`,
-`Public` and `Default` are skipped, as are `$HOME`, URL routes such as `/users/:id`, and paths in
-comments. The message never prints the user name.
+`/home/` paths without a file extension stay quiet so web routes are not flagged. Common service, container, built-in and example account names such as `runner`, `node`, `app`,
+`ubuntu`, `user`, `Shared`, `Public`, `Default`, `me`, `you`, `foo`, `youruser`,
+`yourusername`, `your-username` and `xxx` are skipped, as are `$HOME`, URL routes such as
+`/users/:id`, and paths in comments. The message never prints the user name.
 
 Why: an absolute path into one machine's home folder fails on other machines and in CI, and
 publishes a local user name.

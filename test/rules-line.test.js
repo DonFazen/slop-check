@@ -2523,6 +2523,14 @@ describe('home-path', () => {
   });
 });
 
+  test('skips example home names on each operating system', () => {
+    for (const user of ['me', 'you', 'foo', 'youruser', 'yourusername', 'your-username', 'xxx']) {
+      assertClean('home-path', 'src/a.py', `DATA = '/home/${user}/data.csv'`);
+      assertClean('home-path', 'src/a.js', `const root = '/Users/${user}/shop';`);
+      assertClean('home-path', 'src/a.js', `const root = 'C:\\Users\\${user}\\shop';`);
+    }
+  });
+
 describe('model-control-tag', () => {
   const rule = new Set(['model-control-tag']);
   function findings(path, text, changed, fenceKnown = true) {
