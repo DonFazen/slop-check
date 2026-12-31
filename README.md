@@ -1265,8 +1265,9 @@ Thank you to everyone who has made slop-check better:
 [Malcolm Chen](https://github.com/MalcolmChen97),
 [IamWasee](https://github.com/IamWasee),
 [Jude Lahage](https://github.com/judelahage),
-[ClumsyLucid](https://github.com/Phoenix0531-sudo) and
-[Jagtap Sumit Suresh](https://github.com/Sumit-tech01).
+[ClumsyLucid](https://github.com/Phoenix0531-sudo),
+[Jagtap Sumit Suresh](https://github.com/Sumit-tech01) and
+[kunxun](https://github.com/Kun-xui).
 
 Want your name here? Pick up a [good first issue](https://github.com/tisankanj/slop-check/labels/good%20first%20issue).
 If you have already contributed, starring the repo also helps other developers find it.
