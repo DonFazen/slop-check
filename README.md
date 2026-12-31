@@ -361,7 +361,7 @@ Run `slop-check --init` to create a starter file in the repository root. It neve
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/tisankanj/slop-check/v1.11.0/schema/slopcheckrc.schema.json",
+  "$schema": "https://raw.githubusercontent.com/tisankanj/slop-check/v1.12.0/schema/slopcheckrc.schema.json",
   "rules": { "em-dash": "on", "buzzword": "warn", "restating-comment": "off" },
   "ignore": ["docs/legacy/**", "**/*.generated.ts"],
   "overrides": [
@@ -638,7 +638,7 @@ To use slop-check with the [pre-commit](https://pre-commit.com) framework, add t
 ```yaml
 repos:
   - repo: https://github.com/tisankanj/slop-check
-    rev: v1.11.0
+    rev: v1.12.0
     hooks:
       - id: slop-check
         args: [--max-score, '30']
@@ -666,7 +666,7 @@ findings without a score limit, set `verbose: true` on the hook:
 ```yaml
 repos:
   - repo: https://github.com/tisankanj/slop-check
-    rev: v1.11.0
+    rev: v1.12.0
     hooks:
       - id: slop-check
         verbose: true

@@ -5,6 +5,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-31
+
 ### Added
 
 - `catch-rethrow` reads a Dart `rethrow;` as throwing the same error again, so a catch that only says it is
@@ -1449,7 +1451,8 @@ for all three changes.
   configuration, and `slop-check-ignore` comments.
 - Published the dependency-free CLI as `@tisankan/slop-check` for Node.js 20 or later.
 
-[Unreleased]: https://github.com/tisankanj/slop-check/compare/v1.11.0...main
+[Unreleased]: https://github.com/tisankanj/slop-check/compare/v1.12.0...main
+[1.12.0]: https://github.com/tisankanj/slop-check/releases/tag/v1.12.0
 [1.11.0]: https://github.com/tisankanj/slop-check/releases/tag/v1.11.0
 [1.10.0]: https://github.com/tisankanj/slop-check/releases/tag/v1.10.0
 [1.9.0]: https://github.com/tisankanj/slop-check/releases/tag/v1.9.0
