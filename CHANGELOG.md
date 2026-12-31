@@ -166,6 +166,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- Recognize `_test.cjs`, `_test.mjs`, `_test.jsx`, `_test.tsx`, `_test.cxx` and `_spec.lua` as test file suffixes
+  so placeholder values in these files are skipped
+  ([#1045](https://github.com/tisankanj/slop-check/pull/1045), [@Phoenix0531-sudo](https://github.com/Phoenix0531-sudo)).
 - `restating-comment` skips Ruby documentation comments above visibility forms such as
   `private def`, `module_function def` and `private attr_reader`
   ([#1021](https://github.com/tisankanj/slop-check/pull/1021), [@haseemajaz](https://github.com/haseemajaz)).
