@@ -540,11 +540,23 @@ The count does not change the score or the exit code. A run with `--path`,
 
 `--all` and `--stdin-filename` read a baseline. A diff cannot tell an old copy of a line
 from a new one, so diff checks do not use it. Only `--all` can update or prune one.
-Use the same `--path` and `--ignore` values for both runs. Running
-`--update-baseline` again replaces the recorded list with the current findings
-and prints the full report. A score limit still applies to that run, so it can
-exit `1` after the file is saved. After a merge conflict in the file, delete it
-and record it again.
+Running `--update-baseline` again replaces the recorded list with the current findings
+and prints the full report. With `--path` or `--ignore` it replaces only the entries of the
+files that run selects and keeps all others, so each team can refresh its own folder in a
+shared baseline:
+
+```sh
+slop-check --all --path packages/app --update-baseline .slop-baseline.json
+```
+
+This needs v1.13.0 or later. A baseline from before v1.12.0 has no file names, so such a run
+exits `2` until you run `--update-baseline` once without them. After you move a file into the
+selected folder, the entry of its old path stays and could hide a second copy of the line.
+The next full check counts it as no longer matching. Run `--prune-baseline` right after the
+move, because it cannot remove the entry once a second copy matches it.
+
+A score limit still applies to a run with `--update-baseline`, so it can exit `1` after the
+file is saved. After a merge conflict in the file, delete it and record it again.
 
 To use the same file with `--all` and `--stdin-filename`, add `"baseline": ".slop-baseline.json"`
 to `.slopcheckrc.json`. The path is relative to the repository root, even when

@@ -64,7 +64,7 @@ function readBaseline(path, updating) {
   throw new SlopCheckError(`Invalid baseline ${path}. Choose a file made with --update-baseline.`);
 }
 
-export function openBaseline({ cwd, mode, baseline, updateBaseline, pruneBaseline }) {
+export function openBaseline({ cwd, mode, baseline, updateBaseline, pruneBaseline, paths, extraIgnores }) {
   const chosen = [baseline, updateBaseline, pruneBaseline].filter((value) => value !== undefined);
   if (chosen.length === 0) return null;
   if (chosen.length > 1) {
@@ -88,6 +88,12 @@ export function openBaseline({ cwd, mode, baseline, updateBaseline, pruneBaselin
   const entriesById = new Map();
   // Validate an existing destination before replacing it, even on an update.
   const previous = readBaseline(path, updating);
+  const filtered = Boolean(paths?.length || extraIgnores);
+  if (updating && filtered && previous.version === 1) {
+    throw new SlopCheckError(
+      `baseline ${path} has no file names, so it cannot be updated for some files only. Run --update-baseline once without --path and --ignore.`,
+    );
+  }
   if (!updating) {
     for (const entry of previous.entries) {
       remaining.set(entry.id, (remaining.get(entry.id) || 0) + 1);
@@ -136,15 +142,17 @@ export function openBaseline({ cwd, mode, baseline, updateBaseline, pruneBaselin
       for (const left of remaining.values()) count += left;
       return count;
     },
-    save(fileCount) {
+    save(fileCount, isSelected) {
       if (!updating) return;
       // A typo in `--path` would otherwise empty a good baseline.
       if (fileCount === 0) {
         throw new SlopCheckError(`no files were checked, so baseline ${path} was not saved`);
       }
+      // A file that is gone keeps its entry too, so a rename outside the selection still matches.
+      const kept = filtered ? previous.entries.filter((entry) => !isSelected(entry.file)) : [];
       // A plain compare gives the same order on every machine, so the file has small diffs.
       const order = (entry) => `${entry.file}\n${entry.id}`;
-      const sorted = [...findings].sort((a, b) => (order(a) < order(b) ? -1 : 1));
+      const sorted = [...kept, ...findings].sort((a, b) => (order(a) < order(b) ? -1 : 1));
       try {
         writeFileSync(path, JSON.stringify({ version: 2, findings: sorted }, null, 2) + '\n');
       } catch (error) {
