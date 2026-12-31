@@ -279,6 +279,8 @@ export function newLineMemory(text) {
     closings: new Map(),
     operators: new Map(),
     tagStops: new Map(),
+    // Braces whose expression runs past the end of the line.
+    unclosedBraces: new Set(),
     regexEnds: null,
   };
 }
@@ -627,7 +629,10 @@ export function skipJsxExpression(line, open) {
       }
     }
   }
-  openBraces.forEach((brace) => braceEnds.set(brace, text.length));
+  openBraces.forEach((brace) => {
+    braceEnds.set(brace, text.length);
+    line.unclosedBraces.add(brace);
+  });
   return text.length;
 }
 
@@ -636,14 +641,18 @@ export function skipJsxExpression(line, open) {
 // check` keeps its comment. The walk also tells a text quote from a string opener, so an
 // apostrophe in JSX text does not open a string that eats the rest of the line. One walk
 // per line, not one per character: a long line would otherwise cost far more than it is
-// worth. `openAtEnd` says the line ends inside an element.
-function readJsxText(text, startsInTemplate) {
+// worth. `openAtEnd` says the line ends inside an element. `startDepth` is the number of
+// elements still open from the lines above, so text on a line with no tag is JSX text too
+// (#882). `carry` is the open depth the next line starts with, or 0 when this line ends
+// inside a `{...}` expression, whose code is not JSX text.
+function readJsxText(text, startsInTemplate, startDepth = 0) {
   const mask = new Uint8Array(text.length);
   // Each open element is one entry, so closing a child returns to its parent's
   // text instead of ending it.
-  const open = [];
+  const open = new Array(startDepth).fill(true);
   const line = newLineMemory(text);
   let quote = startsInTemplate ? '`' : null;
+  let expressionOpen = false;
 
   for (let i = 0; i < text.length; i += 1) {
     const char = text[i];
@@ -672,10 +681,19 @@ function readJsxText(text, startsInTemplate) {
       continue;
     }
 
+    // A `//` in JavaScript runs to the end of the line, so a tag in it is not JSX.
+    if (open.length === 0 && char === '/' && text[i + 1] === '/') {
+      break;
+    }
+
     if (open.length > 0) {
       if (char === '{') {
         // `{` switches back to JavaScript: it and its expression are not JSX text.
-        i = skipJsxExpression(line, i) - 1;
+        const brace = i;
+        i = skipJsxExpression(line, brace) - 1;
+        if (line.unclosedBraces.has(brace)) {
+          expressionOpen = true;
+        }
         continue;
       }
       mask[i] = 1;
@@ -718,7 +736,11 @@ function readJsxText(text, startsInTemplate) {
     }
   }
 
-  return { mask, openAtEnd: open.length > 0 };
+  return {
+    mask,
+    openAtEnd: open.length > 0,
+    carry: open.length > 0 && !expressionOpen ? open.length : 0,
+  };
 }
 
 function findInlineMarker(text, marker, extension, state, code, codeColumns) {
@@ -730,8 +752,11 @@ function findInlineMarker(text, marker, extension, state, code, codeColumns) {
   let verbatim = state?.verbatim ?? false;
   let shellEscapes = state?.shellEscapes ?? false;
   const line = newLineMemory(text);
-  // A line without `<` holds no tag, so it holds no JSX text either.
-  const jsx = JSX_EXTENSIONS.has(extension) && text.includes('<') ? readJsxText(text, quote === '`') : null;
+  // A line without `<` holds no tag, so it holds no JSX text either, unless an element
+  // from an earlier line is still open (#882).
+  const carried = state?.jsxDepth ?? 0;
+  const jsx = JSX_EXTENSIONS.has(extension) && (text.includes('<') || carried > 0)
+    ? readJsxText(text, quote === '`', carried) : null;
   // Each open ${...} expression has its own brace depth; a nested template
   // can start another expression before the outer one ends.
   const interpolation = state?.interpolation;
@@ -955,6 +980,8 @@ function findInlineMarker(text, marker, extension, state, code, codeColumns) {
         if (jsx && !jsx.openAtEnd) {
           state.jsxBacktick = false;
         }
+        // A comment ends the line's code, so no element stays open past it.
+        state.jsxDepth = 0;
       }
       return afterSpace ? i : -1;
     }
@@ -1005,6 +1032,7 @@ function findInlineMarker(text, marker, extension, state, code, codeColumns) {
     if (jsx && !jsx.openAtEnd) {
       state.jsxBacktick = false;
     }
+    state.jsxDepth = jsx?.carry ?? 0;
   }
   return -1;
 }
