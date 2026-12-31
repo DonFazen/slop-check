@@ -369,9 +369,11 @@ Catches a test whose body cannot fail:
   `test('adds', async () => {})`, or an empty callback that takes a parameter,
   such as `it('saves', async ({ page }) => {})` or `test('saves', t => {})`. A
   `done`, `cb` or `callback` parameter is not flagged, because the test waits for it;
-- Python: a `def test_...` whose only line is `assert True` or `self.assertTrue(True)`, or a one-line
-  `def test_total(): pass`. `assert True` in a helper, a fixture string or a test
-  with more lines is not flagged, and a `pass` on its own line is not read.
+- Python: a `def test_...` whose only statement after the docstring is `assert True` or
+  `self.assertTrue(True)`, or a one-line `def test_total(): pass`. The header can
+  span several lines. Blank lines and comments do not count as statements.
+  A helper, a fixture string, a test with other statements and a `pass` on its own
+  line are left alone.
 - Java, Kotlin, C#, Go, Rust and Swift: `assertTrue(true)`, `Assert.True(true)`,
   `Assert.IsTrue(true)`, `assert.True(t, true)`, `require.True(t, true)`,
   `assert!(true)` and `XCTAssertTrue(true)`. A second argument or a value such as

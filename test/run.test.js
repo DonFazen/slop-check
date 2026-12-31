@@ -2069,8 +2069,11 @@ test('deleting every marker on the unused list adds no finding (#386)', (t) => {
   // A file or block marker for another rule does not cover the finding.
   assert.deepEqual(unusedIgnores(t, ['// slop-check-ignore-file em-dash', ...emptyCatch]), []);
   assert.deepEqual(unusedIgnores(t, ['// slop-check-ignore-start debug-leftover', ...emptyCatch, '// slop-check-ignore-end']), [[1, '-start', 'debug-leftover']]);
-  // The finding can be below the marker.
-  assert.deepEqual(unusedIgnores(t, ['def test_a():', '    # slop-check-ignore', '    assert True'], { path: 'test_a.py' }), []);
+  // Removing an explanation can expose an empty catch on the line below.
+  assert.deepEqual(unusedIgnores(t, ['// slop-check-ignore', 'save(user).catch(() => {});']), []);
+  // A comment no longer hides a placeholder test. Only a next-line marker suppresses the assertion.
+  assert.deepEqual(unusedIgnores(t, ['def test_a():', '    # slop-check-ignore', '    assert True'], { path: 'test_a.py' }), [[2, '']]);
+  assert.deepEqual(unusedIgnores(t, ['def test_a():', '    # slop-check-ignore-next-line', '    assert True'], { path: 'test_a.py' }), []);
   // Code behind the comment stays, and markers that share a line are listed together or not at all.
   assert.deepEqual(unusedIgnores(t, ['--[[ slop-check-ignore ]] -- ... rest of the code'], { path: 'b.lua' }), []);
   assert.deepEqual(unusedIgnores(t, [
