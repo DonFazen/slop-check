@@ -160,7 +160,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   Python file, so a score can go up
   ([#769](https://github.com/tisankanj/slop-check/pull/769), [@Debykyl88](https://github.com/Debykyl88)).
 - New rule `sandbox-path`, on by default with a medium weight, for links and quoted paths into a chat sandbox, such as
-  `sandbox:/mnt/data/report.csv`, so a score can go up <!-- slop-check-ignore sandbox-path -->
+  `sandbox:/mnt/data/report.csv`, so a score can go up
   ([#747](https://github.com/tisankanj/slop-check/pull/747), [@delinquentq](https://github.com/delinquentq)).
 - The Action writes `suppressed`, `suppressed-files` and `baselined` outputs, so a workflow can tell when a pull
   request silenced findings
@@ -179,6 +179,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `chat-citation`, `chat-tracking-link` and `sandbox-path` skip Markdown code fences and ignore
+  citation markers and links in inline code. Quoted file paths still count.
 - `home-path` flags a Windows home folder whose name holds a space, such as `C:\Users\John Doe\shop`, so a score can
   go up ([#1046](https://github.com/tisankanj/slop-check/pull/1046), [@jay23606](https://github.com/jay23606)).
 - `_test.cjs`, `_test.mjs`, `_test.jsx`, `_test.tsx`, `_test.cxx` and `_spec.lua` files count as tests
@@ -202,10 +204,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `source-code-fence` leaves an indented code fence on the last line of a YAML file alone, since it is text of a block
   value
   ([#1035](https://github.com/tisankanj/slop-check/pull/1035), [@IamWasee](https://github.com/IamWasee)).
-- `sandbox-path` flags `computer:///mnt/` links, so a score can go up <!-- slop-check-ignore sandbox-path -->
+- `sandbox-path` flags `computer:///mnt/` links, so a score can go up
   ([#1034](https://github.com/tisankanj/slop-check/pull/1034), [@IamWasee](https://github.com/IamWasee)).
 - `chat-citation` flags more forms, so a score can go up:
-  `【4:0†source】`, `oai_citation` and `iturn0image0` <!-- slop-check-ignore chat-citation -->
+  `【4:0†source】`, `oai_citation` and `iturn0image0`
   ([#1033](https://github.com/tisankanj/slop-check/pull/1033), [@IamWasee](https://github.com/IamWasee)).
 - `chat-reply-markdown` catches `Sure, here's the updated README`, `Of course! Here's the updated file` and an opener in
   bold, so a score can go up. Ordinary `Sure, ...` prose stays quiet
@@ -456,7 +458,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   comments
   ([#583](https://github.com/tisankanj/slop-check/pull/583), [@shiwng](https://github.com/shiwng)).
 - New `chat-citation` rule flags citation markers pasted from a chat, such as
-  `:contentReference[oaicite:2]`, `【4†source】` and `turn0search3` <!-- slop-check-ignore chat-citation -->
+  `:contentReference[oaicite:2]`, `【4†source】` and `turn0search3`
   ([#569](https://github.com/tisankanj/slop-check/pull/569), [@shiwng](https://github.com/shiwng)).
 - New `edit-marker` rule flags edit blocks and unresolved Git conflict markers left in a file
   ([#568](https://github.com/tisankanj/slop-check/pull/568), [@shiwng](https://github.com/shiwng)).

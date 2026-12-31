@@ -243,8 +243,8 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `placeholder-code` | high | `// ... existing code ...`, `// code unchanged`, `// TODO: implement`, Kotlin `TODO()`, Rust `todo!()` and C# `throw new NotImplementedException()` outside test files |
 | `edit-marker` | high | `<<<<<<< SEARCH`, `>>>>>>> REPLACE`, `*** Begin Patch`, `*** Update File: ` |
 | `source-code-fence` | high | Markdown backtick fence on the first or last non-blank line of a code file |
-| `chat-citation` | high | `:contentReference[oaicite:2]`, `【4†source】`, `turn0search3` <!-- slop-check-ignore chat-citation --> |
-| `chat-tracking-link` | high | Links carrying `?utm_source=chatgpt.com`, `openai`, `copilot.com` or `perplexity` <!-- slop-check-ignore chat-tracking-link --> |
+| `chat-citation` | high | `:contentReference[oaicite:2]`, `【4†source】`, `turn0search3` outside inline code and Markdown fences |
+| `chat-tracking-link` | high | Links carrying `?utm_source=chatgpt.com`, `openai`, `copilot.com` or `perplexity` outside inline code and Markdown fences |
 | `model-control-tag` | high | Standalone `<thinking>`, `</thinking>`, `<antArtifact ...>`, `</antArtifact>`, `</function_calls>`, `<\|im_start\|>`, `<\|im_end\|>`, `<\|endoftext\|>`, `<\|eot_id\|>` |
 | `placeholder-test` | medium | `expect(true).toBe(true)`, `it('...', () => {})`, `assert True`, `assertTrue(true)`, `assert!(true)`, `XCTAssertTrue(true)` |
 | `catch-rethrow` | medium | A catch block that only rethrows |
@@ -257,7 +257,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `narration-comment` | medium | `// Let me ...`, `// I've added ...`, `// As requested` |
 | `chat-reply-markdown` | medium | `Certainly! Here is the updated README:`, `I hope this helps!` in a Markdown line, outside code fences |
 | `missing-npm-script` | medium | `npm run migrate:all` in a Markdown line when no `package.json` in the folder, above or below it declares that script <!-- slop-check-ignore missing-npm-script --> |
-| `sandbox-path` | medium | `sandbox:/mnt/data/report.csv`, `'/mnt/data/report.csv'`, `'/mnt/user-data/outputs/...'` <!-- slop-check-ignore sandbox-path --> |
+| `sandbox-path` | medium | `sandbox:` and `computer:` links outside inline code, plus quoted paths such as `'/mnt/data/report.csv'` and `'/mnt/user-data/outputs/...'` outside Markdown fences <!-- slop-check-ignore sandbox-path --> |
 | `home-path` | medium | `'/home/jane/projects/shop/data.csv'`, `'/Users/jane/shop'`, `'C:\\Users\\jane\\shop'`, `file:///Users/jane/shop` |
 | `disclaimer-comment` | medium | `// In a real application you would ...`, `// This is a placeholder` outside tests |
 | `placeholder-value` | medium | `'your-api-key-here'`, `YOUR_API_KEY`, `REPLACE_ME`, unquoted YAML placeholders, and Markdown template blanks |

@@ -260,6 +260,11 @@ Catches citation markers copied from a chat window:
 - `【4†source】` and `【4:0†source】`: the bracket, one number or two with a colon between them, then the dagger;
 - `turn0search3`, `turn1view0`, `turn2file1` (including glued prefixes `cite`, `filecite`, `navlist` and `i`, such as `citeturn0search1` and `iturn0image0`): the optional prefix, the word `turn`, a number, one of `search`, `view`, `news`, `file` or `image`, a number.
 
+In Markdown, plain text, commit messages and pull requests, inline code such as
+``Strip `citeturn0search1` from answers.`` stays quiet. A marker elsewhere on the same line still
+counts. The rule skips Markdown code fences and Markdown diffs read with `--stdin`, where the
+opening fence may be missing. It still checks JavaScript template strings.
+
 Why: these markers mean nothing outside the chat, no person types them, and they are easy to miss in a long README.
 
 ```text
@@ -272,6 +277,10 @@ Good: Node 20 is supported.
 High. On by default. Skips test files and fixtures. Reads code, Markdown, text files and commit messages; in HTML, Vue, Svelte and Astro files it reads script and style blocks and comments, not the page text.
 
 Catches links carrying a `utm_source` query parameter equal to `chatgpt.com`, `openai`, `copilot.com` or `perplexity` (after `?` or `&`, whole value only). Other `utm_source` values stay quiet, and so does the tag without a link, as in `?utm_source=openai`.
+
+The rule skips inline code in Markdown, plain text, commit messages and pull requests. A tracking
+tag in a Markdown link target still counts. Markdown code fences and Markdown diffs read with
+`--stdin` are skipped because a diff can omit the opening fence.
 
 Why: chat tools append these tracking tags to links they generate; leaving them in docs or comments exposes an unedited paste and pollutes documentation URLs.
 
@@ -741,6 +750,11 @@ Catches links and paths into a chat code sandbox:
 - a `sandbox:/mnt/` link (also `sandbox:///mnt/`), such as `[report](sandbox:/mnt/data/report.csv)`;
 - a `computer:///mnt/` link, such as `[report](computer:///mnt/user-data/outputs/report.docx)`;
 - a quoted path that starts with `/mnt/data/` or `/mnt/user-data/outputs/`.
+
+In Markdown, plain text, commit messages and pull requests, backticks around a `sandbox:` or
+`computer:` link mark an example. Backticks around a path such as `` `/mnt/data/report.csv` `` still count as
+quotes. The rule skips both links and paths in Markdown code fences and in Markdown diffs read
+with `--stdin`, where the opening fence may be missing.
 
 Other `/mnt` paths such as `/mnt/nfs/report.csv`, unquoted `/mnt/data/` mentions, and the word
 `sandbox` on its own are not flagged, and neither is a container volume such as
