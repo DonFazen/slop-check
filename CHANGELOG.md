@@ -180,7 +180,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Fixed
 
 - `chat-citation`, `chat-tracking-link` and `sandbox-path` skip Markdown code fences and ignore
-  citation markers and links in inline code. Quoted file paths still count.
+  citation markers and links in inline code. Quoted file paths still count
+  ([#1051](https://github.com/tisankanj/slop-check/pull/1051), [@Kun-xui](https://github.com/Kun-xui)).
 - `home-path` flags a Windows home folder whose name holds a space, such as `C:\Users\John Doe\shop`, so a score can
   go up ([#1046](https://github.com/tisankanj/slop-check/pull/1046), [@jay23606](https://github.com/jay23606)).
 - `_test.cjs`, `_test.mjs`, `_test.jsx`, `_test.tsx`, `_test.cxx` and `_spec.lua` files count as tests
