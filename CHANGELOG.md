@@ -26,6 +26,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `--update-baseline` with `--path` or `--ignore` keeps the entries of the files it did not select, so one team can
   refresh its folder in a shared baseline. With a baseline from before v1.12.0 such a run exits `2`
   ([#1075](https://github.com/tisankanj/slop-check/pull/1075), [@Jeanclaudech98](https://github.com/Jeanclaudech98)).
+### Added
+
+- The GitHub Action accepts `ignore-whitespace: true` with its default diff scope to avoid reporting old findings on reindented lines
+  ([#1076](https://github.com/tisankanj/slop-check/pull/1076), [@GodBoii](https://github.com/GodBoii)).
 
 ## [1.12.0] - 2026-12-31
 
