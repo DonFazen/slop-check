@@ -1255,3 +1255,23 @@ test('more regex forms in Perl and Ruby leave the next comment visible (#641)', 
     assert.match(String(getComment(line, 'hash', extension)), /^note/, line);
   }
 });
+
+test('JSX text in a .js file does not hide the comment after it', () => {
+  assert.equal(getComment("const a = <p>don't</p> // rest of the code remains the same", 'slash', 'js'), 'rest of the code remains the same');
+  assert.equal(getComment('const b = <p>Press the ` key</p>;', 'slash', 'js'), null);
+  assert.equal(getComment('// rest of the code remains the same', 'slash', 'js'), 'rest of the code remains the same');
+});
+
+test('JSX text in a .js file leaves plain JavaScript comments visible', () => {
+  const plain = [
+    'if (a < b) { run(); } // rest of the code remains the same',
+    'const c = a <b && b > 0; // rest of the code remains the same',
+    'const r = /<div>/g; // rest of the code remains the same',
+    'const t = `<p>${x}</p>`; // rest of the code remains the same',
+    'const d = x / 2; // rest of the code remains the same',
+    'const q = a < b ? 1 : 2; // rest of the code remains the same',
+  ];
+  for (const line of plain) {
+    assert.equal(getComment(line, 'slash', 'js'), 'rest of the code remains the same', line);
+  }
+});

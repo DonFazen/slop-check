@@ -135,7 +135,7 @@ function isDigitSeparator(text, index, previous) {
   return start - 1 === previous || /\d/.test(text[start]);
 }
 
-const JSX_EXTENSIONS = new Set(['jsx', 'tsx']);
+const JSX_EXTENSIONS = new Set(['js', 'jsx', 'tsx']);
 const REGEX_PREFIX_KEYWORDS = new Set([
   'return',
   'throw',
@@ -228,7 +228,7 @@ export function readHtmlComments(text, state = {}) {
   return { comments, markupText: markupText + ' '.repeat(text.length - markupText.length) };
 }
 
-function isRegexStart(text, index, extension) {
+export function isRegexStart(text, index, extension) {
   let previous = index - 1;
 
   while (previous >= 0 && /\s/.test(text[previous])) {
@@ -284,7 +284,7 @@ export function newLineMemory(text) {
 }
 
 // The index of the `/` that closes the regex opened at `start`, or -1.
-function skipRegexLiteral(line, start) {
+export function skipRegexLiteral(line, start) {
   line.regexEnds ??= readRegexEnds(line.text);
   return line.regexEnds[start + 1];
 }
@@ -690,6 +690,16 @@ function readJsxText(text) {
         }
       }
       continue;
+    }
+
+    // A regex literal such as `/<div>/g` is JavaScript, not a tag, so its `<` must not open
+    // an element that hides the rest of the line. `//` and `/*` are comments, not regexes.
+    if (char === '/' && text[i + 1] !== '/' && text[i + 1] !== '*' && isRegexStart(text, i)) {
+      const regexEnd = skipRegexLiteral(line, i);
+      if (regexEnd !== -1) {
+        i = regexEnd;
+        continue;
+      }
     }
 
     if (QUOTES.includes(char)) {

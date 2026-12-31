@@ -1450,6 +1450,7 @@ describe('emoji-in-code', () => {
     assertClean('emoji-in-code', 'a.js', 'const icon = "🚀"; console.log(name(id), "(");');
     assertClean('emoji-in-code', 'a.js', 'const sample = "console.log(🚀)";');
     assertClean('emoji-in-code', 'a.js', 'console.log("go"); // launch 🚀');
+    assertFlags('emoji-in-code', 'a.js', 'const r = /<div>/g; console.log("🚀");');
     assertClean('emoji-in-code', 'a.rb', 'puts "ready"; icon = "🚀"');
     assertClean('emoji-in-code', 'a.php', 'echo "ready"; $icon = "🚀";');
     assertFlags('emoji-in-code', 'a.js', 'console.log("go"); console.warn(format(id), ") 🚀");');
