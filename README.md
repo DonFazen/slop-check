@@ -305,7 +305,8 @@ empty handlers on discarded promise chains in JavaScript and TypeScript,
 Python `except`, Go `if err != nil {}`, Ruby `rescue`, and broad PowerShell and
 Swift `catch` blocks. `type-escape` covers TypeScript and Python. `debug-leftover` also knows Rust `dbg!`, Ruby
 `binding.pry`, `binding.irb`, `binding.break`, `binding.b` and `byebug`, PHP `var_dump`, `dd` and `dump`, and
-Python `pdb.set_trace()`, `ipdb.set_trace()`, `pudb.set_trace()`, `print(f"{x=}")` and `print("here")`.
+Python `pdb.set_trace()`, `ipdb.set_trace()`, `pudb.set_trace()`, `wdb.set_trace()`, `IPython.embed()`,
+`debugpy.breakpoint()`, `print(f"{x=}")` and `print("here")`.
 It also flags plain print calls with debug-only messages in Java, Go, C#, Kotlin, Ruby, Rust and PHP.
 Ruby checks also cover `Rakefile`, `Gemfile`, `Vagrantfile`, `Podfile`, `Fastfile`,
 `Appfile`, `Brewfile`, `Guardfile`, `.rake`, `.gemspec` and `.ru`

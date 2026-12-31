@@ -598,6 +598,11 @@ describe('debug-leftover', () => {
     assertClean('debug-leftover', 'a.py', 'embed(text)');
     assertClean('debug-leftover', 'a.py', 'note = "IPython.embed()"');
     assertClean('debug-leftover', 'a.py', '# debugpy.breakpoint()');
+    for (const call of ['IPython.embed()', 'wdb.set_trace()', 'debugpy.breakpoint()']) {
+      const lines = ['HELP = """', call, '"""', call].map((text, i) => ({ number: i + 1, text }));
+      const findings = checkFile({ path: 'a.py', lines, fenceKnown: true }, new Set(['debug-leftover']));
+      assert.deepEqual(findings.map((finding) => finding.line), [4], call);
+    }
   });
   test('ignores breakpoint and console.debug in strings, comments and method names (#466)', () => {
     assertClean('debug-leftover', 'a.py', 'HELP = "Call breakpoint() to stop here."');
