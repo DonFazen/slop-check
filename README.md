@@ -919,6 +919,9 @@ const result = check({ cwd: '.', mode: 'staged' });
 console.log(result.score, result.findings);
 ```
 
+The package includes TypeScript declarations. You can import `CheckOptions`, `CheckResult` and `Finding`
+with `import type`. Use `'commit' in finding` to distinguish a commit message from a line in a file.
+
 | Option | Default | What it does |
 | --- | --- | --- |
 | `cwd` | the current folder | A folder in the repository to check |
