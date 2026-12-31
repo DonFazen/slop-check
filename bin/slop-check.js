@@ -571,6 +571,11 @@ function main() {
   if (skippedRules) {
     config.skipRules = skippedRules;
   }
+  // Such a rule would not run, and a gate with no rule left always passes.
+  const contradicted = flagRules?.find((ruleId) => skippedRules?.includes(ruleId));
+  if (contradicted !== undefined) {
+    throw new SlopCheckError(`rule "${contradicted}" is in both --rule and --skip-rule`);
+  }
 
   let mode = 'branch';
   if (flags['stdin-filename'] !== undefined) {
