@@ -5,6 +5,12 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Added
+
+- New option `--max-warnings <n>` and `maxWarnings` in the config: more `"warn"` findings than that fail the run in the
+  CLI and the Action without changing the score
+  ([#1074](https://github.com/tisankanj/slop-check/pull/1074), [@monchorox](https://github.com/monchorox)).
+
 ## [1.12.0] - 2026-12-31
 
 ### Added

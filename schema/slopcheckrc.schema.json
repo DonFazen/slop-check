@@ -148,6 +148,11 @@
       "minimum": 0,
       "description": "Fail with exit code 1 when there are more findings than this, whatever the score. Rules set to warn do not count."
     },
+    "maxWarnings": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Fail with exit code 1 when there are more findings from rules set to warn than this."
+    },
     "failOn": {
       "type": "string",
       "enum": [

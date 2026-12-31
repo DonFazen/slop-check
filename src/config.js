@@ -9,7 +9,7 @@ import { codeWithoutComments, RULES } from './rules.js';
 
 export const CONFIG_FILE = '.slopcheckrc.json';
 
-export const KNOWN_KEYS = ['extends', 'rules', 'customRules', 'ignore', 'overrides', 'maxScore', 'maxFindings', 'failOn', 'baseline', 'base'];
+export const KNOWN_KEYS = ['extends', 'rules', 'customRules', 'ignore', 'overrides', 'maxScore', 'maxFindings', 'maxWarnings', 'failOn', 'baseline', 'base'];
 // Allowed so a config can point at schema/slopcheckrc.schema.json for editor completion.
 export const ALLOWED_KEYS = ['$schema'];
 const OVERRIDE_KEYS = ['files', 'rules'];
@@ -558,7 +558,7 @@ function readOverrides(rawOverrides, knownIds, warnings, name, deferUnknown = fa
 }
 
 function defaultConfig() {
-  return { rules: {}, ignore: [], overrides: [], maxScore: null, maxFindings: null, failOn: null, warnings: [], errors: [], files: [], parts: [] };
+  return { rules: {}, ignore: [], overrides: [], maxScore: null, maxFindings: null, maxWarnings: null, failOn: null, warnings: [], errors: [], files: [], parts: [] };
 }
 
 function isWithinRoot(rootPath, targetPath) {
@@ -619,6 +619,9 @@ function mergeConfigs(configs) {
     if (part.maxFindings !== null) {
       merged.maxFindings = part.maxFindings;
     }
+    if (part.maxWarnings !== null) {
+      merged.maxWarnings = part.maxWarnings;
+    }
     if (part.failOn !== null) {
       merged.failOn = part.failOn;
     }
@@ -634,6 +637,7 @@ function mergeConfigs(configs) {
     merged.parts.push({
       maxScore: part.maxScore,
       maxFindings: part.maxFindings,
+      maxWarnings: part.maxWarnings,
       failOn: part.failOn,
       baseline: part.baseline,
       base: part.base,
@@ -851,6 +855,14 @@ function readConfigFile(path, name) {
       config.maxFindings = raw.maxFindings;
     } else {
       config.errors.push(`"maxFindings" in ${name} must be a whole number, 0 or more`);
+    }
+  }
+
+  if (raw.maxWarnings !== undefined) {
+    if (Number.isInteger(raw.maxWarnings) && raw.maxWarnings >= 0) {
+      config.maxWarnings = raw.maxWarnings;
+    } else {
+      config.errors.push(`"maxWarnings" in ${name} must be a whole number, 0 or more`);
     }
   }
 

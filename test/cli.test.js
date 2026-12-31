@@ -278,6 +278,64 @@ test('--max-findings skips "warn" rules, ignored lines and the baseline (#946)',
   assert.equal(JSON.parse(hidden.stdout).suppressed, 1);
 });
 
+test('--max-warnings fails when warnings exceed n without changing score (#671)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ rules: { 'debug-leftover': 'warn' } }));
+  writeFileSync(join(dir, 'a.js'), 'debugger;\ndebugger;\ndebugger;\n');
+  git(dir, 'add', 'a.js');
+
+  const withoutLimit = run(dir, ['--staged', '--max-score', '0']);
+  assert.equal(withoutLimit.code, 0, withoutLimit.stderr);
+
+  const fail = run(dir, ['--staged', '--max-score', '0', '--max-warnings', '0']);
+  assert.equal(fail.code, 1);
+  assert.match(fail.stdout, /^Slop score: 0\/100/m);
+  assert.match(fail.stdout, /^3 warnings are above the limit of 0\.$/m);
+
+  const atLimit = run(dir, ['--staged', '--max-warnings', '3']);
+  assert.equal(atLimit.code, 0);
+  assert.doesNotMatch(atLimit.stdout, /above the limit/);
+
+  const exitZero = run(dir, ['--staged', '--max-warnings', '0', '--exit-zero']);
+  assert.equal(exitZero.code, 0);
+  assert.match(exitZero.stdout, /^3 warnings are above the limit of 0\.$/m);
+});
+
+test('--max-warnings prints reason in non-text outputs and uses singular for 1 warning (#671)', (t) => {
+  const dir = makeDirtyBranch(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "rules": { "empty-catch": "warn" } }');
+
+  const text = run(dir, ['--max-warnings', '0']);
+  assert.equal(text.code, 1);
+  assert.match(text.stdout, /^1 warning is above the limit of 0\.$/m);
+
+  for (const args of [['--format', 'gitlab'], ['--format', 'github'], ['--format', 'sarif'], ['--format', 'junit'], ['--format', 'markdown'], ['--badge'], ['--json']]) {
+    const { code, stderr } = run(dir, [...args, '--max-warnings', '0']);
+    assert.equal(code, 1, args.join(' '));
+    assert.equal(stderr, 'slop-check: 1 warning is above --max-warnings 0\n', args.join(' '));
+  }
+  assert.match(run(dir, ['--format', 'markdown', '--max-warnings', '0']).stdout, /^Failed `max-warnings 0`\.$/m);
+  assert.equal(JSON.parse(run(dir, ['--json', '--max-warnings', '0']).stdout).passed, false);
+});
+
+test('--max-warnings only accepts digits and config maxWarnings is overridden by flag (#671)', (t) => {
+  const dir = makeDirtyBranch(t);
+  for (const value of ['', '0x1e', '1e1', 'many', '1.5', '9'.repeat(400)]) {
+    const { code, stderr } = run(dir, ['--max-warnings', value]);
+    assert.equal(code, 2, value);
+    assert.match(stderr, /--max-warnings must be a whole number, 0 or more/);
+  }
+  assert.equal(run(dir, ['--max-warnings=-1']).code, 2);
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "rules": { "empty-catch": "warn" }, "maxWarnings": 0 }');
+  assert.equal(run(dir, []).code, 1);
+  assert.equal(run(dir, ['--max-warnings', '1']).code, 0);
+
+  // Regular (non-warn) findings do not count toward --max-warnings.
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "maxWarnings": 0 }');
+  assert.equal(run(dir, []).code, 0);
+});
+
 test('--json prints parseable JSON', (t) => {
   const dir = makeDirtyBranch(t);
   const parsed = JSON.parse(run(dir, ['--json']).stdout);
