@@ -858,6 +858,21 @@ test('an invalid max-findings fails with a clear error', async (t) => {
   }
 });
 
+test('maxWarnings from config fails the job when exceeded and passes within limit (#671)', async (t) => {
+  const { repo, env } = setup(t, { inputs: { 'INPUT_MAX-SCORE': '0', INPUT_COMMENT: 'false' } });
+  commitFile(repo, '.slopcheckrc.json', JSON.stringify({ rules: { 'empty-catch': 'warn' }, maxWarnings: 0 }));
+
+  const fail = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(fail.result, { score: 0, failed: true });
+  assert.match(fail.output, /^::error::1 warning is above max-warnings 0 \(from \.slopcheckrc\.json\)\.$/m);
+  assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^Failed `max-warnings 0`\.$/m);
+  assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), /^passed=false$/m);
+
+  commitFile(repo, '.slopcheckrc.json', JSON.stringify({ rules: { 'empty-catch': 'warn' }, maxWarnings: 1 }));
+  const pass = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(pass.result, { score: 0, failed: false });
+});
+
 test('an invalid max-score fails with a clear error', async (t) => {
   const { repo, env } = setup(t, { inputs: { 'INPUT_MAX-SCORE': 'high', INPUT_COMMENT: 'false' } });
   const lines = [];

@@ -353,7 +353,7 @@ also why AI credit lines in commits are off by default: many teams require them.
 
 ## Config
 
-Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `maxFindings`, `failOn` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning.
+Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `maxFindings`, `maxWarnings`, `failOn` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning.
 
 With `--strict-config`, or `strict-config: true` in the Action, any config warning exits `2` too. Needs v1.12.0 or later.
 
@@ -385,10 +385,14 @@ needs v1.12.0 or later.
 `maxFindings` fails the run when there are more findings than this number, whatever the score, like
 `--max-findings`. It needs v1.12.0 or later.
 
+`maxWarnings` fails the run when rules set to `"warn"` produce more findings than this number, whatever
+the score, like `--max-warnings` (both CLI and Action read it).
+
 Each rule in `rules` or `overrides` accepts `"on"`, `"off"` or `"warn"`. Setting a rule to
 `"warn"` keeps it running and reports its findings (marked `[warn]` in text, `"level": "warn"` in
 JSON, `note` in SARIF, `info` in GitLab, and `::notice` in GitHub Actions), without counting them
-toward the score, `--max-score`, `--max-findings` or `--fail-on`. In the Action, the same holds for `max-score`,
+toward the score, `--max-score`, `--max-findings` or `--fail-on`. Use `--max-warnings` or `maxWarnings`
+to fail when warnings exceed a limit. In the Action, the same holds for `max-score`,
 `max-findings` and `fail-on`, and `comment: on-findings` still posts a comment for a warning. `"warn"` needs v1.11.0 or later.
 
 `ignore` supports `**`, `*` and `?` glob patterns. You can use folder names such as
@@ -797,6 +801,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --output <file>          save the selected report and print text on stdout
   --max-score <n>          exit 1 if the score is above n
   --max-findings <n>       exit 1 if there are more than n findings
+  --max-warnings <n>       exit 1 if there are more than n warnings
   --fail-on <level>        exit 1 if a finding is at or above high, medium or low
   --exit-zero              report failed limits but exit 0
   --config <file>          read this config file, not .slopcheckrc.json in the root
@@ -912,7 +917,7 @@ A range such as `main..feat` works without checking out `feat`. `main...feat` me
 the markers in them and `.gitattributes` (with Git 2.41 or later) are read from `feat`, but the config file is read from
 the working tree.
 
-Exit codes: `0` done, `1` score above `--max-score`, more findings than `--max-findings`, a finding at or above `--fail-on`, or an unused ignore marker with `--fail-on-unused-ignores`, `2` usage, git error, or a broken config file.
+Exit codes: `0` done, `1` score above `--max-score`, more findings than `--max-findings`, more warnings than `--max-warnings`, a finding at or above `--fail-on`, or an unused ignore marker with `--fail-on-unused-ignores`, `2` usage, git error, or a broken config file.
 Use `--exit-zero` to turn exit 1 into 0 for one run. The report still shows which
 limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 

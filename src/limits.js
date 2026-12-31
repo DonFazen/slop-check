@@ -1,4 +1,4 @@
-// Compares a result with `maxScore`, `maxFindings` and `failOn`, for the command line and the Node API.
+// Compares a result with `maxScore`, `maxFindings`, `maxWarnings` and `failOn`, for the command line and the Node API.
 
 import { SlopCheckError } from './git.js';
 import { severityOf } from './report.js';
@@ -13,7 +13,8 @@ export function requireMaxScore(value, name) {
   return value;
 }
 
-export function requireMaxFindings(value, name) {
+// For `maxFindings` and `maxWarnings`.
+export function requireMaxCount(value, name) {
   if (!Number.isInteger(value) || value < 0) {
     throw new SlopCheckError(`${name} must be a whole number, 0 or more`);
   }
@@ -43,21 +44,25 @@ function worstSeverity(findings) {
   return worst;
 }
 
-export function checkLimits(result, { maxScore, maxFindings = null, failOn, failOnUnusedIgnores = false }) {
+export function checkLimits(result, { maxScore, maxFindings = null, maxWarnings = null, failOn, failOnUnusedIgnores = false }) {
   const worst = worstSeverity(result.findings);
   const failOnHit = failOn !== null && worst !== null && SEVERITY_RANK[worst] >= SEVERITY_RANK[failOn];
   const scoreLimitHit = maxScore !== null && result.score > maxScore;
   // The baseline and `slop-check-ignore` markers already took their findings out of the result.
   const counted = result.findings.filter((finding) => finding.level !== 'warn').length;
+  const warningCount = result.findings.length - counted;
   const findingsLimitHit = maxFindings !== null && counted > maxFindings;
+  const warningsLimitHit = maxWarnings !== null && warningCount > maxWarnings;
   const unusedIgnoresHit = failOnUnusedIgnores && (result.unusedIgnores?.length ?? 0) > 0;
   return {
     worst,
     failOnHit,
     scoreLimitHit,
     counted,
+    warningCount,
     findingsLimitHit,
+    warningsLimitHit,
     unusedIgnoresHit,
-    passed: !scoreLimitHit && !findingsLimitHit && !failOnHit && !unusedIgnoresHit,
+    passed: !scoreLimitHit && !findingsLimitHit && !warningsLimitHit && !failOnHit && !unusedIgnoresHit,
   };
 }

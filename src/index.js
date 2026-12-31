@@ -4,7 +4,7 @@ import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { filterRules, loadConfig, loadConfigIfInRepo, loadNamedConfig } from './config.js';
 import { findRepoRoot, SlopCheckError } from './git.js';
-import { checkLimits, parseFailOn, requireMaxFindings, requireMaxScore } from './limits.js';
+import { checkLimits, parseFailOn, requireMaxCount, requireMaxScore } from './limits.js';
 import { jsonFields } from './report.js';
 import { emptyRangeMessage, runCheck } from './run.js';
 
@@ -82,7 +82,8 @@ function configFor(file, mode, cwd) {
 function limitsFor(options, config) {
   return {
     maxScore: options.maxScore === undefined ? config.maxScore : requireMaxScore(options.maxScore, 'maxScore'),
-    maxFindings: options.maxFindings === undefined ? config.maxFindings : requireMaxFindings(options.maxFindings, 'maxFindings'),
+    maxFindings: options.maxFindings === undefined ? config.maxFindings : requireMaxCount(options.maxFindings, 'maxFindings'),
+    maxWarnings: config.maxWarnings,
     failOn: options.failOn === undefined ? config.failOn : parseFailOn(options.failOn, 'failOn'),
   };
 }

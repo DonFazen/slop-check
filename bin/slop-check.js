@@ -4,9 +4,9 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { allRules, CONFIG_FILE, enabledRules, filterRules, loadConfig, loadConfigIfInRepo, loadNamedConfig, suggestKey, warnIgnoredSubfolderConfigs, warnRules } from '../src/config.js';
 import { commitExists, findRepoRoot, parseRange, SlopCheckError } from '../src/git.js';
-import { checkLimits, parseFailOn, requireMaxFindings, requireMaxScore } from '../src/limits.js';
+import { checkLimits, parseFailOn, requireMaxCount, requireMaxScore } from '../src/limits.js';
 import { describeFile } from '../src/print-config.js';
-import { findingsAre, formatAnnotations, formatGitlab, formatJson, formatJunit, formatMarkdown, formatSarif, formatText, formatUnusedIgnores, skippedNotes } from '../src/report.js';
+import { findingsAre, formatAnnotations, formatGitlab, formatJson, formatJunit, formatMarkdown, formatSarif, formatText, formatUnusedIgnores, skippedNotes, warningsAre } from '../src/report.js';
 import { ruleSection } from '../src/rule-docs.js';
 import { RULES } from '../src/rules.js';
 import { emptyRangeMessage, repoPathOf, runCheck } from '../src/run.js';
@@ -42,6 +42,7 @@ Options:
   --output <file>          save the selected report and print text on stdout
   --max-score <n>          exit 1 if the score is above n
   --max-findings <n>       exit 1 if there are more than n findings
+  --max-warnings <n>       exit 1 if there are more than n warnings
   --fail-on <level>        exit 1 if a finding is at or above high, medium or low
   --exit-zero              report failed limits but exit 0
   --config <file>          read this config file, not .slopcheckrc.json in the root
@@ -83,6 +84,7 @@ const OPTIONS = {
   output: { type: 'string' },
   'max-score': { type: 'string' },
   'max-findings': { type: 'string' },
+  'max-warnings': { type: 'string' },
   'fail-on': { type: 'string' },
   'exit-zero': { type: 'boolean' },
   config: { type: 'string' },
@@ -223,7 +225,7 @@ function parseWholeNumber(value) {
   return /^\d+$/.test(text) ? Number(text) : NaN;
 }
 
-const VALUE_OPTIONS = new Set(['--max-score', '--max-findings', '--config', '--ignore', '--rule', '--skip-rule', '--fail-on', '--baseline', '--update-baseline', '--prune-baseline', '--output', '--stdin-filename', '--print-config']);
+const VALUE_OPTIONS = new Set(['--max-score', '--max-findings', '--max-warnings', '--config', '--ignore', '--rule', '--skip-rule', '--fail-on', '--baseline', '--update-baseline', '--prune-baseline', '--output', '--stdin-filename', '--print-config']);
 
 // `--commit-msg` takes the file as a positional so pre-commit can run
 // `slop-check --commit-msg <user-args...> <file>`, while still allowing
@@ -514,7 +516,8 @@ function main() {
   }
 
   const flagMaxScore = flags['max-score'] === undefined ? null : requireMaxScore(parseWholeNumber(flags['max-score']), '--max-score');
-  const flagMaxFindings = flags['max-findings'] === undefined ? null : requireMaxFindings(parseWholeNumber(flags['max-findings']), '--max-findings');
+  const flagMaxFindings = flags['max-findings'] === undefined ? null : requireMaxCount(parseWholeNumber(flags['max-findings']), '--max-findings');
+  const flagMaxWarnings = flags['max-warnings'] === undefined ? null : requireMaxCount(parseWholeNumber(flags['max-warnings']), '--max-warnings');
   const flagFailOn = flags['fail-on'] === undefined ? null : parseFailOn(flags['fail-on'], '--fail-on');
   let repoRoot = null;
   let config;
@@ -595,10 +598,12 @@ function main() {
   }
   const maxScore = flagMaxScore === null ? config.maxScore : flagMaxScore;
   const maxFindings = flagMaxFindings === null ? config.maxFindings : flagMaxFindings;
+  const maxWarnings = flagMaxWarnings === null ? config.maxWarnings : flagMaxWarnings;
   const failOn = flagFailOn === null ? config.failOn : flagFailOn;
-  const { worst, failOnHit, scoreLimitHit, counted, findingsLimitHit, unusedIgnoresHit, passed } = checkLimits(result, {
+  const { worst, failOnHit, scoreLimitHit, counted, warningCount, findingsLimitHit, warningsLimitHit, unusedIgnoresHit, passed } = checkLimits(result, {
     maxScore,
     maxFindings,
+    maxWarnings,
     failOn,
     failOnUnusedIgnores: Boolean(flags['fail-on-unused-ignores']),
   });
@@ -620,6 +625,9 @@ function main() {
   if (findingsLimitHit && !printsTextToStdout) {
     process.stderr.write(`slop-check: ${findingsAre(counted)} above --max-findings ${maxFindings}\n`);
   }
+  if (warningsLimitHit && !printsTextToStdout) {
+    process.stderr.write(`slop-check: ${warningsAre(warningCount)} above --max-warnings ${maxWarnings}\n`);
+  }
   // These outputs have no place for the list.
   if (!printsTextToStdout && (flags.badge || flags.format === 'gitlab' || flags.format === 'github' || flags.format === 'sarif' || flags.format === 'junit')) {
     for (const line of formatUnusedIgnores(result)) {
@@ -632,7 +640,10 @@ function main() {
     }
   }
 
-  const options = { maxScore, maxFindings, failOn, passed, scoreLimitHit, counted, findingsLimitHit, failOnHit, stats: flags.stats };
+  const options = {
+    maxScore, maxFindings, maxWarnings, failOn, passed,
+    scoreLimitHit, counted, warningCount, findingsLimitHit, warningsLimitHit, failOnHit, stats: flags.stats,
+  };
   if (flags.output !== undefined) {
     writeReport(flags.output, selectedReport(result, flags, options));
   }

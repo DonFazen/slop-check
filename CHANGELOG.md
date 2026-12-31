@@ -18,6 +18,11 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   with the meaning and the validation of the command line options, so a script no longer has to start the command for
   them ([#1072](https://github.com/tisankanj/slop-check/pull/1072), [@DonFazen](https://github.com/DonFazen)).
 - `change-history-comment` now catches edit notes on the line after a bare `/**` or `/*` ([#1073](https://github.com/tisankanj/slop-check/pull/1073), [@wudi341](https://github.com/wudi341)).
+### Added
+
+- New option `--max-warnings <n>` and `maxWarnings` in the config: more `"warn"` findings than that fail the run in the
+  CLI and the Action without changing the score
+  ([#1074](https://github.com/tisankanj/slop-check/pull/1074), [@monchorox](https://github.com/monchorox)).
 
 ## [1.12.0] - 2026-12-31
 
