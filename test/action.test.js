@@ -1015,8 +1015,20 @@ test('the comment and summary identify paths and config without triggering menti
   const { calls, fetchFn } = fakeFetch([{ status: 200, json: [] }, { status: 201, json: {} }]);
   await quietly(() => runAction({ env, fetchFn, cwd: repo }));
   for (const report of [calls[1].body.body, readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')]) {
-    assert.ok(report.includes('Checked: packages/&#64;acme/ui, b.js (config: ci.json)'));
+    assert.ok(report.includes('Checked: packages/<span>@</span>acme/ui, b.js (config: ci.json)'));
     assert.doesNotMatch(report, /@acme/);
+  }
+});
+
+test('the comment and summary show a custom rule message as written (#883)', async (t) => {
+  const { repo, env } = setup(t);
+  writeFileSync(join(repo, '.slopcheckrc.json'), JSON.stringify({
+    customRules: [{ id: 'ui-kit', pattern: 'catch', message: 'Use <Button> from @acme/ui, not *button*.' }],
+  }));
+  const { calls, fetchFn } = fakeFetch([{ status: 200, json: [] }, { status: 201, json: {} }]);
+  await quietly(() => runAction({ env, fetchFn, cwd: repo }));
+  for (const report of [calls[1].body.body, readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')]) {
+    assert.ok(report.includes(') ui-kit: Use &lt;Button&gt; from <span>@</span>acme/ui, not \\*button\\*.\n'), report);
   }
 });
 
