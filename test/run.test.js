@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.js';
 import { makePathFilter, runCheck } from '../src/run.js';
 import { changedPaths, git as runGit, readFilesAtRevision, SlopCheckError } from '../src/git.js';
-import { createNpmScriptReader } from '../src/npm-scripts.js';
+import { buildMarkdownNpmContext, createNpmScriptReader } from '../src/npm-scripts.js';
 import { formatJson, formatText } from '../src/report.js';
 import { ruleSection } from '../src/rule-docs.js';
 import { initRepo, makeTempDir } from './helpers.js';
@@ -3328,6 +3328,64 @@ test('missing-npm-script suppresses same-line relative folder hints without hidi
       'missing-npm-script', 'README.md', line,
     ]),
   );
+});
+
+test('missing-npm-script accepts a script of a package below the Markdown file (#919)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'package.json', JSON.stringify({ scripts: { test: 'node --test' } }));
+  mkdirSync(join(dir, 'client'));
+  commitFile(dir, 'client/package.json', JSON.stringify({ scripts: { dev: 'vite' } }));
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  commitFile(dir, 'README.md', [
+    'Go to the client directory and run `npm run dev`.',
+    'Run `npm run dev` (in the client folder).',
+    '### Go',
+    '```bash',
+    'cd client',
+    '```',
+    '### Run',
+    '```bash',
+    'npm run dev',
+    'npm run migrate:all',
+    '```',
+    '',
+  ].join('\n'));
+  const found = (options) => runCheck({ cwd: dir, ...options }).findings.map(({ rule, file, line }) => [rule, file, line]);
+  const expected = [['missing-npm-script', 'README.md', 10]];
+  assert.deepEqual(found({ mode: 'branch', committedOnly: true }), expected);
+  assert.deepEqual(found({ mode: 'branch' }), expected);
+  assert.deepEqual(found({ mode: 'all' }), expected);
+
+  // In a sparse checkout the package is only in the index.
+  git(dir, 'sparse-checkout', 'set', '--no-cone', '/package.json', '*.md');
+  assert.equal(existsSync(join(dir, 'client', 'package.json')), false);
+  assert.deepEqual(found({ mode: 'branch' }), expected);
+});
+
+test('missing-npm-script reads headings, and leaves plain English and other document types alone (#919)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'package.json', JSON.stringify({ scripts: { test: 'node --test' } }));
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  commitFile(dir, 'README.md', [
+    '### `npm run migrate:all`',
+    '',
+    'Does npm run pre- and post-scripts for you?',
+    'CI lets npm run built-in lifecycle hooks.',
+    'Let npm run end-to-end tests overnight.',
+    'Run npm run migrate:all first.',
+    '',
+  ].join('\n'));
+  commitFile(dir, 'guide.rst', '.. code-block:: json\n\n   npm run migrate:all\n');
+  commitFile(dir, 'guide.adoc', '[source,json]\n----\nnpm run migrate:all\n----\n');
+  const { findings } = runCheck({ cwd: dir, mode: 'branch', committedOnly: true });
+  assert.deepEqual(findings.map(({ file, line }) => [file, line]), [['README.md', 1], ['README.md', 6]]);
+});
+
+test('missing-npm-script reads a long line in a shell example quickly (#919)', () => {
+  const lines = ['```bash', `PS${' '.repeat(100_000)}x`, 'npm run migrate:all', '```'].map((text, i) => ({ number: i + 1, text }));
+  const start = performance.now();
+  buildMarkdownNpmContext(lines);
+  assert.ok(performance.now() - start < 1000);
 });
 
 test('missing-npm-script documentation section matches --explain and SARIF requirements (#919)', () => {

@@ -666,7 +666,7 @@ the diff cannot be seen.
 Catches a chat reply pasted into Markdown, MDX, R Markdown, Quarto, editor rule, reStructuredText or AsciiDoc files. The line must start with
 one of these openers:
 
-- `Certainly!`, `Absolutely!` or `Sure! Here`, also in bold, as in `**Certainly!**`
+- `Certainly!`, `Absolutely!` or `Sure! Here`, also in bold when `Here` follows, as in `**Certainly!** Here is`
 - `Sure, here's the` or `Of course! Here's the`, then the same words as in the next line
 - `Here is the`, `Here's the` or `Here's your`, then `updated`, `revised`, `complete`,
   `improved` or `polished`, then `version`, `README`, `file`, `code`, `document` or `draft`
@@ -694,14 +694,13 @@ Run `npm install`, then `npm test`.
 
 ## missing-npm-script
 
-Medium. On by default. Markdown files, the other documents read like Markdown (such as `.mdc` and `.rst`) and
-notebook Markdown cells only;
+Medium. On by default. Markdown files (also `.mdx`, `.Rmd`, `.qmd` and `.mdc`) and notebook Markdown cells only;
 skips test files, fixtures, example files and `CHANGELOG.md`. With `--stdin` or `--stdin-filename` the
 rule stays quiet.
 
 Catches a literal `npm run <script>` command (such as `npm run migrate:all`) in an added Markdown line
 when at least one `package.json` exists in the same folder or an ancestor through the repository root
-and none of those manifests declares that script. Applicable manifests are read once per run from the
+and neither those manifests nor one in a subfolder declares that script. Applicable manifests are read once per run from the
 matching source (working tree, index for `--staged`, or target commit for a range or committed-only
 run) without executing any script.
 
@@ -712,7 +711,7 @@ non-table Markdown line (which apply to following lines and blocks until the nex
 such as `cd bench && ...` or `` - Run `cd client` ``), npm directory flags (`--prefix`, `-C`),
 explicit relative subfolder hints or `cd` commands confined to one table cell (such as `` in `docs/` ``),
 variable names (`$NAME`), placeholders (`<script>`, `script`, `foo`, `etc`), plain single-word names
-in unquoted prose (unquoted prose only checks script-shaped names with punctuation or digits, while
+in unquoted prose (unquoted prose only checks names with a colon, such as `db:seed`, while
 code fences, inline code and quoted commands check single-word names too), workspace invocations
 (`-w`, `--workspace`, `--workspaces`), `--if-present`, `--stdin`, `--stdin-filename`, and `CHANGELOG.md`.
 

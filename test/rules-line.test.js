@@ -1932,6 +1932,7 @@ describe('chat-reply-markdown', () => {
     assertFlags('chat-reply-markdown', 'README.md', '**Certainly!** Here is the README.');
     assertFlags('chat-reply-markdown', 'README.md', '__Sure!__ Here is the README.');
     assertClean('chat-reply-markdown', 'README.md', '**Of course**, this is optional.');
+    assertClean('chat-reply-markdown', 'README.md', '**Absolutely!** We welcome beginners.');
 
     assertFlags('chat-reply-markdown', 'README.md', 'Certainly! Here is the updated README:');
     assertFlags('chat-reply-markdown', 'README.md', "Here's the updated version of the file:");

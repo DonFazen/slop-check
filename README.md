@@ -256,7 +256,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `filepath-comment` | medium | `// filepath: src/cart/total.js`, `# filepath: app/models/cart.py` |
 | `narration-comment` | medium | `// Let me ...`, `// I've added ...`, `// As requested` |
 | `chat-reply-markdown` | medium | `Certainly! Here is the updated README:`, `I hope this helps!` in a Markdown line, outside code fences |
-| `missing-npm-script` | medium | `npm run migrate:all` in a Markdown line when no `package.json` in the folder or ancestor through the repository root declares that script <!-- slop-check-ignore missing-npm-script --> |
+| `missing-npm-script` | medium | `npm run migrate:all` in a Markdown line when no `package.json` in the folder, above or below it declares that script <!-- slop-check-ignore missing-npm-script --> |
 | `sandbox-path` | medium | `sandbox:/mnt/data/report.csv`, `'/mnt/data/report.csv'`, `'/mnt/user-data/outputs/...'` <!-- slop-check-ignore sandbox-path --> |
 | `home-path` | medium | `'/home/jane/projects/shop/data.csv'`, `'/Users/jane/shop'`, `'C:\\Users\\jane\\shop'`, `file:///Users/jane/shop` |
 | `disclaimer-comment` | medium | `// In a real application you would ...`, `// This is a placeholder` outside tests |

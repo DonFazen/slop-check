@@ -19,9 +19,11 @@ const PLACEHOLDER_SCRIPTS = new Set(
   'script script-name script_name scriptname my-script my_script your-script your_script command command-name task task-name name foo bar baz qux foobar example sample demo placeholder etc'.split(' '),
 );
 
-// Unquoted prose only checks script-shaped names with punctuation or digits so plain words
-// such as `npm run again`, `first`, `itself`, or `tasks` stay quiet.
-const PROSE_SCRIPT_SHAPE = /[:._0-9-]/;
+// Unquoted prose only checks names with a colon, so words such as `npm run again` and
+// `npm run end-to-end tests` stay quiet.
+const PROSE_SCRIPT_SHAPE = /:/;
+// No setup step is this long, and the patterns below are not meant for such a line.
+const MAX_LINE_LENGTH = 1000;
 
 const SHELL_OR_PLAIN_FENCES = new Set(
   ' sh bash zsh shell console terminal shellsession powershell pwsh ps1 cmd bat dos fish ksh dash ash text txt plain'.split(' '),
@@ -46,7 +48,7 @@ const ATX_HEADING = /^ {0,3}#{1,6}(?:\s|$)/;
 const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/;
 const INDENTED_CODE = /^(?: {4}|\t)/;
 const LIST_OR_QUOTE = /^\s*(?:>|[-*+]\s|\d{1,9}[.)]\s)/;
-const SHELL_PROMPT = /^\s*(?:PS(?:\s+[^>\r\n]+)?>|\$|>|%)\s+/;
+const SHELL_PROMPT = /^\s*(?:PS(?:\s[^>\r\n]*)?>|\$|>|%)\s+/;
 // Lowercase `cd`/`pushd` avoids matching prose acronyms such as `CI/CD`.
 const FOLDER_CHANGE_PROSE = /(?:^|[\s`'"(;>&|])(?:(?:cd|pushd)\s+(?:["'][^"']+["']|[^\s;|&)`'"]+)|[Ss]et-[Ll]ocation\s+(?:["'][^"']+["']|[^\s;|&)`'"]+))/;
 const WORKING_DIR_LINE = /^\s*(?:-\s+)?working-directory\s*:/i;
@@ -168,6 +170,20 @@ function loadRevisionManifests(root, revision, paths, cache, counter) {
   }
 }
 
+// Lists every package.json of the snapshot. Without a revision that is the working tree.
+function listManifests(root, revision) {
+  try {
+    if (revision && revision !== ':0') {
+      return git(['ls-tree', '-r', '-z', '--name-only', revision], root).split('\0')
+        .filter((path) => path === 'package.json' || path.endsWith('/package.json'));
+    }
+    const untracked = revision ? [] : ['--others', '--exclude-standard'];
+    return git(['ls-files', '-z', '--cached', ...untracked, '--', ':(glob)**/package.json'], root).split('\0').filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 // Reads each applicable package.json at most once per run, respecting source snapshot,
 // repository boundary, symlinks and the 1 MiB file size limit.
 export function createNpmScriptReader({ root, revision = null, sparse = new Set() }) {
@@ -175,6 +191,8 @@ export function createNpmScriptReader({ root, revision = null, sparse = new Set(
   const manifestCache = new Map();
   const dirCache = new Map([['', 'ok']]);
   const resolvedByDir = new Map();
+  const belowByDir = new Map();
+  let allManifests = null;
   const counter = { reads: 0 };
 
   function dirStatusOnDisk(dir) {
@@ -248,6 +266,23 @@ export function createNpmScriptReader({ root, revision = null, sparse = new Set(
     return dirStatus === 'ok' ? readDiskManifest(manifestPath) : (dirStatus === 'unsafe' ? UNSAFE : MISSING);
   }
 
+  // Scripts of the packages below a folder. A README often names one with "in the client folder",
+  // in more wordings than can be listed.
+  function scriptsBelow(dir) {
+    if (belowByDir.has(dir)) return belowByDir.get(dir);
+    allManifests ??= listManifests(root, revision);
+    const paths = allManifests.filter((path) => path.startsWith(dir ? `${dir}/` : ''));
+    const fromGit = revision ? paths : paths.filter((path) => sparse.has(path));
+    loadRevisionManifests(root, revision || ':0', fromGit, manifestCache, counter);
+    const scripts = new Set();
+    for (const path of paths) {
+      const entry = readManifest(path.slice(0, -'/package.json'.length));
+      entry.scripts?.forEach((name) => scripts.add(name));
+    }
+    belowByDir.set(dir, scripts);
+    return scripts;
+  }
+
   function scriptsFor(filePath) {
     const dirs = ancestorDirs(filePath);
     if (!dirs) return null;
@@ -260,7 +295,8 @@ export function createNpmScriptReader({ root, revision = null, sparse = new Set(
       if (entry.status === 'unsafe') { resolvedByDir.set(key, null); return null; }
       if (entry.status === 'ok') valid.push(entry.scripts);
     }
-    const combined = valid.length === 0 ? null : (valid.length === 1 ? valid[0] : new Set(valid.flatMap((s) => [...s])));
+    const has = (name) => valid.some((scripts) => scripts.has(name)) || scriptsBelow(key).has(name);
+    const combined = valid.length === 0 ? null : { has };
     resolvedByDir.set(key, combined);
     return combined;
   }
@@ -447,7 +483,8 @@ export function buildMarkdownNpmContext(lines) {
   let prevWasProse = false;
   const htmlState = { inHtmlComment: false };
 
-  for (const line of lines) {
+  for (const { number, text } of lines) {
+    const line = { number, text: text.length > MAX_LINE_LENGTH ? '' : text };
     const match = MARKDOWN_FENCE.exec(line.text);
     const isClosing = open !== null && match !== null && match[1][0] === open[0]
       && match[1].length >= open.length && match[2].trim() === '';
@@ -495,9 +532,12 @@ export function buildMarkdownNpmContext(lines) {
 
     const visible = parts.map((part) => part.text).join(' ');
     const continues = /\\\s*$/.test(visible);
-    if (ATX_HEADING.test(visible) || (prevWasProse && SETEXT_UNDERLINE.test(visible))) {
+    const isUnderline = prevWasProse && SETEXT_UNDERLINE.test(visible);
+    if (isUnderline || ATX_HEADING.test(visible)) {
       sectionFolderChange = false;
       continuationFolderChange = false;
+    }
+    if (isUnderline) {
       prevWasProse = false;
       result.set(line.number, { skip: true });
       continue;

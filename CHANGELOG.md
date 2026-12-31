@@ -8,8 +8,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Added
 
 - New rule `missing-npm-script` flags a literal `npm run <script>` command such as `npm run migrate:all` in Markdown
-  when no `package.json` in the same folder or an ancestor through the repository root declares that script, so a score
-  can go up. Existing scripts, missing or unreadable manifests, JSON fences, folder changes, variables, placeholders,
+  when no `package.json` in the same folder, above it up to the repository root or below it declares that script, so a
+  score can go up. Existing scripts, missing or unreadable manifests, JSON fences, folder changes, variables, placeholders,
   workspace flags, stdin modes and `CHANGELOG.md` stay quiet
   ([#1044](https://github.com/tisankanj/slop-check/pull/1044), [@flipcyde101](https://github.com/flipcyde101)).
 - New option `--max-findings <n>`, `maxFindings` in the config and `max-findings` in the Action: more findings than that

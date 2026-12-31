@@ -602,9 +602,10 @@ const CHAT_REPLY = new RegExp(
   'i',
 );
 
-// `**Certainly!** Here is ...` is the same reply with the opener in bold.
+// `**Certainly!** Here is ...` is the same reply with the opener in bold. Without `Here` it can be
+// the answer in an FAQ, as in `**Absolutely!** We welcome beginners.`
 function withoutBoldOpener(text) {
-  return text.replace(/^(\*\*|__)([^*_]+)\1/, '$2');
+  return text.replace(/^(\*\*|__)([^*_]+)\1(?=\s+here\b)/i, '$2');
 }
 
 // After `Sure,` it is always a reply. Without it, the words have to end the line or lead to a colon,

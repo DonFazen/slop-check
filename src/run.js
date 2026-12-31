@@ -295,7 +295,8 @@ export function runCheck(options) {
       ignoreWhitespace: options.ignoreWhitespace,
     });
     const parsed = parseDiffWithBinary(diffText);
-    if (!revision && parsed.files.some((file) => !existsSync(join(root, file.path)))) {
+    // A package.json outside a sparse checkout is only in the index, so a file with an npm command needs the list too.
+    if (!revision && parsed.files.some((file) => !existsSync(join(root, file.path)) || file.lines.some((line) => line.text.includes('npm run')))) {
       sparse = trackedPaths(root).sparse;
     }
     files = parsed.files.filter((file) => !isNotebook(file.path) && isChecked(file.path, file.lines))
@@ -370,6 +371,8 @@ export function runCheck(options) {
   const npmReader = canCheckNpm ? createNpmScriptReader({ root, revision, sparse }) : null;
   const isNpmCandidate = (path, lines, firstLine = '') => npmReader !== null
     && (isNotebook(path) || isMarkdownFile({ extension: getRuleExtension(path, firstLine) }))
+    // Their code examples are not Markdown fences, so a command in a JSON example would count.
+    && !['rst', 'adoc'].includes(getExtension(path))
     && !isTestFile(path) && !isFixtureFile(path) && !isExampleFile(path)
     && !isChangelogFile({ path })
     && lines.some((line) => line.text.includes('npm'));
