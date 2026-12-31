@@ -521,11 +521,12 @@ const DEBUG_PYTHON_PRINT = new RegExp(
 );
 
 // Both take arguments, as in `ipdb.set_trace(context=5)`.
-const PYTHON_DEBUGGER_CALL = /\b(?:ipdb|pudb)\.set_trace\(/;
+const PYTHON_DEBUGGER_CALL = /\b(?:ipdb|pudb|wdb)\.set_trace\(/;
 
 const DEBUG_OUTPUT_CODE_ONLY = {
   js: [/^\s*debugger\s*;?\s*$/, /\bconsole\.debug\(/],
-  py: [/(?<!\bdef\s+)(?<![\w.])(?:builtins\.)?breakpoint\(\)/, /\bpdb\.set_trace\(\)/],
+  py: [/(?<!\bdef\s+)(?<![\w.])(?:builtins\.)?breakpoint\(\)/, /\bpdb\.set_trace\(\)/,
+    /\bIPython\.embed\(/, /\bdebugpy\.breakpoint\(/],
 };
 // Other files, such as the script in an HTML page, have no reader for these calls yet.
 const DEBUG_OUTPUT_RAW = [...DEBUG_OUTPUT_CODE_ONLY.js, /\bbreakpoint\(\)/, /\bpdb\.set_trace\(\)/];
