@@ -5,31 +5,32 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Added
+
+- `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings`, `maxWarnings`
+  and `failOn`, with the meaning and the validation of the command line options, so a script no longer has to start
+  the command for them
+  ([#1072](https://github.com/tisankanj/slop-check/pull/1072), [@DonFazen](https://github.com/DonFazen)).
+- New option `--max-warnings <n>` and `maxWarnings` in the config: more `"warn"` findings than that fail the run in the
+  CLI and the Action without changing the score. `--json` and `--print-config` show the limit
+  ([#1074](https://github.com/tisankanj/slop-check/pull/1074), [@monchorox](https://github.com/monchorox)).
+- New Action input `ignore-whitespace`: with `true`, old findings on lines that were only reindented are not reported
+  ([#1076](https://github.com/tisankanj/slop-check/pull/1076), [@GodBoii](https://github.com/GodBoii)).
+
 ### Fixed
 
 - `debug-leftover` no longer flags `console.log` examples inside strings or comments
   ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
 - `.js` files read JSX text the way `.jsx` and `.tsx` files do, so an apostrophe or a backtick in text no longer
-  hides the comment on that line or below it (#896)
+  hides the comment on that line or below it, and a score can go up
   ([#1071](https://github.com/tisankanj/slop-check/pull/1071), [@jay23606](https://github.com/jay23606)).
-### Added
-
-- `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings` and `failOn`,
-  with the meaning and the validation of the command line options, so a script no longer has to start the command for
-  them ([#1072](https://github.com/tisankanj/slop-check/pull/1072), [@DonFazen](https://github.com/DonFazen)).
-- `change-history-comment` now catches edit notes on the line after a bare `/**` or `/*` ([#1073](https://github.com/tisankanj/slop-check/pull/1073), [@wudi341](https://github.com/wudi341)).
-### Added
-
-- New option `--max-warnings <n>` and `maxWarnings` in the config: more `"warn"` findings than that fail the run in the
-  CLI and the Action without changing the score
-  ([#1074](https://github.com/tisankanj/slop-check/pull/1074), [@monchorox](https://github.com/monchorox)).
+- `change-history-comment` reads the first line after a bare `/**` or `/*`, so an edit note there is flagged and a
+  score can go up ([#1073](https://github.com/tisankanj/slop-check/pull/1073), [@wudi341](https://github.com/wudi341)).
 - `--update-baseline` with `--path` or `--ignore` keeps the entries of the files it did not select, so one team can
   refresh its folder in a shared baseline. With a baseline from before v1.12.0 such a run exits `2`
   ([#1075](https://github.com/tisankanj/slop-check/pull/1075), [@Jeanclaudech98](https://github.com/Jeanclaudech98)).
-### Added
-
-- The GitHub Action accepts `ignore-whitespace: true` with its default diff scope to avoid reporting old findings on reindented lines
-  ([#1076](https://github.com/tisankanj/slop-check/pull/1076), [@GodBoii](https://github.com/GodBoii)).
+- A test keeps the notes about the baseline, markers and skipped files in shortened `--stats` Markdown reports
+  ([#1070](https://github.com/tisankanj/slop-check/pull/1070), [@Murtuza-Chawala](https://github.com/Murtuza-Chawala)).
 
 ## [1.12.0] - 2026-12-31
 
@@ -222,9 +223,6 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   ([#1008](https://github.com/tisankanj/slop-check/pull/1008), [@Michelle632](https://github.com/Michelle632)).
 
 ### Fixed
-
-- Test that shortened Markdown stats keep baseline, marker and skipped-file notes within comment and byte limits
-  ([#1070](https://github.com/tisankanj/slop-check/pull/1070), [@Murtuza-Chawala](https://github.com/Murtuza-Chawala)).
 
 - `placeholder-test` catches a lone `assert True` or `self.assertTrue(True)` after a Python test's docstring,
   comments or multiline header, so a score can go up
