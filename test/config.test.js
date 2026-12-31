@@ -202,6 +202,16 @@ test('default ignores cover minified files', (t) => {
   }
 });
 
+test('default ignores cover vendored folders teams commit', (t) => {
+  const config = loadConfig(dirWithConfig(t));
+  for (const path of ['third_party/lib/a.js', 'app/third_party/lib/a.js', 'ios/Pods/Lib/a.m', 'bower_components/lib/a.js', '.yarn/releases/yarn.cjs', 'app/.yarn/releases/yarn.cjs']) {
+    assert.equal(isIgnored(path, config), true, path);
+  }
+  for (const path of ['pods.js', 'src/pods/a.js', 'third_party.js', 'bower.json']) {
+    assert.equal(isIgnored(path, config), false, path);
+  }
+});
+
 test('a config that is not an object is an error', (t) => {
   const config = loadConfig(dirWithConfig(t, 'null'));
   assert.equal(config.errors.length, 1);
