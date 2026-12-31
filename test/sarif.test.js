@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { formatSarif } from '../src/report.js';
 import { RULES } from '../src/rules.js';
-import { makeDirtyBranch } from './helpers.js';
+import { makeDirtyBranch, makeRepo } from './helpers.js';
 
 const BIN = fileURLToPath(new URL('../bin/slop-check.js', import.meta.url));
 
@@ -98,6 +100,45 @@ test('SARIF uses the configured message for custom rules without a docs section'
   assert.equal(rule.fullDescription.text, message);
   assert.equal(rule.help.text, message);
   assert.equal(rule.helpUri, undefined);
+});
+
+test('SARIF and --list-rules --json show the help and url of a custom rule (#951)', (t) => {
+  const dir = makeRepo(t);
+  const help = 'Open an issue and link it instead.';
+  const url = 'https://example.com/fixme';
+  const rule = { id: 'no-fixme', pattern: 'FIXME', message: 'Fix it.' };
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({
+    customRules: [{ ...rule, help, url }, { id: 'no-todo', pattern: 'TODO', message: 'Do it.' }],
+  }));
+  writeFileSync(join(dir, 'a.txt'), 'FIXME\nTODO\n');
+  const runCli = (...args) => {
+    const result = spawnSync(process.execPath, [BIN, ...args], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.stderr, '');
+    return result.stdout;
+  };
+
+  const { rules } = JSON.parse(runCli('--format', 'sarif')).runs[0].tool.driver;
+  const [withHelp, without] = ['no-fixme', 'no-todo'].map((id) => rules.find((item) => item.id === id));
+  assert.deepEqual(withHelp.help, { text: help });
+  assert.equal(withHelp.helpUri, url);
+  assert.equal(withHelp.shortDescription.text, rule.message);
+  assert.deepEqual(without.help, { text: 'Do it.', markdown: 'Do it.' });
+  assert.equal('helpUri' in without, false);
+
+  const listed = JSON.parse(runCli('--list-rules', '--json')).filter((item) => item.custom);
+  const shared = { weight: 3, severity: 'medium', enabled: true, custom: true };
+  assert.deepEqual(listed, [
+    { id: 'no-fixme', ...shared, message: 'Fix it.', docs: url, help },
+    { id: 'no-todo', ...shared, message: 'Do it.' },
+  ]);
+  assert.equal('customRules' in JSON.parse(runCli('--json')), false);
+});
+
+test('SARIF percent-encodes the url of a custom rule (#951)', () => {
+  const finding = { file: 'a.txt', line: 1, rule: 'no-fixme', weight: 3, message: 'Fix it.' };
+  const customRules = [{ id: 'no-fixme', url: 'https://example.com/r\u00e9gles?q=a|b' }];
+  const [rule] = JSON.parse(formatSarif({ findings: [finding], customRules })).runs[0].tool.driver.rules;
+  assert.equal(rule.helpUri, 'https://example.com/r%C3%A9gles?q=a|b');
 });
 
 test('SARIF rule entries do not depend on the order of the findings (#250, #662)', () => {

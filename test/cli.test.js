@@ -851,6 +851,13 @@ test('--explain describes configured rules and their source', (t) => {
   assert.match(result.stdout, /medium/);
   assert.match(result.stdout, /code/);
   assert.match(result.stdout, /base.json/);
+  assert.doesNotMatch(result.stdout, /^(help|url):/m);
+
+  const help = 'Plain retries hide outages.';
+  const url = 'https://example.com/retry';
+  writeFileSync(join(dir, 'helped.json'), JSON.stringify({ customRules: [{ ...rule, help, url }] }));
+  const helped = run(dir, ['--config', 'helped.json', '--explain', rule.id]);
+  assert.ok(helped.stdout.includes(`message: ${rule.message}\nhelp: ${help}\nurl: ${url}\n`));
 
   writeFileSync(join(dir, 'named.json'), JSON.stringify({ customRules: [{ ...rule, message: 'Use a named helper.' }] }));
   const named = run(dir, ['--config', 'named.json', '--explain', rule.id]);

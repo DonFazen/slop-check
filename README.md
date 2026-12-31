@@ -242,7 +242,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `focused-test` | high | Focused JavaScript and TypeScript tests (`it.only()`, `fit()`), RSpec examples and groups (`:focus`, `fdescribe`), and Ginkgo calls (`FIt`, `FDescribe`) |
 | `placeholder-code` | high | `// ... existing code ...`, `// code unchanged`, `// TODO: implement`, Kotlin `TODO()`, Rust `todo!()` and C# `throw new NotImplementedException()` outside test files |
 | `edit-marker` | high | `<<<<<<< SEARCH`, `>>>>>>> REPLACE`, `*** Begin Patch`, `*** Update File: ` |
-| `source-code-fence` | high | Markdown backtick fence on the first or last non-blank line of a code file |
+| `source-code-fence` | high | Markdown backtick or tilde fence on the first or last non-blank line of a code file |
 | `chat-citation` | high | `:contentReference[oaicite:2]`, `【4†source】`, `turn0search3` outside inline code and Markdown fences |
 | `chat-tracking-link` | high | Links carrying `?utm_source=chatgpt.com`, `openai`, `copilot.com` or `perplexity` outside inline code and Markdown fences |
 | `model-control-tag` | high | Standalone `<thinking>`, `</thinking>`, `<antArtifact ...>`, `</antArtifact>`, `</function_calls>`, `<\|im_start\|>`, `<\|im_end\|>`, `<\|endoftext\|>`, `<\|eot_id\|>` |
@@ -419,6 +419,8 @@ matching entry wins over the top-level `rules`. Commit messages have no path, so
       "id": "no-fixme",
       "pattern": "\\bFIXME\\b",
       "message": "FIXME left in the change.",
+      "help": "Open an issue and link it instead, so the work is not forgotten.",
+      "url": "https://example.com/team/fixme",
       "weight": "medium",
       "files": ["src/**"],
       "in": "comment"
@@ -432,15 +434,17 @@ Each entry needs `id` (lowercase letters, digits and hyphens, not matching a bui
 `"low"`, default `"medium"`), `files` (the same glob list as `overrides`), `in` (`"code"`,
 `"comment"` or `"commit"`) and `ignoreCase` (boolean, default `false`) are optional. Without `in`, a custom rule checks every added line of
 matching files; `"code"` skips comments and docstrings, `"comment"` checks comment text only, and
-`"commit"` checks commit messages and pull request text. Custom rules work with
+`"commit"` checks commit messages and pull request text. `help` (plain text) and `url` (an `https` link) are
+optional too and tell a reader why the team has the rule. `--explain`, `--list-rules --json` (`help` and `docs`)
+and SARIF (`help.text` and `helpUri`) show them. The link is only printed, never opened. Custom rules work with
 `slop-check-ignore` markers, `rules`, `overrides`, `--fail-on`, `--rule`, `--list-rules`,
 `--print-config`, `extends` and every report format.
 
 A pull request can change the config, so a slow `pattern` must not hang the run. A pattern with nested
 repeats, such as `(a+)+$`, is refused when the config is read. Any other pattern that needs more than
 one second on one line stops the run. Both exit `2`. Custom rules skip lines over 1,000 characters.
-A clashing or duplicate `id`, a pattern that does not compile, and a `message` that is missing or has a
-line break exit `2` too. `customRules` needs v1.12.0 or later.
+A clashing or duplicate `id`, a pattern that does not compile, a `message` that is missing, a `message` or
+`help` with a line break and a `url` that is not `https` exit `2` too. `customRules` needs v1.12.0 or later.
 
 On the command line, `--ignore <glob>` adds a pattern on top of this list. Repeat
 it to add more: `npx @tisankan/slop-check --ignore docs --ignore "**/*.generated.ts"`.
@@ -463,7 +467,7 @@ Files over 1 MiB are skipped in `--all` and untracked scans, and the report name
 `github`, `sarif` or `junit` that note goes to stderr.
 Source files encoded as UTF-16 LE or BE with a byte order mark are decoded and checked in `--all` and untracked scans.
 In diff modes (`branch`, `--staged`, and `--stdin`), Git marks UTF-16 files as binary without text hunks, so they are not decoded there; the report names how many supported source files were skipped (including `GIT binary patch` records and unreadable notebooks) while genuine binary assets stay silent.
-Dependencies, build output, lockfiles, minified files (`*.min.js`, `*.min.css`, `*.min.mjs`, `*.min.cjs` and `*-min.js`) and generated code (`*.pb.go`, `*_pb2.py`, `*_pb2_grpc.py` and their `.pyi` stubs, `*.g.dart`, `*.freezed.dart`, `*.pb.dart`, `*.pbenum.dart`, `*.pbgrpc.dart`, `*.pbjson.dart`) are skipped already.
+Dependencies (`node_modules/`, `vendor/`, `third_party/`, `Pods/`, `bower_components/`, `.yarn/releases/`), build output, lockfiles, minified files (`*.min.js`, `*.min.css`, `*.min.mjs`, `*.min.cjs` and `*-min.js`) and generated code (`*.pb.go`, `*_pb2.py`, `*_pb2_grpc.py` and their `.pyi` stubs, `*.g.dart`, `*.freezed.dart`, `*.pb.dart`, `*.pbenum.dart`, `*.pbgrpc.dart`, `*.pbjson.dart`) are skipped already.
 Files that `.gitattributes` marks `linguist-generated` or `linguist-vendored` (bare or `=true`) are skipped as well. `=false` on a narrower pattern takes a file back out of that mark, but not out of the built-in list above. `--stdin` does not read `.gitattributes`. In the GitHub Action a pull request check needs Git 2.40 or later for this; with an older Git the marked files are still checked.
 A Go file whose header holds the [generated-code marker](https://go.dev/s/generatedcode) (`// Code generated ... DO NOT EDIT.`) is skipped too, whatever its name.
 In every other language a file is skipped when a `//`, `/* */` or `#` comment at its top is that line, or is `@generated`, alone or as in `@generated by protoc-gen-es`.
@@ -829,7 +833,7 @@ from either parent stay out of the score. This lets a pre-commit hook check the 
 blocking it on findings that came from the incoming branch.
 
 `--explain <rule>` also describes a custom rule from the repository config or `--config <file>`, including
-its pattern, file filters and the config file that defines it. Custom rules need v1.12.0 or later here.
+its pattern, file filters, `help`, `url` and the config file that defines it. Custom rules need v1.12.0 or later here.
 
 `--stdin` exits 2 when its input is not a unified diff, such as an error page from a failed download. Empty input
 is a diff with no changes and passes, so let the pipeline fail when the command before the pipe fails (in Bash,
@@ -1019,7 +1023,7 @@ npx @tisankan/slop-check --format markdown --output slop-check.md
 `--format sarif` prints a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log
 that GitHub code scanning reads: one result per file finding, with the rule id, the message, the file and the
 line. The level is `error` for weight 5 and above, `warning` for 3 and above, else `note`, the same split as
-`high`, `medium` and `low`. Each rule links to its section in [docs/rules.md](docs/rules.md).
+`high`, `medium` and `low`. Each built-in rule links to its section in [docs/rules.md](docs/rules.md), and a custom rule to its `url`.
 
 Code scanning compares a pull request's alerts with the base branch's, so use the Action with `scope: all`, on
 pull requests and on pushes to the default branch.

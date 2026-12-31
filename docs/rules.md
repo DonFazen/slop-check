@@ -248,14 +248,17 @@ High. On by default. Skips fixtures. Checks only added lines that are the first 
 non-blank line in a code file, when the whole file is known. With `--stdin` the rule stays
 quiet.
 
-Why: a pasted Markdown backtick fence makes source code invalid. Remove the fence
-rather than the code inside it. Fences inside strings and docstrings elsewhere
+The rule catches backtick and tilde fences. An opening fence can include a title,
+file path or line range, such as `~~~ts` or ```` ```12:15:src/a.ts ````.
+
+Why: a pasted Markdown fence can make source code invalid. Remove the fence
+and keep the code inside it. Fences inside strings and docstrings elsewhere
 in the file, fences in Markdown files, and indented fences in YAML, which belong to
 a block value, are not flagged.
 
 ~~~~text
 Bad (a.ts):
-```ts
+```ts title="a.ts"
 export const a = 1;
 ```
 ~~~~

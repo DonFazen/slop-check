@@ -411,6 +411,7 @@ export function formatSarif(result, options = {}) {
   for (const finding of fileFindings) {
     if (!rulesById.has(finding.rule)) {
       const ruleDef = RULES_BY_ID.get(finding.rule);
+      const { help, url } = result.customRules?.find((rule) => rule.id === finding.rule) ?? {};
       const message = ruleDef?.message ?? finding.message;
       const section = ruleDef && ruleSection(ruleDef.id);
       const paragraphs = section?.split('\n\n');
@@ -419,12 +420,15 @@ export function formatSarif(result, options = {}) {
         id: finding.rule,
         shortDescription: { text: message },
         fullDescription: { text: why?.replaceAll('\n', ' ') ?? message },
-        help: {
+        // The help of a custom rule is plain text, so it is not repeated as Markdown.
+        help: help ? { text: help } : {
           text: paragraphs?.slice(1).join('\n\n') || message,
           markdown: section ?? message,
         },
         defaultConfiguration: { level: sarifLevel(ruleDef?.weight ?? finding.weight) },
         ...(ruleDef && { helpUri: `${REPO_URL}/blob/${rulesRef}/docs/rules.md#${finding.rule}` }),
+        // SARIF needs a valid URI, so a letter such as é in the link is percent-encoded.
+        ...(url && { helpUri: new URL(url).href }),
       });
     }
   }

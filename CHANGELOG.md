@@ -7,6 +7,11 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- The built-in ignore list also skips `third_party/`, `Pods/`, `bower_components/` and `.yarn/releases/`, so a
+  dependency update in one of them no longer fails the check ([#1058](https://github.com/tisankanj/slop-check/pull/1058), [@cxi09l](https://github.com/cxi09l)).
+- A custom rule can say why the team has it: `help` (plain text) and `url` (an `https` link) show in `--explain`,
+  `--list-rules --json` and SARIF
+  ([#1057](https://github.com/tisankanj/slop-check/pull/1057), [@DonFazen](https://github.com/DonFazen)).
 - `debug-leftover` flags `IPython.embed()`, `wdb.set_trace()` and `debugpy.breakpoint()` in Python, so a score can go
   up ([#1054](https://github.com/tisankanj/slop-check/pull/1054), [@cxi09l](https://github.com/cxi09l)).
 - The built-in ignore list also skips `*.min.css`, `*.min.mjs`, `*.min.cjs` and `*-min.js`, so one long minified
@@ -188,6 +193,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `type-escape` now catches bare `# pyright: ignore` and `# ty: ignore` in Python, so a score can go up. A named
   error code still passes
   ([#1056](https://github.com/tisankanj/slop-check/pull/1056), [@Enrilefty](https://github.com/Enrilefty)).
+- `source-code-fence` catches opening fences with a title, file path or line range, and tilde fences.
+  The score can go up
+  ([#1060](https://github.com/tisankanj/slop-check/pull/1060), [@Rockdrigo0806](https://github.com/Rockdrigo0806)).
 - `chat-citation`, `chat-tracking-link` and `sandbox-path` skip Markdown code fences and ignore
   citation markers and links in inline code. Quoted file paths still count. A Markdown diff read with `--stdin` is
   not checked by these rules any more, because the start of a fence can be missing

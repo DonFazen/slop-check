@@ -202,6 +202,16 @@ test('default ignores cover minified files', (t) => {
   }
 });
 
+test('default ignores cover vendored folders teams commit', (t) => {
+  const config = loadConfig(dirWithConfig(t));
+  for (const path of ['third_party/lib/a.js', 'app/third_party/lib/a.js', 'ios/Pods/Lib/a.m', 'bower_components/lib/a.js', '.yarn/releases/yarn.cjs', 'app/.yarn/releases/yarn.cjs']) {
+    assert.equal(isIgnored(path, config), true, path);
+  }
+  for (const path of ['pods.js', 'src/pods/a.js', 'third_party.js', 'bower.json']) {
+    assert.equal(isIgnored(path, config), false, path);
+  }
+});
+
 test('a config that is not an object is an error', (t) => {
   const config = loadConfig(dirWithConfig(t, 'null'));
   assert.equal(config.errors.length, 1);
@@ -906,6 +916,28 @@ test('config rejects invalid customRules, clashing ids and bad regexes (#284)', 
   })));
   assert.deepEqual(warnOnly.errors, []);
   assert.equal(warnOnly.warnings.length, 2);
+});
+
+test('config keeps the help and url of a custom rule and rejects bad ones (#951)', (t) => {
+  const rule = { id: 'no-fixme', pattern: 'FIXME', message: 'Fix it.' };
+  const load = (extra) => loadConfig(dirWithConfig(t, JSON.stringify({ customRules: [{ ...rule, ...extra }] })));
+  const extra = { help: 'Open an issue and link it instead.', url: 'https://example.com/rules?id=1#fixme' };
+  const good = load(extra);
+  assert.deepEqual([good.errors, good.warnings], [[], []]);
+  assert.deepEqual(good.customRules, [{ ...rule, ...extra, weight: 'medium' }]);
+  assert.deepEqual(load({}).customRules, [{ ...rule, weight: 'medium' }]);
+
+  const schema = JSON.parse(readFileSync(new URL('../schema/slopcheckrc.schema.json', import.meta.url), 'utf8'));
+  const { help, url } = schema.properties.customRules.items.properties;
+  assert.match(extra.help, new RegExp(help.pattern, 'u'));
+  assert.match(extra.url, new RegExp(url.pattern, 'u'));
+
+  for (const value of ['', '  ', 5, null, 'one\n::error::two', 'red \u001b[31m']) {
+    assert.match(load({ help: value }).errors.join(), /"help" in customRules\[0\] of \.slopcheckrc\.json must be a non-empty string on one line/);
+  }
+  for (const value of ['', 5, null, 'example.com', 'http://example.com', 'javascript:alert(1)', 'https://', 'https://exa mple.com', 'https://example.com/\n::error::two', 'https://example.com/\u001b[31m']) {
+    assert.match(load({ url: value }).errors.join(), /"url" in customRules\[0\] of \.slopcheckrc\.json must be a link that starts with https:/);
+  }
 });
 
 test('config rejects customRules patterns with nested repeats so slow patterns fail fast (#284)', (t) => {

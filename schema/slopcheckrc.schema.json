@@ -54,6 +54,16 @@
             "type": "string",
             "pattern": "\\S"
           },
+          "help": {
+            "type": "string",
+            "description": "Why the team has the rule, in plain text on one line.",
+            "pattern": "\\S"
+          },
+          "url": {
+            "type": "string",
+            "description": "A link to read more. It is only printed, never opened.",
+            "pattern": "^https://\\S+$"
+          },
           "weight": {
             "type": "string",
             "enum": [
