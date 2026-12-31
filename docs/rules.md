@@ -443,7 +443,8 @@ PowerShell `Wait-Debugger` and `Set-PSBreakpoint`, and a standalone Dart
 `debugger();`. A Dart method such as `client.debugger();` stays quiet.
 In Rust it flags the `dbg!` macro. In Ruby it flags `binding.pry`, `binding.irb`,
 `binding.break`, `binding.b` and `byebug`. In PHP it flags calls to `var_dump`, `dd` and `dump`.
-In Python it flags `ipdb.set_trace()` and `pudb.set_trace()`.
+In Python it flags `ipdb.set_trace()`, `pudb.set_trace()`, `wdb.set_trace()`,
+`IPython.embed()` and `debugpy.breakpoint()`.
 `breakpoint()` and `console.debug(` inside strings, comments or method names are not flagged.
 It also flags `print(f"{x=}")` and `print` calls whose first string matches
 the same rule, such as `print("here")` and `print("debug:", user)`.
@@ -472,6 +473,9 @@ logger.info('user.loaded', { userId: user.id });
 print(f"{user=}")
 print("here")
 ipdb.set_trace()
+IPython.embed()
+wdb.set_trace()
+debugpy.breakpoint()
 
 # Good
 message = "Use ipdb.set_trace() to inspect the request"
