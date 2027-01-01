@@ -7,7 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
-- Check XML, MSBuild, XAML and SVG comments without treating their text, attributes or CDATA as code.
+- Check XML, MSBuild, XAML and SVG comments without treating their text, attributes or CDATA as code
+  ([#1087](https://github.com/tisankanj/slop-check/pull/1087), [@senarais](https://github.com/senarais)).
 
 - `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings`, `maxWarnings`
   and `failOn`, with the meaning and the validation of the command line options, so a script no longer has to start
