@@ -57,6 +57,8 @@ export const SAMPLES = [
   },
   { ...hash('py'), lines: [`s = ${TRIPLE}`, `# ${TODO}`, `it's "here \\${TRIPLE}`, `# ${TODO}`, TRIPLE, `q = '"' # TODO: implement`, 'n = 7 // 2', "t = r'''a # b'''"] },
   { ...hash('star'), lines: [`s = ${TRIPLE}`, `# ${TODO}`, `it's "here \\${TRIPLE}`, `# ${TODO}`, TRIPLE, `q = '"' # TODO: implement`, "t = r'''a # b'''"] },
+  { ...hash('env', 'properties', 'conf'), lines: ['API_KEY=YOUR_API_KEY', "name=O'Brien # TODO: implement", 'a.b = 1'] },
+  { extensions: ['ini', 'cfg'], comment: '; TODO: implement', lines: ['key = value', "name = O'Brien ; TODO: implement", '[section]'] },
   { ...hash('rb'), lines: ['s = <<~TEXT', `  # ${TODO}`, '  it\'s "here', 'TEXT', 'r = /["\'#]/', 'u = "a#{b}#c"'] },
   { ...hash('sh', 'bash', 'zsh'), lines: ['cat <<EOF', `# ${TODO}`, 'it\'s "here', 'EOF', "echo 'it'\\''s'", 'echo it\\\'s "$#" ${#a} a#b', 'echo "', `# ${TODO}`, '"'] },
   { ...hash('ps1', 'psm1'), lines: ['$s = @"', `# ${TODO}`, 'it\'s "here', '"@', "$q = 'it''s \"'", '$t = "a `" b"', '$p = "C:\\"'] },
