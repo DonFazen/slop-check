@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `placeholder-value` flags unfilled template blanks in pull request titles and descriptions, including
+  `#(issue)`, `# (issue)`, `#(issue number)` and `[Describe your changes here]`.
 - `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings`, `maxWarnings`
   and `failOn`, with the meaning and the validation of the command line options, so a script no longer has to start
   the command for them
