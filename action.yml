@@ -61,6 +61,10 @@ inputs:
     description: Print inline annotations for findings on the PR diff. Set to false to disable. Any value other than true or false fails the job.
     required: false
     default: 'true'
+  commits:
+    description: Check commit messages with scope diff. Set to false to skip them without changing the file checks or pull-request-text. Any value other than true or false fails the job.
+    required: false
+    default: 'true'
   pull-request-text:
     description: Check the pull request title and description with the commit message rules. Lines inside code fences and HTML comments are skipped. Any value other than true or false fails the job.
     required: false
