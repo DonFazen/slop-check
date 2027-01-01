@@ -1892,6 +1892,20 @@ describe('placeholder-test', () => {
     assertClean('placeholder-test', 'test/cart.test.js', '/* expect(true).toBe(true); */');
   });
 
+  test('flags equality assertions that compare the same literal (#918)', () => {
+    assertFlags('placeholder-test', 'test/cart.test.js', 'expect(1).toBe(1);');
+    assertFlags('placeholder-test', 'test/cart.test.js', 'expect(false).toBe(false);');
+    assertFlags('placeholder-test', 'test/cart.test.js', 'expect(false).toBeFalsy();');
+    assertFlags('placeholder-test', 'test/cart.test.js', 'assert.strictEqual(true, true);');
+    assertFlags('placeholder-test', 'src/CartTest.java', 'assertEquals(true, true);');
+    assertFlags('placeholder-test', 'tests/cart.rs', 'assert_eq!(1, 1);');
+    assertClean('placeholder-test', 'test/cart.test.js', 'expect(count).toBe(1);');
+    assertClean('placeholder-test', 'test/cart.test.js', 'expect(1).toBe(2);');
+    assertClean('placeholder-test', 'test/cart.test.js', "expect('a').toBe('b');");
+    assertClean('placeholder-test', 'src/CartTest.java', 'assertEquals(1, cart.size());');
+    assertClean('placeholder-test', 'tests/cart.rs', 'assert_eq!(add(1, 1), 2);');
+  });
+
   test('flags assertTrue(true) and similar in Java, Kotlin, C#, Go, Rust and Swift tests (#399)', () => {
     assertFlags('placeholder-test', 'src/CartTest.java', 'assertTrue(true);');
     assertFlags('placeholder-test', 'src/CartTest.kt', 'assertTrue(true)');

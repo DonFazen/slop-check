@@ -22,6 +22,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `placeholder-test` flags equality assertions that compare the same literal, such as `expect(1).toBe(1)`,
+  `assert.strictEqual(true, true)`, `assertEquals(true, true)` and `assert_eq!(1, 1)`
+  ([#918](https://github.com/tisankanj/slop-check/issues/918)).
 - `debug-leftover` no longer flags `console.log` examples inside strings or comments
   ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
 - `.js` files read JSX text the way `.jsx` and `.tsx` files do, so an apostrophe or a backtick in text no longer
