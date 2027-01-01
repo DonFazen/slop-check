@@ -651,6 +651,14 @@ function escapeLinkText(value) {
     .replace(/[\\*_~]/g, '\\$&');
 }
 
+// GitHub looks for `@name`, `#12`, `:smile:`, `$x$` and addresses after it decodes entities, so
+// `&#64;name` still notifies people. It also drops empty comments when the page has a formula.
+// Only an element around the first sign keeps these as plain text.
+function escapeText(value) {
+  return escapeLinkText(value)
+    .replace(/@(?=\w)|(?<!&)#(?=\d)|\bGH-(?=\d)|:(?=\S)|\$|\bwww\./gi, '<span>$&</span>');
+}
+
 // The Action's hidden marker identifies a check to GitHub. Show the inputs to readers too.
 export function checkedInputs({ paths, workingDirectory, config }) {
   const details = [];
@@ -662,7 +670,7 @@ export function checkedInputs({ paths, workingDirectory, config }) {
   const label = scope && extra ? `${scope} (${extra})` : scope || extra;
   // The cut can fall inside an emoji, which is two characters long.
   const short = label.length > 240 ? `${label.slice(0, 237).replace(/[\uD800-\uDBFF]$/, '')}...` : label;
-  return `Checked: ${escapeLinkText(short).replace(/@/g, '&#64;')}`;
+  return `Checked: ${escapeText(short)}`;
 }
 
 function findingLink(linkBase, finding) {
@@ -679,11 +687,12 @@ function findingLink(linkBase, finding) {
 
 function linkedFindingRow(finding, linkBase) {
   const warn = finding.level === 'warn' ? '[warn] ' : '';
+  const message = escapeText(finding.message);
   if (!finding.file) {
-    return `- ${finding.heading || `commit ${finding.commit}`}: ${finding.rule}: ${warn}${finding.message}`;
+    return `- ${finding.heading || `commit ${finding.commit}`}: ${finding.rule}: ${warn}${message}`;
   }
   const place = finding.cell ? ` cell ${finding.cell}, line ${finding.line}` : `:${finding.line}`;
-  return `- [${escapeLinkText(`${finding.file}${place}`)}](${findingLink(linkBase, finding)}) ${finding.rule}: ${warn}${finding.message}`;
+  return `- [${escapeLinkText(`${finding.file}${place}`)}](${findingLink(linkBase, finding)}) ${finding.rule}: ${warn}${message}`;
 }
 
 function linkedFindingLines(findings, rowFor) {
