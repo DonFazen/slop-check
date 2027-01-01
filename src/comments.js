@@ -175,17 +175,25 @@ function cleanHtmlComment(text) {
 }
 
 const HTML_COMMENT_OR_TAG = /<!--|<[A-Za-z/!?]/g;
+const XML_COMMENT_OR_TAG = /<!--|<!\[CDATA\[|<\?|<[A-Za-z/!]/g;
 // A quote opens a value only after `=`, so the apostrophe in `<b don't` is text.
 // A Svelte value such as `{() => save()}` is one piece, so its `>` does not end the tag.
 const HTML_INSIDE_TAG = /<!--|>|=\s*["']|=\s*\{(?:[^{}]|\{[^{}]*\})*\}/g;
 
 // Reads the comments on one line of markup. `state` carries an open comment, tag or quoted
 // value to the next line. `markupText` is the line with everything but its comments blanked.
-export function readHtmlComments(text, state = {}) {
+export function readHtmlComments(text, state = {}, xml = false) {
   const comments = [];
   let markupText = '';
   let i = 0;
   while (i < text.length) {
+    if (state.xmlClose) {
+      const close = text.indexOf(state.xmlClose, i);
+      if (close === -1) break;
+      i = close + state.xmlClose.length;
+      state.xmlClose = null;
+      continue;
+    }
     if (state.quote) {
       const close = text.indexOf(state.quote, i);
       if (close === -1) {
@@ -198,11 +206,16 @@ export function readHtmlComments(text, state = {}) {
 
     let start = i;
     if (!state.inComment) {
-      const pattern = state.inTag ? HTML_INSIDE_TAG : HTML_COMMENT_OR_TAG;
+      const pattern = state.inTag ? HTML_INSIDE_TAG : xml ? XML_COMMENT_OR_TAG : HTML_COMMENT_OR_TAG;
       pattern.lastIndex = i;
       const match = pattern.exec(text);
       if (match === null) {
         break;
+      }
+      if (xml && (match[0] === '<![CDATA[' || match[0] === '<?')) {
+        state.xmlClose = match[0] === '<?' ? '?>' : ']]>';
+        i = match.index + match[0].length;
+        continue;
       }
       if (match[0] !== '<!--') {
         const last = match[0].at(-1);
