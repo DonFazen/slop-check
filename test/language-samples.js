@@ -45,6 +45,8 @@ export const SAMPLES = [
   { ...slash('bicep'), lines: ["var s = '''", `// ${TODO}`, 'it\'s "here \\', "'''", "var u = 'https://x.test/*'"] },
   { ...block('css', 'scss', 'less'), lines: ['a::after { content: "/*"; }', "/* don't stop */", 'b { background: url("data:image/png;base64,//8="); }'] },
   { ...page('html', 'htm', 'vue', 'svelte', 'astro'), lines: ["<p>it's a \" quote</p>", '<script src="/a.js"></script>', '<script>', "const a = '<!-- b';", '</script>', '<style>', 'a::after { content: "/*"; }', '</style>'] },
+  { extensions: ['j2', 'jinja', 'twig', 'njk'], comment: '{# TODO: implement #}', lines: [`{{ "{# ${TODO} #}" }}`, `{% raw %}{# ${TODO} #}{% endraw %}`, '<p>it\'s a quote</p>'] },
+  { extensions: ['liquid'], comment: '{% comment %}TODO: implement{% endcomment %}', lines: [`{{ "{% comment %}${TODO}{% endcomment %}" }}`, `{% raw %}{% comment %}${TODO}{% endcomment %}{% endraw %}`] },
   { ...page('xml', 'csproj', 'props', 'targets', 'xaml', 'svg'), lines: ['<![CDATA[', `<!-- ${TODO} -->`, ']]>', `<title>${TODO}</title>`, '<?note <!-- TODO: implement --> ?>'] },
   {
     extensions: ['erb'],

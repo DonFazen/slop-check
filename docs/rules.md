@@ -163,6 +163,8 @@ it('empties the cart', checkEmptyCart);
 
 ## placeholder-code
 
+Jinja, Twig, Nunjucks and HTML templates include `{# #}` comments; Liquid templates include `{% comment %}` blocks. Template expressions and literal page text are not read as code.
+
 High. On by default.
 
 Catches comments such as `// ... existing code ...`, `// ... your existing code`,
