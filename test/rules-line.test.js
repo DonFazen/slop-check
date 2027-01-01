@@ -318,6 +318,28 @@ describe('chat-citation', () => {
     assertClean('chat-citation', 'src/a.html', ':contentReference[oaicite:2]');
     assertClean('chat-citation', 'src/a.vue', ':contentReference[oaicite:2]');
   });
+
+  test('flags Gemini markers in text and in code comments, not in code (#895)', () => {
+    for (const line of [
+      '[cite_start]Node 20 is supported [cite: 1].',
+      'The limit is 30 seconds [cite: 2, 3].',
+      'The shape is a red circle[cite: 1].',
+      'Node 20 is supported.[cite_end]',
+    ]) {
+      assertFlags('chat-citation', 'README.md', line);
+      assertFlags('chat-citation', 'notes.txt', line);
+      assertFlags('chat-citation', 'src/a.py', '# ' + line);
+      assertFlags('chat-citation', 'src/a.js', 'run(); // ' + line);
+      assertClean('chat-citation', 'README.md', '`' + line + '`');
+      assertClean('chat-citation', 'test/a.py', '# ' + line);
+    }
+    assertClean('chat-citation', 'src/a.py', 'x = data[cite: 4]');
+    assertClean('chat-citation', 'src/a.js', "const marker = '[cite_start]';");
+    for (const line of ['[cite: appendix]', '[cite]', '[cite: ]', '[citation needed]', '[1]', '[@cite:smith2020]', '\\cite{key}']) {
+      assertClean('chat-citation', 'README.md', line);
+      assertClean('chat-citation', 'src/a.py', '# ' + line);
+    }
+  });
 });
 
 describe('sandbox-path', () => {
