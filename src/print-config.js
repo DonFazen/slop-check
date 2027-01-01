@@ -70,7 +70,7 @@ function fileSource(root, path, stats) {
   return { reason: indexStats.skippedLarge ? 'it is over 1 MiB' : 'it is a binary file' };
 }
 
-function contentReason(root, path, lines) {
+function contentReason(root, path, lines, languages) {
   if (isInOtherRepository(root, path)) {
     return 'it belongs to a submodule or to another repository inside this one';
   }
@@ -81,7 +81,7 @@ function contentReason(root, path, lines) {
   if (attribute) {
     return `${attribute} in the Git attributes`;
   }
-  return isGeneratedFile(path, lines) ? 'it has a generated-code header' : null;
+  return isGeneratedFile(path, lines, languages) ? 'it has a generated-code header' : null;
 }
 
 // `rulePaths` names the languages of a notebook's cells. The settings match the path of the notebook.
@@ -96,7 +96,7 @@ function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
       notes.push('slop-check-ignore-file in the file hides it');
     } else if (value !== 'off' && rule.scope === 'commit') {
       notes.push('reads commit messages only');
-    } else if (value !== 'off' && !rulePaths.some((rulePath) => ruleRunsOn(rule, rulePath, firstLine))) {
+    } else if (value !== 'off' && !rulePaths.some((rulePath) => ruleRunsOn(rule, rulePath, firstLine, config.languages))) {
       notes.push('does not run on this kind of file');
     }
     return `${value.padEnd(5)}${rule.id.padEnd(width)}${notes.filter(Boolean).join('; ')}`.trimEnd();
@@ -121,15 +121,15 @@ export function describeFile(root, path, config) {
   const ignoredBy = findIgnorePattern(path, config);
   if (ignoredBy !== -1) return notChecked(ignoreSource(ignoredBy, config));
   const checkShebang = isExtensionlessPath(path);
-  const isNotebook = getExtension(path) === 'ipynb';
+  const isNotebook = getExtension(path, config.languages) === 'ipynb';
   const unsupported = 'slop-check does not read this type of file';
-  if (!checkShebang && !isNotebook && getLanguage(path) === null) return notChecked(unsupported);
+  if (!checkShebang && !isNotebook && getLanguage(path, '', config.languages) === null) return notChecked(unsupported);
 
   const { lines, exists, reason } = fileSource(root, path, stats);
   if (reason) return notChecked(reason);
   const firstLine = checkShebang ? lines[0]?.text ?? '' : '';
-  if (checkShebang && getLanguage(path, firstLine) === null) return notChecked(unsupported);
-  const skipped = contentReason(root, path, lines);
+  if (checkShebang && getLanguage(path, firstLine, config.languages) === null) return notChecked(unsupported);
+  const skipped = contentReason(root, path, lines, config.languages);
   if (skipped) return notChecked(skipped);
   // The code cells of a notebook are checked as files of the notebook's language.
   // A notebook that is not there yet is read as Python, the language of one that names none.
@@ -147,14 +147,14 @@ export function describeFile(root, path, config) {
     if (markdown) rulePaths.push(markdown.path);
   }
   const knownRuleIds = knownIdsFor(customRulesOf(config));
-  const ignored = ignoredRulesForFile(parts.flatMap((part) => markerContext(part.path, part.lines, true).lines), knownRuleIds);
+  const ignored = ignoredRulesForFile(parts.flatMap((part) => markerContext(part.path, part.lines, true, config.languages).lines), knownRuleIds);
   if (ignored === 'all') {
     return notChecked('slop-check-ignore-file in the file');
   }
   if (parts.length === 0) {
     return notChecked('the notebook has no code or Markdown cells');
   }
-  const languages = rulePaths.map((name) => getRuleExtension(name, firstLine) || 'dockerfile');
+  const languages = rulePaths.map((name) => getRuleExtension(name, firstLine, config.languages) || 'dockerfile');
   const heading = `${path} is checked as ${languages.join(', ')}${exists ? '' : ' (there is no such file, so only its path was read)'}`;
   return `${[heading, ...settingRows(config), ...ruleRows(path, rulePaths, config, ignored, firstLine)].join('\n')}\n`;
 }

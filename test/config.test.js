@@ -124,6 +124,25 @@ test('no config file gives defaults', (t) => {
   assert.ok(!enabledRules(config).has('ai-attribution'));
 });
 
+test('languages merge by extension across base and local configs', (t) => {
+  const dir = dirWithConfig(t, JSON.stringify({
+    extends: './base.json', languages: { '.INC': 'php' },
+  }));
+  writeFileSync(join(dir, 'base.json'), JSON.stringify({ languages: { '.inc': 'js', '.module': 'php' } }));
+  const config = loadConfig(dir);
+  assert.deepEqual(config.errors, []);
+  assert.deepEqual(config.warnings, []);
+  assert.deepEqual(config.languages, { '.inc': 'php', '.module': 'php' });
+});
+
+test('languages rejects invalid extensions and unknown targets as config errors', (t) => {
+  for (const languages of [null, [], 'php', { inc: 'php' }, { '*.inc': 'php' },
+    { '.inc': 2 }, { '.inc': 'unknown' }, { '.inc': 'file.php' }]) {
+    const config = loadConfig(dirWithConfig(t, JSON.stringify({ languages })));
+    assert.match(config.errors[0], /languages.*\.slopcheckrc\.json/, JSON.stringify(languages));
+  }
+});
+
 test('config turns rules on and off and warns about unknown ones', (t) => {
   const config = loadConfig(dirWithConfig(t, '{ "rules": { "buzzword": "off", "em-dash": "on", "nope": "off" } }'));
   const enabled = enabledRules(config);
