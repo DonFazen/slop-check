@@ -2,6 +2,7 @@
 // commit message) and answers yes or no. Weights: high 5, medium 3, low 1.
 
 import { findStop, isRegexStart, newLineMemory, skipJsxExpression, skipRegexLiteral } from './comments.js';
+import { SETTINGS_EXTENSIONS } from './languages.js';
 import { hasMissingNpmScript, isChangelogFile } from './npm-scripts.js';
 
 export const EM_DASH = String.fromCharCode(0x2014);
@@ -1236,7 +1237,7 @@ function hasLogEmoji(text, extension) {
   return false;
 }
 
-const CONFIG_EXTENSIONS = ['yml', 'yaml', 'toml'];
+const CONFIG_EXTENSIONS = ['yml', 'yaml', 'toml', ...SETTINGS_EXTENSIONS];
 
 const BUZZWORDS = [
   /\bdelv(?:e|es|ed|ing) into\b/i,
@@ -2525,7 +2526,8 @@ export const RULES = [
     defaultOn: true,
     scope: 'line',
     message: 'Comment repeats the next line. Say why, or delete it.',
-    appliesTo: (file) => isCodeFile(file) && file.extension !== 'proto',
+    // In a settings file `# Google Sheets` above `GOOGLE_SHEET_ID=` is the heading of a group.
+    appliesTo: (file) => isCodeFile(file) && file.extension !== 'proto' && !SETTINGS_EXTENSIONS.includes(file.extension),
     check: isRestatingComment,
   },
   {

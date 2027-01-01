@@ -2,7 +2,21 @@
 // A marker counts only outside quotes and at the line start or after whitespace,
 // so "https://x.io" and color: "#fff" are not comments.
 
+import { SETTINGS_EXTENSIONS } from './languages.js';
+
 const MARKERS = { slash: '//', hash: '#', dash: '--' };
+
+const SEMICOLON_EXTENSIONS = ['ini', 'cfg'];
+// A whole quoted value. The quote must open the value, so the one in `O'Brien` opens nothing.
+const QUOTED_SETTING = /(?<![^\s=:,(])(["'])(?:\\.|(?!\1)[^\\])*\1/g;
+
+// A marker needs a space before it, so the `#` in `https://x.io/#top` or in a password is no comment.
+function readSettingsComment(text, extension) {
+  const unquoted = text.replace(QUOTED_SETTING, (value) => '_'.repeat(value.length));
+  const index = unquoted.search(SEMICOLON_EXTENSIONS.includes(extension) ? /(?<!\S)[#;]/ : /(?<!\S)#/);
+  return index === -1 ? null : text.slice(index).replace(/^[#;]+/, '').trim();
+}
+
 // A marker right after one of these closes code, so it starts a comment even without a space
 // (`load();// note`). A `:` is left out so that `http://` stays a URL.
 const CODE_END = /[;)\]{},]/;
@@ -1698,6 +1712,12 @@ export function getComment(text, style, extension = '', state = null, info = {})
   }
   if (extension === 'hs' && style === 'dash') {
     return readHaskellComment(trimmed, state, info);
+  }
+
+  // Settings files hold one value per line, mostly unquoted, so an apostrophe in a value hides
+  // nothing after it (#967).
+  if (SETTINGS_EXTENSIONS.includes(extension)) {
+    return readSettingsComment(trimmed, extension);
   }
 
   const marker = MARKERS[style];

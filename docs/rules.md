@@ -934,7 +934,7 @@ if (!secret) throw new Error('JWT_SECRET is not set');
 
 Medium. On by default. Skips test files, example files, `CONTRIBUTING` Markdown files
 and files such as `.env.example` or `config.sample.json`. An example file is one named
-`*.example.*` or `*.sample.*`, or any file inside an `example`, `examples`,
+`*.example.*` or `*.sample.*`, `.env.template`, `.env.dist`, or any file inside an `example`, `examples`,
 `sample`, `samples`, `demo`, `demos` or `fixtures` folder. Folders under `java/`,
 `kotlin/`, `scala/` or `groovy/` are a package name, so `com/example/demo` is not one.
 
@@ -1002,7 +1002,8 @@ to replace the value. In Markdown the message reads "Template blank left in the 
 Low. On by default. In Python, Sphinx attribute documentation comments starting
 with `#:` are skipped. In Ruby, comments directly above a method, class, module or
 attribute declaration are treated as documentation. Comments above ordinary
-statements such as `# Save the user` above `user.save` are still checked.
+statements such as `# Save the user` above `user.save` are still checked. Settings files such as
+`.env` and `.ini` are skipped, because a comment there is often the heading of a group.
 
 Catches a short comment (2 to 6 words) whose words almost all appear in the line
 right below it.
@@ -1054,7 +1055,7 @@ such as `# debug = True`.
 
 ## emoji-in-code
 
-Low. On by default. Skips test files and YAML or TOML config.
+Low. On by default. Skips test files, YAML or TOML config and settings files such as `.env` and `.ini`.
 
 Catches an emoji at the start of a comment, or inside a logging call such as
 `console.log`/`info`/`warn`/`error`/`debug`, `logger.*`, `logging.*`, `log.*`
