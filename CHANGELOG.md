@@ -24,6 +24,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - New Action input `commits`: with `false`, commit messages are skipped while file checks and
   `pull-request-text` stay unchanged
   ([#1081](https://github.com/tisankanj/slop-check/pull/1081), [@GodBoii](https://github.com/GodBoii)).
+- `chat-citation` also catches Gemini markers such as `[cite_start]` and `[cite: 2, 3]`, and in a code file reads
+  them in comments only, so a slice such as `data[cite: 4]` stays quiet
+  ([#1086](https://github.com/tisankanj/slop-check/pull/1086), [@cxi09l](https://github.com/cxi09l)).
 
 ### Fixed
 

@@ -3010,3 +3010,30 @@ test('disclaimer-comment leaves a note about what production shows alone (#970)'
   assertClean('disclaimer-comment', 'a.js', "// In production you'll get a shorter message");
   assertFlags('disclaimer-comment', 'a.js', '// In production, you will want a rate limit');
 });
+
+describe('Gemini bracket citations (#895)', () => {
+  test('a Markdown or text line is read whole, glued or not', () => {
+    for (const line of [
+      '[cite_start]Node 20 is supported [cite: 1].',
+      'The limit is 30 seconds [cite: 2, 3].',
+      'The shape is a red circle[cite: 1].',
+      'The quote ends here [cite_end]',
+    ]) {
+      assertFlags('chat-citation', 'a.md', line);
+      assertFlags('chat-citation', 'notes.txt', line);
+    }
+  });
+
+  test('a code file is read in its comments only, so a slice stays quiet', () => {
+    assertFlags('chat-citation', 'a.py', '# Retries three times [cite: 4]');
+    assertFlags('chat-citation', 'a.js', '// Answer copied [cite: 1]');
+    assertClean('chat-citation', 'a.py', 'value = data[cite: 4]');
+    assertClean('chat-citation', 'a.js', 'const first = rows[cite: 2];');
+    assertClean('chat-citation', 'a.rb', 'row = data[cite: 1]');
+  });
+
+  test('an inline example stays quiet, and prose around it still counts', () => {
+    assertClean('chat-citation', 'README.md', 'Strip `[cite: 1]` markers.');
+    assertFlags('chat-citation', 'README.md', 'Strip `[cite: 1]` markers. Done [cite: 2]');
+  });
+});
