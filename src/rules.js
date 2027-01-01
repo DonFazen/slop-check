@@ -23,12 +23,13 @@ const PLACEHOLDER_TEST_ASSERTIONS = [
   // variable named `tru`, which can be false (codex P2 on #199). Both sides of an
   // equality have to be the same literal: strings are replaced with `""`, so
   // `expect('a').toBe('b')` would otherwise look equal.
-  /\b(?:expect|assert)\s*\(\s*(-?\d+(?:\.\d+)?|true|false)\s*\)\.(?:toBe|toEqual|toStrictEqual|toBeTruthy|toBeFalsy)\s*\(\s*\1\s*\)/,
+  /\b(?:expect|assert)\s*\(\s*(-?\d+(?:\.\d+)?|true|false)\s*\)\.(?:toBe|toEqual|toStrictEqual)\s*\(\s*\1\s*\)/,
+  /\b(?:expect|assert)\s*\(\s*true\s*\)\.toBeTruthy\s*\(\s*true\s*\)/,
   /\bexpect\s*\(\s*true\s*\)\.toBeTruthy\s*\(\s*\)/,
   /\bexpect\s*\(\s*false\s*\)\.toBeFalsy\s*\(\s*\)/,
   /\bexpect\s*\(\s*true\s*\)\.to\.be\.true(?![\w$])/,
   /\bexpect\s*\(\s*(-?\d+(?:\.\d+)?|true|false)\s*\)\.to\.equal\s*\(\s*\1\s*\)/,
-  /\bassert(?:\.(?:strictEqual|equal|deepStrictEqual|deepEqual))?\s*\(\s*(-?\d+(?:\.\d+)?|true|false)\s*,\s*\1\s*\)/,
+  /\bassert\.(?:strictEqual|equal|deepStrictEqual|deepEqual)\s*\(\s*(-?\d+(?:\.\d+)?|true|false)\s*,\s*\1\s*\)/,
   /\bassert(?:\.(?:ok|isTrue))?\s*\(\s*true\s*\)/,
   /\bassertTrue\s*\(\s*true\s*\)/,
   /\bAssert\.(?:True|IsTrue)\s*\(\s*true\s*\)/,

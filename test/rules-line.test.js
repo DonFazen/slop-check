@@ -1924,6 +1924,10 @@ describe('placeholder-test', () => {
     assertClean('placeholder-test', 'test/cart.test.js', 'expect(count).toBe(1);');
     assertClean('placeholder-test', 'test/cart.test.js', 'expect(1).toBe(2);');
     assertClean('placeholder-test', 'test/cart.test.js', "expect('a').toBe('b');");
+    // These always fail, or the second value is only a message.
+    for (const line of ['assert(false, false);', 'assert(0, 0);', 'expect(0).toBeTruthy(0);', 'expect(1).not.toBe(1);']) {
+      assertClean('placeholder-test', 'test/cart.test.js', line);
+    }
     assertClean('placeholder-test', 'src/CartTest.java', 'assertEquals(1, cart.size());');
     assertClean('placeholder-test', 'tests/cart.rs', 'assert_eq!(add(1, 1), 2);');
   });
