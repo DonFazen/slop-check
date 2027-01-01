@@ -19,6 +19,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - A `slop-check-pre-push` hook checks the pushed range, including its commit messages, instead of the staging area.
   If pre-commit supplies no refs, it checks all tracked files
   ([#1077](https://github.com/tisankanj/slop-check/pull/1077), [@GodBoii](https://github.com/GodBoii)).
+- `chat-citation` also catches Gemini markers such as `[cite_start]` and `[cite: 2, 3]`, and in a code file reads
+  them in comments only, so a slice such as `data[cite: 4]` stays quiet
+  ([#1086](https://github.com/tisankanj/slop-check/pull/1086), [@cxi09l](https://github.com/cxi09l)).
 
 ### Fixed
 
