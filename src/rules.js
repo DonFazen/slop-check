@@ -143,6 +143,9 @@ const CHAT_CITATIONS = [
   /\b(?:filecite|navlist|cite|i)?(?:turn\d+(?:search|view|news|file|image)\d+)+\b/i,
 ];
 
+// Gemini keeps its own markers in brackets, which in code can also be a slice.
+const BRACKET_CITATIONS = /\[cite_start\]|\[cite_end\]|\[cite:\s*\d+(?:\s*,\s*\d+)*\]/i;
+
 function inMarkdownExample(ctx) {
   return (ctx.inFence || ctx.fenceKnown === false) && isMarkdownFile(ctx.file);
 }
@@ -151,6 +154,11 @@ function chatText(ctx) {
   if (inMarkdownExample(ctx)) return '';
   // The page text of an HTML file is content, so only its comments are read.
   return ctx.isMarkup ? ctx.comment ?? '' : ctx.text;
+}
+
+// A bracket marker in code may be a slice, so there only a comment is read.
+function citationText(ctx) {
+  return ctx.file.style === 'text' ? chatProse(ctx) : ctx.comment ?? '';
 }
 
 function chatProse(ctx, text = chatText(ctx)) {
@@ -2195,7 +2203,7 @@ export const RULES = [
     scope: 'line',
     message: 'Citation marker pasted from a chat.',
     appliesTo: (file) => !file.isTest && !file.isFixture,
-    check: (ctx) => matchesAny(chatProse(ctx), CHAT_CITATIONS),
+    check: (ctx) => matchesAny(chatProse(ctx), CHAT_CITATIONS) || BRACKET_CITATIONS.test(citationText(ctx)),
   },
   {
     id: 'chat-tracking-link',
