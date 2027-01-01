@@ -2,23 +2,19 @@
 // A marker counts only outside quotes and at the line start or after whitespace,
 // so "https://x.io" and color: "#fff" are not comments.
 
+import { SETTINGS_EXTENSIONS } from './languages.js';
+
 const MARKERS = { slash: '//', hash: '#', dash: '--' };
 
-const CONFIG_EXTENSIONS = new Set(['env', 'properties', 'ini', 'cfg', 'conf']);
-const SEMICOLON_EXTENSIONS = new Set(['ini', 'cfg']);
+const SEMICOLON_EXTENSIONS = ['ini', 'cfg'];
+// A whole quoted value. The quote must open the value, so the one in `O'Brien` opens nothing.
+const QUOTED_SETTING = /(?<![^\s=:,(])(["'])(?:\\.|(?!\1)[^\\])*\1/g;
 
-function readConfigComment(text, extension) {
-  let index = text.indexOf('#');
-  if (SEMICOLON_EXTENSIONS.has(extension)) {
-    const semicolon = text.indexOf(';');
-    if (semicolon !== -1 && (index === -1 || semicolon < index)) {
-      index = semicolon;
-    }
-  }
-  if (index === -1) {
-    return null;
-  }
-  return text.slice(index + 1).replace(/^[#;]+/, '').trim();
+// A marker needs a space before it, so the `#` in `https://x.io/#top` or in a password is no comment.
+function readSettingsComment(text, extension) {
+  const unquoted = text.replace(QUOTED_SETTING, (value) => '_'.repeat(value.length));
+  const index = unquoted.search(SEMICOLON_EXTENSIONS.includes(extension) ? /(?<!\S)[#;]/ : /(?<!\S)#/);
+  return index === -1 ? null : text.slice(index).replace(/^[#;]+/, '').trim();
 }
 
 // A marker right after one of these closes code, so it starts a comment even without a space
@@ -1718,10 +1714,10 @@ export function getComment(text, style, extension = '', state = null, info = {})
     return readHaskellComment(trimmed, state, info);
   }
 
-  // Settings files hold one unquoted value per line, so a `#` or `;` starts a comment wherever it
-  // appears and an apostrophe in a value hides nothing after it (#967).
-  if (CONFIG_EXTENSIONS.has(extension)) {
-    return readConfigComment(trimmed, extension);
+  // Settings files hold one value per line, mostly unquoted, so an apostrophe in a value hides
+  // nothing after it (#967).
+  if (SETTINGS_EXTENSIONS.includes(extension)) {
+    return readSettingsComment(trimmed, extension);
   }
 
   const marker = MARKERS[style];
