@@ -1,5 +1,7 @@
 // Which comment style a file uses, decided by its extension or name.
 
+export const XML_EXTENSIONS = ['xml', 'csproj', 'props', 'targets', 'xaml', 'svg'];
+
 export const STYLE_BY_EXTENSION = {
   slash: [
     'js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'java', 'kt', 'kts', 'scala',
@@ -9,7 +11,7 @@ export const STYLE_BY_EXTENSION = {
     'proto', 'prisma', 'bicep',
   ],
   css: ['css'],
-  html: ['html', 'htm', 'erb', 'ejs'],
+  html: ['html', 'htm', 'erb', 'ejs', ...XML_EXTENSIONS],
   sfc: ['vue', 'svelte', 'astro'],
   hash: [
     'py', 'rb', 'sh', 'bash', 'zsh', 'ps1', 'psm1', 'yml', 'yaml', 'toml', 'tf', 'tfvars', 'r',
@@ -71,15 +73,17 @@ function baseName(path) {
   return path.split('/').pop();
 }
 
-export function getExtension(path) {
+export function getExtension(path, languages) {
   const name = baseName(path);
   const dot = name.lastIndexOf('.');
-  return dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
+  if (dot === -1) return '';
+  const extension = name.slice(dot + 1).toLowerCase();
+  return languages?.[`.${extension}`] ?? extension;
 }
 
-export function getRuleExtension(path, firstLine = '') {
+export function getRuleExtension(path, firstLine = '', languages) {
   const name = baseName(path);
-  const extension = getExtension(path);
+  const extension = getExtension(path, languages);
   if (name === 'GNUmakefile' || name === 'Makefile' || name === 'makefile') {
     return 'mk';
   }
@@ -123,12 +127,12 @@ export function isBladeFile(path) {
   return baseName(path).toLowerCase().endsWith('.blade.php');
 }
 
-export function getLanguage(path, firstLine = '') {
+export function getLanguage(path, firstLine = '', languages) {
   const name = baseName(path);
   if (/^(?:Dockerfile|Containerfile)(?:\.|$)/.test(name)) {
     return { style: 'hash' };
   }
-  const extension = getRuleExtension(path, firstLine);
+  const extension = getRuleExtension(path, firstLine, languages);
   for (const style of Object.keys(STYLE_BY_EXTENSION)) {
     if (STYLE_BY_EXTENSION[style].includes(extension)) {
       return { style };
@@ -140,7 +144,10 @@ export function getLanguage(path, firstLine = '') {
 const JVM_SOURCE_FOLDERS = ['java', 'kotlin', 'scala', 'groovy'];
 const KOTLIN_TEST_SOURCE_SETS = ['androidtest', 'androidunittest', 'commontest', 'jvmtest', 'iostest', 'jstest', 'nativetest'];
 
-export function isTestFile(path) {
+export function isTestFile(path, languages) {
+  // A test such as test_cart.widget follows the naming convention of its mapped language.
+  const target = languages?.[`.${getExtension(path)}`];
+  if (target) path = path.slice(0, path.lastIndexOf('.') + 1) + target;
   const name = baseName(path);
   if (name.includes('.test.') || name.includes('.spec.') || name.includes('.test-d.') || name.includes('.spec-d.')) {
     return true;

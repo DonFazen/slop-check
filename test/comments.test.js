@@ -566,6 +566,42 @@ test('a closed child keeps its parent text', () => {
   );
 });
 
+test('JSX text on a line with no tag opens no comment or string (#882)', () => {
+  // The text line has no `<`, but its element is still open, so `src/*` and the backtick
+  // are text. The real comment after the element must still be read and flagged.
+  const defaultRules = new Set(RULES.filter((rule) => rule.defaultOn).map((rule) => rule.id));
+  const check = (path, texts) =>
+    checkFile({ path, lines: texts.map((text, index) => ({ number: index + 1, text })) }, defaultRules);
+
+  const cases = [
+    ['a.jsx', ['const a = (', '  <p>', '    Put the files in src/* first.', '  </p>', ');', '// Let me check the total']],
+    ['b.tsx', ['const b = (', '  <p>', '    Press the ` key.', '  </p>', ');', '// Let me check the total']],
+  ];
+  for (const [path, texts] of cases) {
+    const findings = check(path, texts);
+    assert.deepEqual(findings.map((finding) => finding.line), [6], path);
+  }
+});
+
+test('an open JSX element hides no comment in a tag, in an expression or on its own line (#882)', () => {
+  const note = '// rest of the code remains the same';
+  const cases = [
+    ['a line between two elements', ['<div>', note, '</div>'], [2]],
+    ['an attribute line', ['<div>', '  <Box', `    a={1} ${note}`, '  />', '</div>'], [3]],
+    ['a template in an attribute', ['<div>', '  <Box', `    a={\`x \${y}\`} ${note}`, '  />', '</div>'], [3]],
+    ['a tag with a type argument', ['<Box<Props>', '  as="p"', '/>', ');', 'a(); // `', note], [6]],
+    ['an expression over several lines', ['<ul>', '{items.map((x) => {', note, 'return `', '`;', '})}', '</ul>', note], [3, 8]],
+    ['a comment in braces', ['<div>', `{/* ${note.slice(3)} */}`, '</div>', note], [2, 4]],
+  ];
+  for (const extension of ['js', 'jsx', 'tsx']) {
+    for (const [name, texts, expected] of cases) {
+      const lines = texts.map((text, index) => ({ number: index + 1, text }));
+      const findings = checkFile({ path: `a.${extension}`, lines }, new Set(['placeholder-code']));
+      assert.deepEqual(findings.map((finding) => finding.line), expected, `${name} in ${extension}`);
+    }
+  }
+});
+
 test('a block comment with a tag example hides no real comment', () => {
   // The commented `<p>` is not an open element, so the trailing comment is real
   // (codex P2 on #184).

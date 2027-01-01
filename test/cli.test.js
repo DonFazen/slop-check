@@ -2451,6 +2451,28 @@ test('--stdin-filename reads absolute, dotted and subfolder names from the repos
   assert.match(outside.stderr, /--stdin-filename "\.\.\/a\.js" must be a file inside the repository/);
 });
 
+test('mapped extensions use the configured language but keep the original path for overrides', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, 'base.json'), JSON.stringify({ languages: { '.inc': 'php' } }));
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({
+    extends: './base.json',
+    overrides: [{ files: ['quiet.inc'], rules: { 'placeholder-code': 'off' } }],
+  }));
+  for (const path of ['cart.inc', 'quiet.inc']) {
+    writeFileSync(join(dir, path), '<?php\n// ... existing code ...\n');
+  }
+  git(dir, 'add', '.');
+  for (const flag of ['--all', '--staged']) {
+    const { stdout, stderr } = run(dir, [flag, '--json']);
+    assert.equal(stderr, '');
+    const { findings } = JSON.parse(stdout);
+    assert.deepEqual(findings.map(({ file, rule }) => [file, rule]), [['cart.inc', 'placeholder-code']]);
+  }
+  const { stdout } = run(dir, ['--print-config', 'quiet.inc']);
+  assert.match(stdout, /quiet\.inc is checked as php/);
+  assert.match(stdout, /off +placeholder-code .*overrides for "quiet\.inc"/);
+});
+
 test('--print-config names the first reason a file is not checked (#385)', (t) => {
   const dir = makeRepo(t);
   writeFileSync(join(dir, 'base.json'), '{"ignore":["old/**"]}');

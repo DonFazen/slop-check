@@ -149,6 +149,7 @@ on the [GitHub Marketplace](https://github.com/marketplace/actions/slop-check).
 | `comment` | `true` | Post one PR comment and update it on every push. Use `on-findings` to skip creating a comment on clean PRs while updating earlier reports, or `false` to disable comments. Takes `true`, `false` or `on-findings`, in any case; any other value fails the job. |
 | `stats` | `false` | Show the `--stats` tables by rule and file in the log, job summary and PR comment instead of individual findings. Annotations, outputs and limits do not change. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.12.0 or later. |
 | `annotations` | `true` | Show up to 8 high findings as errors, 10 medium as warnings and 10 low as notices on the diff. Notebook findings get no annotation. The log reports any truncation. Only `max-score`, `max-findings` and `fail-on` can fail the step for findings. Takes `true` or `false`, in any case; any other value fails the job. |
+| `commits` | `true` | With `scope: diff`, check commit messages. Set to `false` to skip them, like `--no-commits`. File checks and `pull-request-text` are unchanged. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.13.0 or later. |
 | `pull-request-text` | `false` | Check the pull request title and description with the commit message rules. Lines inside code fences and HTML comments are skipped, and so are collapsed `<details>` blocks in a description from `renovate[bot]` or `dependabot[bot]` (since v1.12.0). `paths` does not limit it. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.11.0 or later. |
 | `github-token` | `github.token` | Token used for the comment. |
 
@@ -244,10 +245,10 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `placeholder-code` | high | `// ... existing code ...`, `// code unchanged`, `// TODO: implement`, Kotlin `TODO()`, Rust `todo!()` and C# `throw new NotImplementedException()` outside test files |
 | `edit-marker` | high | `<<<<<<< SEARCH`, `>>>>>>> REPLACE`, `*** Begin Patch`, `*** Update File: ` |
 | `source-code-fence` | high | Markdown backtick or tilde fence on the first or last non-blank line of a code file |
-| `chat-citation` | high | `:contentReference[oaicite:2]`, `【4†source】`, `turn0search3` outside inline code and Markdown fences |
+| `chat-citation` | high | `:contentReference[oaicite:2]`, `【4†source】`, `turn0search3`, `[cite: 2, 3]` outside inline code and Markdown fences |
 | `chat-tracking-link` | high | Links carrying `?utm_source=chatgpt.com`, `openai`, `copilot.com` or `perplexity` outside inline code and Markdown fences |
 | `model-control-tag` | high | Standalone `<thinking>`, `</thinking>`, `<antArtifact ...>`, `</antArtifact>`, `</function_calls>`, `<\|im_start\|>`, `<\|im_end\|>`, `<\|endoftext\|>`, `<\|eot_id\|>` |
-| `placeholder-test` | medium | `expect(true).toBe(true)`, `it('...', () => {})`, `assert True`, `assertTrue(true)`, `assert!(true)`, `XCTAssertTrue(true)` |
+| `placeholder-test` | medium | `expect(true).toBe(true)`, `expect(1).toBe(1)`, `assert_eq!(1, 1)`, `it('...', () => {})`, `assert True`, `assertTrue(true)`, `assert!(true)`, `XCTAssertTrue(true)` |
 | `catch-rethrow` | medium | A catch block that only rethrows |
 | `debug-leftover` | medium | `debugger`, `console.log('user:', user)`, `breakpoint()`, `ipdb.set_trace()`, `dbg!`, `binding.pry`, `binding.break`, `var_dump()`, `print(f"{x=}")` |
 | `type-escape` | medium | `as any`, `: any`, `Promise<any>`, `as unknown as T`, `@ts-ignore`, `@ts-nocheck`, bare `# type: ignore`, `# pyright: ignore` or `# ty: ignore` |
@@ -281,6 +282,7 @@ slop-check checks these languages and file types:
 | --- | --- |
 | `//` | JavaScript, TypeScript, Java, Kotlin, Scala, Go, Rust, Swift, Dart, C, C++ (also `.ipp`, `.tpp`, `.inl`, `.cppm`, `.ixx`, `.c++`, `.h++`, `.ino`), Objective-C and Objective-C++ (.m, .mm), C# (also `.csx`), PHP (also `#`, except `#[Attribute]`, and `{{-- --}}` in `.blade.php`), Groovy (including `Jenkinsfile`), Zig, Solidity, SCSS, Less, F#, GLSL, HLSL, WGSL, Metal, Protobuf, Prisma, Bicep |
 | `/* */` | CSS |
+| `<!-- -->` only | XML (`.xml`), MSBuild (`.csproj`, `.props`, `.targets`), XAML (`.xaml`), SVG (`.svg`); CDATA is skipped |
 | `<!-- -->`, plus `<script>` and `<style>` blocks | HTML, Vue, Svelte, Astro, ERB (`.erb`, plus `<%# %>` comments and Ruby `<% %>` / `<%= %>` tags), EJS (`.ejs`, plus `<%# %>` comments and JavaScript `<% %>` / `<%= %>` tags) |
 | `#` | Python (also `.pyw` and `.pyi`), Ruby (including the build files below), Shell (sh, bash, zsh, ksh, `.bashrc`, `.zshrc`, `.zshenv`), PowerShell (`.ps1`, `.psm1`, `.psd1`), YAML, TOML, Terraform and HCL (also `//` and `/* */`), R, Perl, Elixir, Julia, Dockerfile, Containerfile, Makefile (.mk), Nim, Crystal, GDScript, fish, GraphQL, CMake, Bazel and Starlark (`BUILD`, `WORKSPACE`, `.bazel`, `.bzl`, `.star`) |
 | `--` | SQL (also `/* */`, except `/*+ */` hints), Lua (also `--[[ ]]`), Haskell (also `{- -}`) |
@@ -354,7 +356,7 @@ also why AI credit lines in commits are off by default: many teams require them.
 
 ## Config
 
-Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `maxFindings`, `maxWarnings`, `failOn` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning.
+Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `maxFindings`, `maxWarnings`, `failOn`, `languages` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning.
 
 With `--strict-config`, or `strict-config: true` in the Action, any config warning exits `2` too. Needs v1.12.0 or later.
 
@@ -388,6 +390,17 @@ needs v1.12.0 or later.
 
 `maxWarnings` fails the run when rules set to `"warn"` produce more findings than this number, whatever
 the score, like `--max-warnings`. The Action reads it from the config too. It needs v1.13.0 or later.
+
+`languages` adds file extensions. For example, to check `cart.inc` and `cart.module` as PHP,
+put this in `.slopcheckrc.json`. It needs v1.13.0 or later.
+
+```json
+{ "languages": { ".inc": "php", ".module": "php" } }
+```
+
+Use a leading dot for the file extension and a supported extension without a dot for its
+value. Matching ignores case. An unknown language exits `2`. Run `slop-check --print-config cart.inc`
+to see which rules apply. Paths in `ignore`, `overrides` and reports keep the original extension.
 
 Each rule in `rules` or `overrides` accepts `"on"`, `"off"` or `"warn"`. Setting a rule to
 `"warn"` keeps it running and reports its findings (marked `[warn]` in text, `"level": "warn"` in
@@ -458,7 +471,7 @@ A leading `!` works here too.
 To share settings between config files in a repository, add `"extends": "./base.json"` or a list such as
 `"extends": ["./base.json", "./strict.json"]` (needs v1.10.0 or later). Paths are read relative to the config file and must
 stay inside the repository. Later base files win over earlier ones, and the local file wins key by key. `rules` merge
-rule by rule, and `ignore` and `overrides` lists are joined. Warnings name the file they come from. A missing or
+rule by rule, `languages` merge extension by extension, and `ignore` and `overrides` lists are joined. Warnings name the file they come from. A missing or
 broken base file, a path outside the repository, a loop, or more than 100 base files exits `2`.
 
 To use other settings for one run, name another file: `slop-check --all --config ci/strict.json`. The path is

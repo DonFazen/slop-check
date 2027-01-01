@@ -175,17 +175,25 @@ function cleanHtmlComment(text) {
 }
 
 const HTML_COMMENT_OR_TAG = /<!--|<[A-Za-z/!?]/g;
+const XML_COMMENT_OR_TAG = /<!--|<!\[CDATA\[|<\?|<[A-Za-z/!]/g;
 // A quote opens a value only after `=`, so the apostrophe in `<b don't` is text.
 // A Svelte value such as `{() => save()}` is one piece, so its `>` does not end the tag.
 const HTML_INSIDE_TAG = /<!--|>|=\s*["']|=\s*\{(?:[^{}]|\{[^{}]*\})*\}/g;
 
 // Reads the comments on one line of markup. `state` carries an open comment, tag or quoted
 // value to the next line. `markupText` is the line with everything but its comments blanked.
-export function readHtmlComments(text, state = {}) {
+export function readHtmlComments(text, state = {}, xml = false) {
   const comments = [];
   let markupText = '';
   let i = 0;
   while (i < text.length) {
+    if (state.xmlClose) {
+      const close = text.indexOf(state.xmlClose, i);
+      if (close === -1) break;
+      i = close + state.xmlClose.length;
+      state.xmlClose = null;
+      continue;
+    }
     if (state.quote) {
       const close = text.indexOf(state.quote, i);
       if (close === -1) {
@@ -198,11 +206,16 @@ export function readHtmlComments(text, state = {}) {
 
     let start = i;
     if (!state.inComment) {
-      const pattern = state.inTag ? HTML_INSIDE_TAG : HTML_COMMENT_OR_TAG;
+      const pattern = state.inTag ? HTML_INSIDE_TAG : xml ? XML_COMMENT_OR_TAG : HTML_COMMENT_OR_TAG;
       pattern.lastIndex = i;
       const match = pattern.exec(text);
       if (match === null) {
         break;
+      }
+      if (xml && (match[0] === '<![CDATA[' || match[0] === '<?')) {
+        state.xmlClose = match[0] === '<?' ? '?>' : ']]>';
+        i = match.index + match[0].length;
+        continue;
       }
       if (match[0] !== '<!--') {
         const last = match[0].at(-1);
@@ -279,6 +292,9 @@ export function newLineMemory(text) {
     closings: new Map(),
     operators: new Map(),
     tagStops: new Map(),
+    // Braces whose expression runs past the end of the line.
+    unclosedBraces: new Set(),
+    plainTagEnds: new Map(),
     regexEnds: null,
   };
 }
@@ -384,6 +400,8 @@ const IDENTIFIER_CHAR = /[\w$)\]]/;
 // string. Their presence in a tag body makes it a comparison or a ternary
 // (`a <b && b > 0`), not an element (codex P2 on #184).
 const NOT_IN_A_TAG_BODY = new Set(['&', '|', '?', ';', '%']);
+// In `<Box<Props>` and `<T = {}, U>` the first `>` may not end a tag.
+const NOT_IN_A_PLAIN_TAG = new Set(['<', '>', ',', '(']);
 
 // Whether a `<T>` header starts in TypeScript type position: after `type X =`,
 // inside a type literal/interface on the same line, or after a `:` annotation.
@@ -486,6 +504,12 @@ function findClosing(line, open, closer) {
   return -1;
 }
 
+// True when nothing in an opening tag makes it look like a type argument or a type parameter.
+function isPlainTag(line, tag) {
+  return findStop(line, tag.start + 1, NOT_IN_A_PLAIN_TAG, line.plainTagEnds) === tag.end
+    && !line.text.slice(tag.start, tag.end).includes(' extends ');
+}
+
 // Reads a tag that starts at `open`, such as `<p>`, `<br />` or `</p>`. A `>` of an
 // operator, a comparison, or a type argument closes no tag, so that case is null.
 function readJsxTag(line, open, insideText) {
@@ -509,6 +533,7 @@ function readJsxTag(line, open, insideText) {
     return null;
   }
   return {
+    start: open,
     end: close,
     closing: next === '/',
     selfClosing: text[close - 1] === '/',
@@ -627,7 +652,10 @@ export function skipJsxExpression(line, open) {
       }
     }
   }
-  openBraces.forEach((brace) => braceEnds.set(brace, text.length));
+  openBraces.forEach((brace) => {
+    braceEnds.set(brace, text.length);
+    line.unclosedBraces.add(brace);
+  });
   return text.length;
 }
 
@@ -636,14 +664,19 @@ export function skipJsxExpression(line, open) {
 // check` keeps its comment. The walk also tells a text quote from a string opener, so an
 // apostrophe in JSX text does not open a string that eats the rest of the line. One walk
 // per line, not one per character: a long line would otherwise cost far more than it is
-// worth. `openAtEnd` says the line ends inside an element.
-function readJsxText(text, startsInTemplate) {
+// worth. `openAtEnd` says the line ends inside an element. `startDepth` is the number of
+// elements still open from the lines above, so text on a line with no tag is JSX text too
+// (#882). `carry` is the open depth the next line starts with. It is 0 when the line ends
+// inside a `{...}` expression or a tag, or when a tag is not certain: a depth that is wrong
+// would hide every comment below it.
+function readJsxText(text, startsInTemplate, startDepth = 0) {
   const mask = new Uint8Array(text.length);
   // Each open element is one entry, so closing a child returns to its parent's
   // text instead of ending it.
-  const open = [];
+  const open = new Array(startDepth).fill(true);
   const line = newLineMemory(text);
   let quote = startsInTemplate ? '`' : null;
+  let certain = true;
 
   for (let i = 0; i < text.length; i += 1) {
     const char = text[i];
@@ -672,10 +705,19 @@ function readJsxText(text, startsInTemplate) {
       continue;
     }
 
+    // A `//` in JavaScript runs to the end of the line, so a tag in it is not JSX.
+    if (open.length === 0 && char === '/' && text[i + 1] === '/') {
+      break;
+    }
+
     if (open.length > 0) {
       if (char === '{') {
         // `{` switches back to JavaScript: it and its expression are not JSX text.
-        i = skipJsxExpression(line, i) - 1;
+        const brace = i;
+        i = skipJsxExpression(line, brace) - 1;
+        if (line.unclosedBraces.has(brace)) {
+          certain = false;
+        }
         continue;
       }
       mask[i] = 1;
@@ -689,7 +731,10 @@ function readJsxText(text, startsInTemplate) {
             open.pop();
           } else if (!tag.selfClosing) {
             open.push(true);
+            certain &&= isPlainTag(line, tag);
           }
+        } else if (JSX_TAG_START.test(text[i + 1] ?? '')) {
+          certain = false;
         }
       }
       continue;
@@ -713,12 +758,22 @@ function readJsxText(text, startsInTemplate) {
         i = tag.end;
         if (!tag.closing && !tag.selfClosing) {
           open.push(true);
+          certain &&= isPlainTag(line, tag);
         }
       }
     }
   }
 
-  return { mask, openAtEnd: open.length > 0 };
+  return {
+    mask,
+    openAtEnd: open.length > 0,
+    carry: certain ? open.length : 0,
+  };
+}
+
+// True when a `/*` or a backtick on this line is still open at its end.
+function opensPastLine(text) {
+  return text.lastIndexOf('/*') > text.lastIndexOf('*/') || text.split('`').length % 2 === 0;
 }
 
 function findInlineMarker(text, marker, extension, state, code, codeColumns) {
@@ -730,8 +785,17 @@ function findInlineMarker(text, marker, extension, state, code, codeColumns) {
   let verbatim = state?.verbatim ?? false;
   let shellEscapes = state?.shellEscapes ?? false;
   const line = newLineMemory(text);
-  // A line without `<` holds no tag, so it holds no JSX text either.
-  const jsx = JSX_EXTENSIONS.has(extension) && text.includes('<') ? readJsxText(text, quote === '`') : null;
+  // A line without `<` holds no tag, so it holds no JSX text either, unless an element
+  // from an earlier line is still open (#882). That text is only skipped when it would open a
+  // comment or a string for the lines below. A `// ... existing code ...` between two elements
+  // is text to JSX too, and it must stay a finding.
+  const readsJsx = JSX_EXTENSIONS.has(extension);
+  const inTemplate = quote === '`';
+  const carried = inTemplate ? 0 : state?.jsxDepth ?? 0;
+  const inElement = readsJsx && carried > 0 ? readJsxText(text, inTemplate, carried) : null;
+  const ownJsx = readsJsx && text.includes('<') ? readJsxText(text, inTemplate) : null;
+  const jsx = inElement && opensPastLine(text) ? inElement : ownJsx;
+  const jsxDepth = (inElement ?? ownJsx)?.carry ?? 0;
   // Each open ${...} expression has its own brace depth; a nested template
   // can start another expression before the outer one ends.
   const interpolation = state?.interpolation;
@@ -955,6 +1019,8 @@ function findInlineMarker(text, marker, extension, state, code, codeColumns) {
         if (jsx && !jsx.openAtEnd) {
           state.jsxBacktick = false;
         }
+        // A comment ends the line's code, so no element stays open past it.
+        state.jsxDepth = 0;
       }
       return afterSpace ? i : -1;
     }
@@ -1005,6 +1071,7 @@ function findInlineMarker(text, marker, extension, state, code, codeColumns) {
     if (jsx && !jsx.openAtEnd) {
       state.jsxBacktick = false;
     }
+    state.jsxDepth = quote ? 0 : jsxDepth;
   }
   return -1;
 }

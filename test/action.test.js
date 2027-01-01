@@ -187,6 +187,49 @@ test('scope diff on a schedule run checks nothing and does not suggest --all', a
   assert.doesNotMatch(summary, /--all/);
 });
 
+test('commits false skips commit messages but preserves the default score gate', async (t) => {
+  const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false', 'INPUT_MAX-SCORE': '0' } });
+  const base = git(repo, 'rev-parse', 'HEAD').trim();
+  writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({ pull_request: { number: 7, base: { sha: base } } }));
+  commitFile(repo, 'value.js', 'const count = 2;\n', 'wip: supercharge the cache');
+
+  for (const [value, score] of [[undefined, 5], ['true', 5], ['FALSE', 0]]) {
+    const inputs = value === undefined ? env : { ...env, INPUT_COMMITS: value };
+    writeFileSync(env.GITHUB_OUTPUT, '');
+    writeFileSync(env.GITHUB_STEP_SUMMARY, '');
+    const result = await quietly(() => runAction({ env: inputs, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+    assert.equal(result.score, score);
+    assert.equal(result.failed, score > 0);
+    const summary = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
+    assert.equal(summary.includes('buzzword'), score > 0);
+    assert.ok(readFileSync(env.GITHUB_OUTPUT, 'utf8').includes(`findings=${score ? 1 : 0}\n`));
+  }
+});
+
+test('commits false still checks files and opted-in pull request text', async (t) => {
+  const { repo, env, baseSha } = setup(t, {
+    inputs: { INPUT_COMMENT: 'false', INPUT_COMMITS: 'false', 'INPUT_PULL-REQUEST-TEXT': 'true' },
+  });
+  commitFile(repo, 'value.js', 'const count = 2;\n', 'feat: supercharge the cache');
+  writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({
+    pull_request: { number: 7, base: { sha: baseSha }, title: 'feat: a game-changer', body: 'This is a game-changer.' },
+  }));
+  const result = await quietly(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.equal(result.score, 35);
+  const summary = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
+  assert.match(summary, /empty-catch/);
+  assert.match(summary, /^- pull request title: buzzword:/m);
+  assert.match(summary, /^- pull request description: buzzword:/m);
+  assert.ok(readFileSync(env.GITHUB_OUTPUT, 'utf8').includes('findings=3\n'));
+});
+
+test('commits rejects an unrecognized boolean', async (t) => {
+  const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false', INPUT_COMMITS: 'maybe' } });
+  const { result, output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.equal(result.exitCode, 2);
+  assert.match(output, /commits must be true or false/);
+});
+
 test('ignore-whitespace skips an indentation edit but still checks a new line', async (t) => {
   const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false' } });
   commitFile(repo, 'old.js', 'debugger;\n');
@@ -1015,8 +1058,20 @@ test('the comment and summary identify paths and config without triggering menti
   const { calls, fetchFn } = fakeFetch([{ status: 200, json: [] }, { status: 201, json: {} }]);
   await quietly(() => runAction({ env, fetchFn, cwd: repo }));
   for (const report of [calls[1].body.body, readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')]) {
-    assert.ok(report.includes('Checked: packages/&#64;acme/ui, b.js (config: ci.json)'));
+    assert.ok(report.includes('Checked: packages/<span>@</span>acme/ui, b.js (config: ci.json)'));
     assert.doesNotMatch(report, /@acme/);
+  }
+});
+
+test('the comment and summary show a custom rule message as written (#883)', async (t) => {
+  const { repo, env } = setup(t);
+  writeFileSync(join(repo, '.slopcheckrc.json'), JSON.stringify({
+    customRules: [{ id: 'ui-kit', pattern: 'catch', message: 'Use <Button> from @acme/ui, not *button*.' }],
+  }));
+  const { calls, fetchFn } = fakeFetch([{ status: 200, json: [] }, { status: 201, json: {} }]);
+  await quietly(() => runAction({ env, fetchFn, cwd: repo }));
+  for (const report of [calls[1].body.body, readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')]) {
+    assert.ok(report.includes(') ui-kit: Use &lt;Button&gt; from <span>@</span>acme/ui, not \\*button\\*.\n'), report);
   }
 });
 

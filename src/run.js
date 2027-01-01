@@ -210,10 +210,11 @@ export function runCheck(options) {
   };
   const inPaths = makePathFilter(scopeRoot, options.cwd, options.paths);
   const readsNotebooks = options.notebooks && ['all', 'staged', 'branch', 'stdin-file'].includes(options.mode);
-  const isNotebook = (path) => readsNotebooks && getExtension(path) === 'ipynb';
+  const { languages } = config;
+  const isNotebook = (path) => readsNotebooks && getExtension(path, languages) === 'ipynb';
   const isSelected = (path) => inPaths(path) && !isIgnored(path, config);
   const isChecked = (path, fileLines = null) => isSelected(path)
-    && (getLanguage(path, firstLineOf(path, fileLines)) !== null || isNotebook(path));
+    && (getLanguage(path, firstLineOf(path, fileLines), languages) !== null || isNotebook(path));
 
   let base = null;
   let baseMissing = false;
@@ -352,7 +353,7 @@ export function runCheck(options) {
   // the paths are known and the header has been read (#152, #262).
   files = files.filter((file) => {
     // A Markdown heading starts with `#` too, and prose has no generated-code marker.
-    if (getLanguage(file.path, file.firstLine)?.style === 'text') {
+    if (getLanguage(file.path, file.firstLine, languages)?.style === 'text') {
       return true;
     }
     let lines = topLines(file.lines);
@@ -361,7 +362,7 @@ export function runCheck(options) {
     } else if (options.mode !== 'all' && !isStdin && !isStdinFile) {
       lines = headerLines(root, file);
     }
-    return !isGeneratedFile(file.path, lines);
+    return !isGeneratedFile(file.path, lines, languages);
   });
 
   const customRules = customRulesOf(config);
@@ -371,10 +372,10 @@ export function runCheck(options) {
   const canCheckNpm = !isStdin && !isStdinFile && (hasOverrides || enabled.has('missing-npm-script'));
   const npmReader = canCheckNpm ? createNpmScriptReader({ root, revision, sparse }) : null;
   const isNpmCandidate = (path, lines, firstLine = '') => npmReader !== null
-    && (isNotebook(path) || isMarkdownFile({ extension: getRuleExtension(path, firstLine) }))
+    && (isNotebook(path) || isMarkdownFile({ extension: getRuleExtension(path, firstLine, languages) }))
     // Their code examples are not Markdown fences, so a command in a JSON example would count.
-    && !['rst', 'adoc'].includes(getExtension(path))
-    && !isTestFile(path) && !isFixtureFile(path) && !isExampleFile(path)
+    && !['rst', 'adoc'].includes(getExtension(path, languages))
+    && !isTestFile(path, languages) && !isFixtureFile(path) && !isExampleFile(path)
     && !isChangelogFile({ path })
     && lines.some((line) => line.text.includes('npm'));
   if (npmReader) {
@@ -445,15 +446,15 @@ export function runCheck(options) {
       // Only context for the changed lines: without it they are read on their own.
       wholeFile = revision || sparse.has(file.path) ? sources.get(file.path) ?? null : readSourceLines(root, file.path);
     }
-    const ruleExtension = getRuleExtension(file.path, file.firstLine);
+    const ruleExtension = getRuleExtension(file.path, file.firstLine, languages);
     const fileEnabled = hasOverrides ? enabledRules(config, file.path) : enabled;
     const npmScripts = fileEnabled.has('missing-npm-script') && isNpmCandidate(file.path, file.lines, file.firstLine)
       ? npmReader.scriptsFor(file.path)
       : null;
-    if (unusedIgnores) collectUnusedIgnores(file.path, [{ ...file, fenceKnown: true, npmScripts }]);
+    if (unusedIgnores) collectUnusedIgnores(file.path, [{ ...file, languages, fenceKnown: true, npmScripts }]);
     // Without the whole file (--stdin) a fence opened above the diff is unseen, so Markdown fences are unknown.
     const fenceKnown = wholeFile !== null || options.mode === 'all';
-    const markers = markerContext(file.path, wholeFile || file.lines, fenceKnown);
+    const markers = markerContext(file.path, wholeFile || file.lines, fenceKnown, languages);
     if (ignoredRulesForFile(markers.lines, knownRuleIds) === 'all') {
       ignoredFiles += 1;
       suppressedFiles += 1;
@@ -463,7 +464,7 @@ export function runCheck(options) {
     const fileWarned = hasOverrides ? warnRules(config, file.path) : warned;
     checkedFiles.push(file);
     findings.push(...tagWarnings(
-      checkFile({ ...file, sourceLines, markerLines: wholeFile, markerContext: markers, fenceKnown, npmScripts }, fileEnabled, baseline, file.path, stats, customRules),
+      checkFile({ ...file, languages, sourceLines, markerLines: wholeFile, markerContext: markers, fenceKnown, npmScripts }, fileEnabled, baseline, file.path, stats, customRules),
       fileWarned,
     ));
   }

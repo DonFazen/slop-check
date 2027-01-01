@@ -56,6 +56,7 @@ function readInputs(env) {
     failOn: (env['INPUT_FAIL-ON'] || '').trim().toLowerCase() || null,
     comment: comment === 'on-findings' ? comment : parseBooleanInput(comment),
     annotations: parseBooleanInput(env.INPUT_ANNOTATIONS),
+    commits: parseBooleanInput(env.INPUT_COMMITS),
     ignoreWhitespace: ignoreWhitespace === '' ? false : parseBooleanInput(ignoreWhitespace),
     stats: stats === '' ? false : parseBooleanInput(stats),
     pullRequestText: pullRequestText === '' ? false : parseBooleanInput(pullRequestText),
@@ -657,6 +658,9 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     if (inputs.stats === null) {
       throw new SlopCheckError('stats must be true or false');
     }
+    if (inputs.commits === null) {
+      throw new SlopCheckError('commits must be true or false');
+    }
     if (inputs.pullRequestText === null) {
       throw new SlopCheckError('pull-request-text must be true or false');
     }
@@ -717,7 +721,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
       base = pickBase(env.GITHUB_EVENT_NAME, event, root);
       result = runCheck({
         cwd: workdir, mode: 'branch', ...base, config, paths: inputs.paths, committedOnly: true, notebooks: true,
-        ignoreWhitespace: inputs.ignoreWhitespace,
+        ignoreWhitespace: inputs.ignoreWhitespace, commits: inputs.commits,
       });
     }
     if (event.pull_request) {

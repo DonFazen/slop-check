@@ -20,17 +20,24 @@ const JAVASCRIPT_EXTENSIONS = ['js', 'jsx', 'mjs', 'cjs', ...TYPESCRIPT_EXTENSIO
 // backslash or a long escaped name backtracks exponentially (codex P1 on #199).
 const PLACEHOLDER_TEST_ASSERTIONS = [
   // The matcher argument has to be the whole `true` literal: `true?` also matched a
-  // variable named `tru`, which can be false (codex P2 on #199).
-  /\b(?:expect|assert)\s*\(\s*true\s*\)\.(?:toBe|toEqual|toStrictEqual|toBeTruthy)\s*\(\s*true\s*\)/,
+  // variable named `tru`, which can be false (codex P2 on #199). Both sides of an
+  // equality have to be the same literal: strings are replaced with `""`, so
+  // `expect('a').toBe('b')` would otherwise look equal.
+  /\b(?:expect|assert)\s*\(\s*(-?\d+(?:\.\d+)?|true|false)\s*\)\.(?:toBe|toEqual|toStrictEqual)\s*\(\s*\1\s*\)/,
+  /\b(?:expect|assert)\s*\(\s*true\s*\)\.toBeTruthy\s*\(\s*true\s*\)/,
   /\bexpect\s*\(\s*true\s*\)\.toBeTruthy\s*\(\s*\)/,
+  /\bexpect\s*\(\s*false\s*\)\.toBeFalsy\s*\(\s*\)/,
   /\bexpect\s*\(\s*true\s*\)\.to\.be\.true(?![\w$])/,
-  /\bexpect\s*\(\s*true\s*\)\.to\.equal\s*\(\s*true\s*\)/,
+  /\bexpect\s*\(\s*(-?\d+(?:\.\d+)?|true|false)\s*\)\.to\.equal\s*\(\s*\1\s*\)/,
+  /\bassert\.(?:strictEqual|equal|deepStrictEqual|deepEqual)\s*\(\s*(-?\d+(?:\.\d+)?|true|false)\s*,\s*\1\s*\)/,
   /\bassert(?:\.(?:ok|isTrue))?\s*\(\s*true\s*\)/,
   /\bassertTrue\s*\(\s*true\s*\)/,
   /\bAssert\.(?:True|IsTrue)\s*\(\s*true\s*\)/,
   /\b(?:assert|require)\.True\s*\(\s*[A-Za-z_$][\w$]*\s*,\s*true\s*\)/,
   /\bassert!\s*\(\s*true\s*\)/,
   /\bXCTAssertTrue\s*\(\s*true\s*\)/,
+  /\bassertEquals\s*\(\s*(-?\d+(?:\.\d+)?|true|false)\s*,\s*\1\s*\)/,
+  /\bassert_eq!\s*\(\s*(-?\d+(?:\.\d+)?|true|false)\s*,\s*\1\s*\)/,
 ];
 
 // The tracked code view replaces string titles with `""`; a template title with `${...}`
@@ -142,6 +149,14 @@ const CHAT_CITATIONS = [
   /【\d+(?::\d+)?†/,
   /\b(?:filecite|navlist|cite|i)?(?:turn\d+(?:search|view|news|file|image)\d+)+\b/i,
 ];
+
+// A Python slice can look the same, so code files are only read in comments.
+const GEMINI_CITATION = /\[cite(?:_start|_end|:\s*\d+(?:\s*,\s*\d+)*)\]/;
+
+function hasGeminiCitation(ctx) {
+  const text = ctx.file.style === 'text' ? chatText(ctx) : ctx.comment ?? '';
+  return GEMINI_CITATION.test(chatProse(ctx, text));
+}
 
 function inMarkdownExample(ctx) {
   return (ctx.inFence || ctx.fenceKnown === false) && isMarkdownFile(ctx.file);
@@ -2195,7 +2210,7 @@ export const RULES = [
     scope: 'line',
     message: 'Citation marker pasted from a chat.',
     appliesTo: (file) => !file.isTest && !file.isFixture,
-    check: (ctx) => matchesAny(chatProse(ctx), CHAT_CITATIONS),
+    check: (ctx) => matchesAny(chatProse(ctx), CHAT_CITATIONS) || hasGeminiCitation(ctx),
   },
   {
     id: 'chat-tracking-link',

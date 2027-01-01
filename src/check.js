@@ -1,7 +1,7 @@
 // Runs the enabled rules over one file's added lines.
 
 import { BLOCK_LINE_STAR, PHP_EXTENSIONS, consumeHeredocLine, findHtmlCommentEnd, getBlockCommentSyntax, getComment, readBladeComments, readBlockLine, readHtmlComments, readSlashComments, readTestCode, scanSlashBlock, trackAfterBlock, tracksMultilineStrings } from './comments.js';
-import { getExtension, getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
+import { XML_EXTENSIONS, getExtension, getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
 import { buildMarkdownNpmContext } from './npm-scripts.js';
 import { RULES, isMarkdownFile, needsLogColumns, withoutJsxTextLines } from './rules.js';
 import { readStringBlocks } from './string-blocks.js';
@@ -114,11 +114,11 @@ function mergeIgnored(first, second) {
 // With --stdin a fence opened above the diff is unseen, so every marker counts there.
 const EXAMPLE_SCOPE = /slop-check-ignore-(?:file|start|end)(?![\w-])/g;
 
-export function markerContext(path, lines, fenceKnown = true) {
-  if (!isMarkdownFile({ extension: getRuleExtension(path) })) {
+export function markerContext(path, lines, fenceKnown = true, languages) {
+  if (!isMarkdownFile({ extension: getRuleExtension(path, '', languages) })) {
     return { lines, fenced: null };
   }
-  const extension = getExtension(path);
+  const extension = getExtension(path, languages);
   const fenced = extension === 'rst' ? rstExampleLines(lines)
     : extension === 'adoc' ? asciiDocExampleLines(lines) : markdownFenceLines(lines);
   if (!fenceKnown || !fenced.size) return { lines, fenced };
@@ -233,7 +233,7 @@ function findingsAfterDeleting(parts, enabled, isDeleted, customRules = []) {
     }
     return { part, lines, numbers };
   });
-  const ignored = ignoredRulesForFile(copies.flatMap(({ part, lines }) => markerContext(part.path, lines).lines), knownRuleIds);
+  const ignored = ignoredRulesForFile(copies.flatMap(({ part, lines }) => markerContext(part.path, lines, true, part.languages).lines), knownRuleIds);
   if (ignored === 'all') {
     return [];
   }
@@ -264,7 +264,7 @@ function rulesByLine(part, enabled, customRules = []) {
 export function findUnusedIgnores(parts, enabled, customRules = []) {
   const knownRuleIds = knownIdsFor(customRules);
   const markers = parts.flatMap((part) => {
-    const { lines } = markerContext(part.path, part.lines);
+    const { lines } = markerContext(part.path, part.lines, true, part.languages);
     return listMarkers(lines, knownRuleIds).map((marker) => ({ ...marker, part }));
   });
   if (markers.length === 0) {
@@ -600,8 +600,9 @@ function readComments(fileLines, style, extension = '') {
     }
     if (style === 'html') {
       const startsInComment = Boolean(htmlState.inComment);
-      const { comments, markupText } = readHtmlComments(line.text, htmlState);
-      if (htmlState.inComment && !htmlCommentGoesOn(lines, index, startsInComment)) {
+      const xml = XML_EXTENSIONS.includes(extension);
+      const { comments, markupText } = readHtmlComments(line.text, htmlState, xml);
+      if (!xml && htmlState.inComment && !htmlCommentGoesOn(lines, index, startsInComment)) {
         htmlState = {};
       }
       const comment = comments[0] ?? (startsInComment ? '' : null);
@@ -1300,6 +1301,11 @@ function readTemplateLineData(lines, needsCode, extension) {
 }
 
 function readMarkupLineData(lines, needsCode, extension = '') {
+  if (XML_EXTENSIONS.includes(extension)) {
+    return readComments(lines, 'html', extension).map((entry) => ({
+      ...entry, isMarkup: true, blockExtension: extension, code: '', jsxCode: '',
+    }));
+  }
   if (Object.hasOwn(TEMPLATE_LANGS, extension)) {
     return readTemplateLineData(lines, needsCode, extension);
   }
@@ -1455,12 +1461,12 @@ function readsCode(rule, lines) {
 }
 
 // What the rules know about a file, for `appliesTo`.
-function fileInfo(path, firstLine = '') {
+function fileInfo(path, firstLine = '', languages) {
   return {
     path,
-    style: getLanguage(path, firstLine).style,
-    extension: getRuleExtension(path, firstLine),
-    isTest: isTestFile(path),
+    style: getLanguage(path, firstLine, languages).style,
+    extension: getRuleExtension(path, firstLine, languages),
+    isTest: isTestFile(path, languages),
     isFixture: isFixtureFile(path),
     isExample: isExampleFile(path),
   };
@@ -1468,15 +1474,15 @@ function fileInfo(path, firstLine = '') {
 
 // True when a rule can find something in a file with this path. Rust keeps tests beside the code, so
 // a rule for tests can run in any Rust file.
-export function ruleRunsOn(rule, path, firstLine = '') {
-  const info = fileInfo(path, firstLine);
+export function ruleRunsOn(rule, path, firstLine = '', languages) {
+  const info = fileInfo(path, firstLine, languages);
   if (rule.scope !== 'line') return false;
   return rule.appliesTo(info) || (info.extension === 'rs' && rule.appliesTo({ ...info, isTest: true }));
 }
 
 export function checkFile(file, allEnabled, baseline, path = file.path, stats = null, customRules = []) {
   const firstLine = file.firstLine ?? (file.lines[0]?.number === 1 ? file.lines[0].text : '');
-  if (!getLanguage(file.path, firstLine)) {
+  if (!getLanguage(file.path, firstLine, file.languages)) {
     return [];
   }
 
@@ -1484,7 +1490,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
   // Markers are read from the whole file when the caller has it (`markerLines`), so a marker on
   // an unchanged line counts. `sourceLines` is separate: it only feeds the comment reader.
   const markerLines = file.markerLines || file.sourceLines || file.lines;
-  const context = file.markerContext || markerContext(file.path, markerLines, file.fenceKnown);
+  const context = file.markerContext || markerContext(file.path, markerLines, file.fenceKnown, file.languages);
   const boundaryLines = new Set();
   let firstNonBlank;
   if (allEnabled.has('source-code-fence') && file.fenceKnown === true) {
@@ -1502,7 +1508,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
   const blocks = findIgnoredBlocks(ignoreLines, knownRuleIds);
   const nextLine = findNextLineIgnored(ignoreLines, knownRuleIds);
 
-  const info = fileInfo(file.path, firstLine);
+  const info = fileInfo(file.path, firstLine, file.languages);
   let hasPairedThinking = false;
   if (allEnabled.has('model-control-tag') && info.style === 'text' && file.fenceKnown !== false
     && file.lines.some((line) => {

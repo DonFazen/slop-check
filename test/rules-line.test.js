@@ -318,6 +318,28 @@ describe('chat-citation', () => {
     assertClean('chat-citation', 'src/a.html', ':contentReference[oaicite:2]');
     assertClean('chat-citation', 'src/a.vue', ':contentReference[oaicite:2]');
   });
+
+  test('flags Gemini markers in text and in code comments, not in code (#895)', () => {
+    for (const line of [
+      '[cite_start]Node 20 is supported [cite: 1].',
+      'The limit is 30 seconds [cite: 2, 3].',
+      'The shape is a red circle[cite: 1].',
+      'Node 20 is supported.[cite_end]',
+    ]) {
+      assertFlags('chat-citation', 'README.md', line);
+      assertFlags('chat-citation', 'notes.txt', line);
+      assertFlags('chat-citation', 'src/a.py', '# ' + line);
+      assertFlags('chat-citation', 'src/a.js', 'run(); // ' + line);
+      assertClean('chat-citation', 'README.md', '`' + line + '`');
+      assertClean('chat-citation', 'test/a.py', '# ' + line);
+    }
+    assertClean('chat-citation', 'src/a.py', 'x = data[cite: 4]');
+    assertClean('chat-citation', 'src/a.js', "const marker = '[cite_start]';");
+    for (const line of ['[cite: appendix]', '[cite]', '[cite: ]', '[citation needed]', '[1]', '[@cite:smith2020]', '\\cite{key}']) {
+      assertClean('chat-citation', 'README.md', line);
+      assertClean('chat-citation', 'src/a.py', '# ' + line);
+    }
+  });
 });
 
 describe('sandbox-path', () => {
@@ -1892,6 +1914,24 @@ describe('placeholder-test', () => {
     assertClean('placeholder-test', 'test/cart.test.js', '/* expect(true).toBe(true); */');
   });
 
+  test('flags equality assertions that compare the same literal (#918)', () => {
+    assertFlags('placeholder-test', 'test/cart.test.js', 'expect(1).toBe(1);');
+    assertFlags('placeholder-test', 'test/cart.test.js', 'expect(false).toBe(false);');
+    assertFlags('placeholder-test', 'test/cart.test.js', 'expect(false).toBeFalsy();');
+    assertFlags('placeholder-test', 'test/cart.test.js', 'assert.strictEqual(true, true);');
+    assertFlags('placeholder-test', 'src/CartTest.java', 'assertEquals(true, true);');
+    assertFlags('placeholder-test', 'tests/cart.rs', 'assert_eq!(1, 1);');
+    assertClean('placeholder-test', 'test/cart.test.js', 'expect(count).toBe(1);');
+    assertClean('placeholder-test', 'test/cart.test.js', 'expect(1).toBe(2);');
+    assertClean('placeholder-test', 'test/cart.test.js', "expect('a').toBe('b');");
+    // These always fail, or the second value is only a message.
+    for (const line of ['assert(false, false);', 'assert(0, 0);', 'expect(0).toBeTruthy(0);', 'expect(1).not.toBe(1);']) {
+      assertClean('placeholder-test', 'test/cart.test.js', line);
+    }
+    assertClean('placeholder-test', 'src/CartTest.java', 'assertEquals(1, cart.size());');
+    assertClean('placeholder-test', 'tests/cart.rs', 'assert_eq!(add(1, 1), 2);');
+  });
+
   test('flags assertTrue(true) and similar in Java, Kotlin, C#, Go, Rust and Swift tests (#399)', () => {
     assertFlags('placeholder-test', 'src/CartTest.java', 'assertTrue(true);');
     assertFlags('placeholder-test', 'src/CartTest.kt', 'assertTrue(true)');
@@ -2973,4 +3013,31 @@ test('disclaimer-comment leaves a note about what production shows alone (#970)'
   assertClean('disclaimer-comment', 'a.js', '// In production, you will see this error when the key is missing');
   assertClean('disclaimer-comment', 'a.js', "// In production you'll get a shorter message");
   assertFlags('disclaimer-comment', 'a.js', '// In production, you will want a rate limit');
+});
+
+describe('Gemini bracket citations (#895)', () => {
+  test('a Markdown or text line is read whole, glued or not', () => {
+    for (const line of [
+      '[cite_start]Node 20 is supported [cite: 1].',
+      'The limit is 30 seconds [cite: 2, 3].',
+      'The shape is a red circle[cite: 1].',
+      'The quote ends here [cite_end]',
+    ]) {
+      assertFlags('chat-citation', 'a.md', line);
+      assertFlags('chat-citation', 'notes.txt', line);
+    }
+  });
+
+  test('a code file is read in its comments only, so a slice stays quiet', () => {
+    assertFlags('chat-citation', 'a.py', '# Retries three times [cite: 4]');
+    assertFlags('chat-citation', 'a.js', '// Answer copied [cite: 1]');
+    assertClean('chat-citation', 'a.py', 'value = data[cite: 4]');
+    assertClean('chat-citation', 'a.js', 'const first = rows[cite: 2];');
+    assertClean('chat-citation', 'a.rb', 'row = data[cite: 1]');
+  });
+
+  test('an inline example stays quiet, and prose around it still counts', () => {
+    assertClean('chat-citation', 'README.md', 'Strip `[cite: 1]` markers.');
+    assertFlags('chat-citation', 'README.md', 'Strip `[cite: 1]` markers. Done [cite: 2]');
+  });
 });

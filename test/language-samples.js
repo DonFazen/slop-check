@@ -45,6 +45,7 @@ export const SAMPLES = [
   { ...slash('bicep'), lines: ["var s = '''", `// ${TODO}`, 'it\'s "here \\', "'''", "var u = 'https://x.test/*'"] },
   { ...block('css', 'scss', 'less'), lines: ['a::after { content: "/*"; }', "/* don't stop */", 'b { background: url("data:image/png;base64,//8="); }'] },
   { ...page('html', 'htm', 'vue', 'svelte', 'astro'), lines: ["<p>it's a \" quote</p>", '<script src="/a.js"></script>', '<script>', "const a = '<!-- b';", '</script>', '<style>', 'a::after { content: "/*"; }', '</style>'] },
+  { ...page('xml', 'csproj', 'props', 'targets', 'xaml', 'svg'), lines: ['<![CDATA[', `<!-- ${TODO} -->`, ']]>', `<title>${TODO}</title>`, '<?note <!-- TODO: implement --> ?>'] },
   {
     extensions: ['erb'],
     comment: '<%# TODO: implement %>',

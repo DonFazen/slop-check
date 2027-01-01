@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatAnnotations, formatText, formatJson, formatGitlab, formatJunit, formatMarkdown, formatSarif, jsonFields } from '../src/report.js';
 import { attachLineText } from '../src/check.js';
+import { RULES } from '../src/rules.js';
 
 const RESULT = {
   base: 'origin/main',
@@ -564,6 +565,45 @@ test('linked Markdown escapes file names so they cannot add links or HTML (#392)
   assert.ok(!md.includes('<img'));
   assert.ok(!md.includes('](https://evil.test)'));
   assert.ok(md.includes('a&#93;(https://evil.test) &lt;img src=x&gt;.js:1'));
+});
+
+const LINK_BASE = 'https://github.com/owner/repo/blob/abc123/';
+
+test('linked Markdown shows a rule message as written (#883)', () => {
+  // GitHub's Markdown API showed each right side as the text on the left, without a link, emoji or mention.
+  const cases = [
+    ['Use <Button> from @acme/ui, not *button*.', 'Use &lt;Button&gt; from <span>@</span>acme/ui, not \\*button\\*.'],
+    ['See #12, GH-12 and a/b#12', 'See <span>#</span>12, <span>GH-</span>12 and a/b<span>#</span>12'],
+    ['&#64;bob', '&amp;<span>#</span>64;bob'],
+    ['https://a.test www.a.test me@a.test', 'https<span>:</span>//a.test <span>www.</span>a.test me<span>@</span>a.test'],
+    ['[a](b) ![c](d) `e`', '&#91;a&#93;(b) !&#91;c&#93;(d) &#96;e&#96;'],
+    [':smile: $x$', '<span>:</span>smile: <span>$</span>x<span>$</span>'],
+  ];
+  for (const [message, shown] of cases) {
+    const findings = [
+      { rule: 'ui-kit', weight: 3, message, file: 'a.js', line: 2 },
+      { rule: 'ui-kit', weight: 3, message, file: 'b.js', line: 1, level: 'warn' },
+      { rule: 'ui-kit', weight: 3, message, commit: 'abc1234' },
+      { rule: 'ui-kit', weight: 3, message, heading: 'pull request title' },
+    ];
+    const lines = formatMarkdown({ ...RESULT, findings }, { linkBase: LINK_BASE }).split('\n');
+    assert.deepEqual(lines.filter((line) => line.startsWith('- ')), [
+      `- [a.js:2](${LINK_BASE}a.js#L2) ui-kit: ${shown}`,
+      `- [b.js:1](${LINK_BASE}b.js#L1) ui-kit: [warn] ${shown}`,
+      `- commit abc1234: ui-kit: ${shown}`,
+      `- pull request title: ui-kit: ${shown}`,
+    ]);
+    // Inside a code block nothing is read as markup, so nothing is escaped.
+    assert.ok(formatMarkdown({ ...RESULT, findings }).includes(`  ${message}\n`));
+  }
+});
+
+test('linked Markdown leaves every built-in message as it is (#883)', () => {
+  const findings = RULES.map(({ id, weight, message }, index) => ({ rule: id, weight, message, file: 'a.js', line: index + 1 }));
+  const md = formatMarkdown({ ...RESULT, findings }, { linkBase: LINK_BASE });
+  for (const { rule, message, line } of findings) {
+    assert.ok(md.includes(`- [a.js:${line}](${LINK_BASE}a.js#L${line}) ${rule}: ${message}\n`), rule);
+  }
 });
 
 test('linked Markdown stays under the byte limit and keeps high findings first (#392)', () => {

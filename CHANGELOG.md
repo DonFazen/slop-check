@@ -19,6 +19,16 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - A `slop-check-pre-push` hook checks the pushed range, including its commit messages, instead of the staging area.
   If pre-commit supplies no refs, it checks all tracked files
   ([#1077](https://github.com/tisankanj/slop-check/pull/1077), [@GodBoii](https://github.com/GodBoii)).
+- New config key `languages` maps a file extension to a supported language, for example `.inc` to PHP
+  ([#1084](https://github.com/tisankanj/slop-check/pull/1084), [@4onv](https://github.com/4onv)).
+- XML (`.xml`), MSBuild (`.csproj`, `.props`, `.targets`), XAML and SVG files are checked. Only their comments are read,
+  so text, attributes and CDATA raise no finding ([#1087](https://github.com/tisankanj/slop-check/pull/1087), [@senarais](https://github.com/senarais)).
+- New Action input `commits`: with `false`, commit messages are not checked. Files and `pull-request-text` are checked
+  as before ([#1081](https://github.com/tisankanj/slop-check/pull/1081), [@GodBoii](https://github.com/GodBoii)).
+- `chat-citation` flags the Gemini markers `[cite_start]`, `[cite_end]` and `[cite: 2, 3]` in text and in code comments,
+  so a score can go up
+  ([#1082](https://github.com/tisankanj/slop-check/pull/1082), [@handcraftedbygod](https://github.com/handcraftedbygod),
+  [#1086](https://github.com/tisankanj/slop-check/pull/1086), [@cxi09l](https://github.com/cxi09l)).
 
 ### Fixed
 
@@ -34,6 +44,13 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   ([#1075](https://github.com/tisankanj/slop-check/pull/1075), [@Jeanclaudech98](https://github.com/Jeanclaudech98)).
 - A test keeps the notes about the baseline, markers and skipped files in shortened `--stats` Markdown reports
   ([#1070](https://github.com/tisankanj/slop-check/pull/1070), [@Murtuza-Chawala](https://github.com/Murtuza-Chawala)).
+- `placeholder-test` flags an equality assertion with the same literal on both sides, such as `expect(1).toBe(1)` and
+  `assert_eq!(1, 1)`, so a score can go up ([#1085](https://github.com/tisankanj/slop-check/pull/1085), [@shiwng](https://github.com/shiwng)).
+- A `/*` or a single backtick on its own line of JSX text no longer hides the comments below it, so a score can go up
+  ([#1083](https://github.com/tisankanj/slop-check/pull/1083), [@jay23606](https://github.com/jay23606)).
+- The Action comment and job summary show the message of a custom rule as it is written, so `<Button>` no longer
+  disappears and `@name` notifies nobody. The `Checked:` line no longer notifies anyone either
+  ([#1080](https://github.com/tisankanj/slop-check/pull/1080), [@DonFazen](https://github.com/DonFazen)).
 
 ## [1.12.0] - 2026-12-31
 
