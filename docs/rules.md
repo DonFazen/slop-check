@@ -367,6 +367,10 @@ Catches a test whose body cannot fail:
   `expect(true).toBeTruthy()`, `expect(true).to.be.true`,
   `expect(true).to.equal(true)`, `assert(true)`, `assert.ok(true)` and
   `assert.isTrue(true)`;
+- an equality assertion whose two sides are the same literal (`true`, `false` or a
+  number): `expect(1).toBe(1)`, `expect(false).toBe(false)`,
+  `expect(false).toBeFalsy()`, `assert.strictEqual(true, true)`,
+  `assertEquals(true, true)` and `assert_eq!(1, 1)`;
 - an empty test body: `it('removes an item', () => {})`,
   `test('adds', async () => {})`, or an empty callback that takes a parameter,
   such as `it('saves', async ({ page }) => {})` or `test('saves', t => {})`. A
