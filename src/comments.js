@@ -3,6 +3,24 @@
 // so "https://x.io" and color: "#fff" are not comments.
 
 const MARKERS = { slash: '//', hash: '#', dash: '--' };
+
+const CONFIG_EXTENSIONS = new Set(['env', 'properties', 'ini', 'cfg', 'conf']);
+const SEMICOLON_EXTENSIONS = new Set(['ini', 'cfg']);
+
+function readConfigComment(text, extension) {
+  let index = text.indexOf('#');
+  if (SEMICOLON_EXTENSIONS.has(extension)) {
+    const semicolon = text.indexOf(';');
+    if (semicolon !== -1 && (index === -1 || semicolon < index)) {
+      index = semicolon;
+    }
+  }
+  if (index === -1) {
+    return null;
+  }
+  return text.slice(index + 1).replace(/^[#;]+/, '').trim();
+}
+
 // A marker right after one of these closes code, so it starts a comment even without a space
 // (`load();// note`). A `:` is left out so that `http://` stays a URL.
 const CODE_END = /[;)\]{},]/;
@@ -1631,6 +1649,12 @@ export function getComment(text, style, extension = '', state = null, info = {})
   }
   if (extension === 'hs' && style === 'dash') {
     return readHaskellComment(trimmed, state, info);
+  }
+
+  // Settings files hold one unquoted value per line, so a `#` or `;` starts a comment wherever it
+  // appears and an apostrophe in a value hides nothing after it (#967).
+  if (CONFIG_EXTENSIONS.has(extension)) {
+    return readConfigComment(trimmed, extension);
   }
 
   const marker = MARKERS[style];
