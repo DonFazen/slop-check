@@ -26,6 +26,13 @@
         }
       ]
     },
+    "languages": {
+      "description": "Map a file extension such as .inc to a supported extension such as php.",
+      "type": "object",
+      "propertyNames": { "pattern": "^\\.[a-zA-Z0-9_+-]+$" },
+      "additionalProperties": { "type": "string", "pattern": "^[a-zA-Z0-9_+-]+$" },
+      "examples": [{ ".inc": "php", ".module": "php" }]
+    },
     "rules": {
       "$ref": "#/$defs/rules",
       "description": "Enable or disable individual rules."

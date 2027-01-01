@@ -355,7 +355,7 @@ also why AI credit lines in commits are off by default: many teams require them.
 
 ## Config
 
-Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `maxFindings`, `maxWarnings`, `failOn` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning.
+Optional `.slopcheckrc.json` in the repo root. Command line flags win over it. A broken config (bad JSON, a non-object, an invalid `base`, `baseline`, `maxScore`, `maxFindings`, `maxWarnings`, `failOn`, `languages` or `customRules`, or a missing, invalid, out-of-repo or looping `extends` file) is a usage error: slop-check exits `2` instead of running with defaults. Unknown keys, unknown rule names, and a wrong type for `rules`, `ignore` or `overrides` only give a warning.
 
 With `--strict-config`, or `strict-config: true` in the Action, any config warning exits `2` too. Needs v1.12.0 or later.
 
@@ -389,6 +389,17 @@ needs v1.12.0 or later.
 
 `maxWarnings` fails the run when rules set to `"warn"` produce more findings than this number, whatever
 the score, like `--max-warnings`. The Action reads it from the config too. It needs v1.13.0 or later.
+
+`languages` adds file extensions. For example, to check `cart.inc` and `cart.module` as PHP,
+put this in `.slopcheckrc.json`.
+
+```json
+{ "languages": { ".inc": "php", ".module": "php" } }
+```
+
+Use a leading dot for the file extension and a supported extension without a dot for its
+value. Matching ignores case. An unknown language exits `2`. Run `slop-check --print-config cart.inc`
+to see which rules apply. Paths in `ignore`, `overrides` and reports keep the original extension.
 
 Each rule in `rules` or `overrides` accepts `"on"`, `"off"` or `"warn"`. Setting a rule to
 `"warn"` keeps it running and reports its findings (marked `[warn]` in text, `"level": "warn"` in
@@ -459,7 +470,7 @@ A leading `!` works here too.
 To share settings between config files in a repository, add `"extends": "./base.json"` or a list such as
 `"extends": ["./base.json", "./strict.json"]` (needs v1.10.0 or later). Paths are read relative to the config file and must
 stay inside the repository. Later base files win over earlier ones, and the local file wins key by key. `rules` merge
-rule by rule, and `ignore` and `overrides` lists are joined. Warnings name the file they come from. A missing or
+rule by rule, `languages` merge extension by extension, and `ignore` and `overrides` lists are joined. Warnings name the file they come from. A missing or
 broken base file, a path outside the repository, a loop, or more than 100 base files exits `2`.
 
 To use other settings for one run, name another file: `slop-check --all --config ci/strict.json`. The path is

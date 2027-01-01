@@ -5,11 +5,12 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createContext, Script } from 'node:vm';
 import { isBaselinePath } from './baseline.js';
 import { findRepoRoot, SlopCheckError } from './git.js';
+import { getLanguage } from './languages.js';
 import { codeWithoutComments, RULES } from './rules.js';
 
 export const CONFIG_FILE = '.slopcheckrc.json';
 
-export const KNOWN_KEYS = ['extends', 'rules', 'customRules', 'ignore', 'overrides', 'maxScore', 'maxFindings', 'maxWarnings', 'failOn', 'baseline', 'base'];
+export const KNOWN_KEYS = ['extends', 'languages', 'rules', 'customRules', 'ignore', 'overrides', 'maxScore', 'maxFindings', 'maxWarnings', 'failOn', 'baseline', 'base'];
 // Allowed so a config can point at schema/slopcheckrc.schema.json for editor completion.
 export const ALLOWED_KEYS = ['$schema'];
 const OVERRIDE_KEYS = ['files', 'rules'];
@@ -506,6 +507,25 @@ function readCustomRules(rawCustomRules, builtInIds, warnings, errors, name) {
   return customRules;
 }
 
+function readLanguages(raw, errors, name) {
+  if (raw === undefined) return {};
+  if (!isPlainObject(raw)) {
+    errors.push(`"languages" in ${name} must map file extensions to known extensions, such as { ".inc": "php" }`);
+    return {};
+  }
+  const languages = {};
+  for (const [key, target] of Object.entries(raw)) {
+    if (!/^\.[a-z0-9_+-]+$/i.test(key)) {
+      errors.push(`"${key}" in "languages" in ${name} must be a file extension such as ".inc"`);
+    } else if (typeof target !== 'string' || !/^[a-z0-9_+-]+$/i.test(target) || !getLanguage(`file.${target}`)) {
+      errors.push(`"${key}" in "languages" in ${name} must name a known extension such as "php"`);
+    } else {
+      languages[key.toLowerCase()] = target.toLowerCase();
+    }
+  }
+  return languages;
+}
+
 function readOverrides(rawOverrides, knownIds, warnings, name, deferUnknown = false) {
   if (rawOverrides === undefined) {
     return [];
@@ -611,6 +631,9 @@ function mergeConfigs(configs) {
     }
     const overrides = part.overrides.filter((override) => Object.keys(override.rules).length > 0);
     merged.rules = { ...merged.rules, ...part.rules };
+    if (part.languages) {
+      merged.languages = { ...merged.languages, ...part.languages };
+    }
     merged.ignore = merged.ignore.concat(part.ignore);
     merged.overrides = merged.overrides.concat(overrides);
     if (part.maxScore !== null) {
@@ -806,6 +829,10 @@ function readConfigFile(path, name) {
     }
   }
 
+  const languages = readLanguages(raw.languages, config.errors, name);
+  if (Object.keys(languages).length > 0) {
+    config.languages = languages;
+  }
   const builtInIds = RULES.map((rule) => rule.id);
   const customRules = readCustomRules(raw.customRules, builtInIds, config.warnings, config.errors, name);
   if (customRules.length > 0) {

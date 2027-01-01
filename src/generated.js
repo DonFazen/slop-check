@@ -87,10 +87,10 @@ export function hasGoGeneratedHeader(lines) {
 
 // `lines` starts at the top of the file. A Markdown heading starts with `#` too, and prose has no
 // generated-code marker.
-export function isGeneratedFile(path, lines) {
-  const style = getLanguage(path)?.style;
+export function isGeneratedFile(path, lines, languages) {
+  const style = getLanguage(path, '', languages)?.style;
   if (style === 'text') {
     return false;
   }
-  return getExtension(path) === 'go' ? hasGoGeneratedHeader(lines) : hasGeneratedHeader(lines, style);
+  return getExtension(path, languages) === 'go' ? hasGoGeneratedHeader(lines) : hasGeneratedHeader(lines, style);
 }

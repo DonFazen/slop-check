@@ -2,6 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getLanguage, getRuleExtension, isExtensionlessPath, isTestFile, isExampleFile, shebangExtension } from '../src/languages.js';
 
+test('mapped extensions select the language and rules for this run only', () => {
+  const languages = { '.inc': 'php', '.widget': 'pyi' };
+  assert.deepEqual(getLanguage('lib/cart.INC', '', languages), { style: 'slash' });
+  assert.equal(getRuleExtension('lib/cart.inc', '', languages), 'php');
+  assert.equal(getRuleExtension('lib/order.widget', '', languages), 'py');
+  assert.equal(isTestFile('lib/test_order.widget', { '.widget': 'py' }), true);
+  assert.equal(getRuleExtension('bin/start', '#!/bin/sh', languages), 'sh');
+  assert.equal(getLanguage('lib/cart.inc'), null);
+  assert.equal(getLanguage('lib/cart.inc.bak', '', languages), null);
+});
+
 test('getLanguage knows slash-comment languages', () => {
   for (const path of ['a.ts', 'src/a.go', 'lib/a.dart', 'A.Java', 'widget.cxx', 'widget.hh', 'widget.hxx', 'a.ipp', 'a.tpp', 'a.inl', 'a.cppm', 'a.ixx', 'a.c++', 'a.h++', 'a.ino', 'script.csx', 'build.gradle', 'view.phtml', 'main.zig', 'Cart.sol', 'src/Program.fs', 'src/Library.fsx', 'src/Signature.fsi', 'shaders/a.glsl', 'shaders/a.hlsl', 'api/a.proto', 'prisma/schema.prisma', 'infra/main.bicep']) {
     assert.deepEqual(getLanguage(path), { style: 'slash' }, path);
