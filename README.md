@@ -261,7 +261,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `missing-npm-script` | medium | `npm run migrate:all` in a Markdown line when no `package.json` in the folder, above or below it declares that script <!-- slop-check-ignore missing-npm-script --> |
 | `sandbox-path` | medium | `sandbox:` and `computer:` links outside inline code, plus quoted paths such as `'/mnt/data/report.csv'` and `'/mnt/user-data/outputs/...'` outside Markdown fences <!-- slop-check-ignore sandbox-path --> |
 | `home-path` | medium | `'/home/jane/projects/shop/data.csv'`, `'/Users/jane/shop'`, `'C:\\Users\\jane\\shop'`, `file:///Users/jane/shop` |
-| `disclaimer-comment` | medium | `// In a real application you would ...`, `// This is a placeholder` outside tests |
+| `disclaimer-comment` | medium | `// In a real application you would ...`, `// This is a placeholder` and `// Simulate API call` outside tests |
 | `placeholder-value` | medium | `'your-api-key-here'`, `YOUR_API_KEY`, `REPLACE_ME`, unquoted YAML placeholders, and Markdown template blanks |
 | `secret-fallback` | medium | `process.env.JWT_SECRET \|\| 'secret'`, `os.environ.get('SECRET_KEY', 'x')`, `ENV.fetch('API_TOKEN', 'x')`, `${POSTGRES_PASSWORD:-postgres}` in JS, TS, Vue, Svelte, Python, Ruby, shell, YAML and Dockerfiles |
 | `restating-comment` | low | `// get user by id` above `getUserById(id)` |

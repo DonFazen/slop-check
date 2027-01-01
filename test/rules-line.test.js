@@ -1336,6 +1336,29 @@ describe('disclaimer-comment', () => {
     assertClean('disclaimer-comment', 'a.js', '// todo list: null means this is a mock tag');
     assertClean('disclaimer-comment', 'a.test.js', '// Note: this is a mock implementation');
   });
+  test('flags comments that announce a fake call or answer (#901)', () => {
+    const nouns = ['API call', 'API request', 'API response', 'network delay', 'network latency', 'database call'];
+    for (const verb of ['Simulate', 'Simulating', 'Mock', 'Fake']) {
+      for (const noun of nouns) {
+        assertFlags('disclaimer-comment', 'a.js', `// ${verb} ${noun}`);
+      }
+    }
+    assertFlags('disclaimer-comment', 'a.js', '// Simulate an API call');
+    assertFlags('disclaimer-comment', 'a.py', '# simulate a network delay');
+    assertFlags('disclaimer-comment', 'a.js', '// Mock data for now');
+    assertFlags('disclaimer-comment', 'a.js', '// Replace with actual API call');
+    assertFlags('disclaimer-comment', 'a.js', '/* Simulate API call */');
+    assertClean('disclaimer-comment', 'a.js', '// Simulate the server sending a notification');
+    assertClean('disclaimer-comment', 'a.js', '// Mock an undici request with a defined reply.');
+    assertClean('disclaimer-comment', 'a.js', '// The mock API is configured above');
+    assertClean('disclaimer-comment', 'a.js', '// Retries when we simulate API call failures');
+    assertClean('disclaimer-comment', 'a.js', '/** @param mock API response to validate. */');
+    assertClean('disclaimer-comment', 'a.js', '/** @returns Mock API response for use in tests. */');
+    for (const path of ['a.test.js', 'examples/a.js', 'fixtures/a.js']) {
+      assertClean('disclaimer-comment', path, '// Simulate API call');
+      assertClean('disclaimer-comment', path, '// Mock data for now');
+    }
+  });
   test('recognizes disclaimers after documentation markers', () => {
     assertFlags('disclaimer-comment', 'lib.rs', '//! This is a mock implementation.');
     assertFlags('disclaimer-comment', 'lib.rs', '/*! This is a placeholder implementation. */');
