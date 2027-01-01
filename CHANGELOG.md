@@ -29,6 +29,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   so a score can go up
   ([#1082](https://github.com/tisankanj/slop-check/pull/1082), [@handcraftedbygod](https://github.com/handcraftedbygod),
   [#1086](https://github.com/tisankanj/slop-check/pull/1086), [@cxi09l](https://github.com/cxi09l)).
+- Settings files are checked: `.env` and `.env.*`, `.properties`, `.ini`, `.cfg` and `.conf`. A placeholder such as
+  `API_KEY=YOUR_API_KEY` or a pasted `# rest of the code remains the same` is found there, so a score can go up
+  ([#1089](https://github.com/tisankanj/slop-check/pull/1089), [@cxi09l](https://github.com/cxi09l)).
 
 ### Fixed
 

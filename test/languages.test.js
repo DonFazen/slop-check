@@ -28,6 +28,15 @@ test('getLanguage knows hash-comment languages and Dockerfiles', () => {
   }
 });
 
+test('getLanguage knows settings files and dotenv names (#967)', () => {
+  for (const path of ['.env', '.env.production', '.env.local', 'app.properties', 'config/app.ini', 'app.cfg', 'app.conf', 'src/main/resources/application.properties']) {
+    assert.deepEqual(getLanguage(path), { style: 'hash' }, path);
+  }
+  assert.equal(getRuleExtension('.env.production'), 'env');
+  assert.equal(getRuleExtension('app.properties'), 'properties');
+  assert.equal(getRuleExtension('app.ini'), 'ini');
+});
+
 test('maps additional extensions to their main rule extension (#761)', () => {
   for (const path of ['a.ipp', 'a.tpp', 'a.inl', 'a.cppm', 'a.ixx', 'a.c++', 'a.h++', 'a.ino']) {
     assert.equal(getRuleExtension(path), 'cpp', path);

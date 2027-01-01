@@ -1352,6 +1352,12 @@ describe('disclaimer-comment', () => {
 
 describe('placeholder-value', () => {
   test('flags placeholder values in code', () => {
+    assertFlags('placeholder-value', '.env.production', 'API_KEY=YOUR_API_KEY');
+    assertFlags('placeholder-value', '.env', 'API_KEY=YOUR_API_KEY');
+    assertFlags('placeholder-value', 'app.properties', 'api.key=YOUR_API_KEY');
+    assertFlags('placeholder-value', 'app.ini', 'key = YOUR_API_KEY');
+    assertFlags('placeholder-value', 'app.conf', 'key = YOUR_API_KEY');
+
     assertFlags('placeholder-value', 'a.js', 'const key = "your-api-key-here";');
     assertFlags('placeholder-value', 'a.js', "token: 'YOUR_API_KEY',");
 
@@ -1500,6 +1506,43 @@ describe('placeholder-value', () => {
     assert.equal(markdown[0].message, 'Template blank left in the docs.');
     const code = checkFile({ path: 'a.js', lines: [{ number: 1, text: "const key = 'YOUR_API_KEY';" }] }, new Set(['placeholder-value']));
     assert.equal(code[0].message, 'Placeholder value left in real code.');
+  });
+
+  test('leaves example settings files alone (#967)', () => {
+    assertClean('placeholder-value', '.env.example', 'API_KEY=YOUR_API_KEY');
+    assertClean('placeholder-value', 'config.sample.ini', 'key = YOUR_API_KEY');
+    assertClean('placeholder-value', '.env.template', 'API_KEY=YOUR_API_KEY');
+    assertClean('placeholder-value', '.env.dist', 'API_KEY=YOUR_API_KEY');
+    assertFlags('placeholder-value', 'env.dist.ini', 'API_KEY=YOUR_API_KEY');
+  });
+
+  test('reads no comment inside a settings value (#967)', () => {
+    for (const path of ['.env', 'app.properties', 'app.ini', 'app.cfg', 'app.conf']) {
+      assertClean('placeholder-code', path, 'url=https://x.io/#TODO: implement');
+      assertClean('placeholder-code', path, 'password=a;TODO: implement');
+      assertClean('placeholder-code', path, `title="it's # ... existing code ..."`);
+      assertFlags('placeholder-code', path, `title="it's" # TODO: implement`);
+      assertFlags('placeholder-code', path, '## TODO: implement');
+    }
+    assertClean('placeholder-code', '.env', 'a=b ; TODO: implement');
+  });
+
+  test('leaves group headings and emoji in settings files alone (#967)', () => {
+    const lines = ['# Google Sheets', 'GOOGLE_SHEET_ID=1'].map((text, index) => ({ number: index + 1, text }));
+    assert.deepEqual(checkFile({ path: '.env', lines }, new Set(['restating-comment'])), []);
+    assertClean('emoji-in-code', '.env', '# \u26a0\ufe0f Keep this in step with the server');
+  });
+
+  test('reads ignore markers after a semicolon in an ini file (#967)', () => {
+    for (const marker of ['; slop-check-ignore-next-line', ';slop-check-ignore-file', ';; slop-check-ignore-start placeholder-value']) {
+      const lines = [marker, 'key = YOUR_API_KEY'].map((text, index) => ({ number: index + 1, text }));
+      assert.deepEqual(checkFile({ path: 'app.ini', lines }, new Set(['placeholder-value'])), [], marker);
+    }
+  });
+
+  test('reads a comment after an apostrophe in a settings value (#967)', () => {
+    assertFlags('placeholder-code', 'app.properties', "name=O'Brien # TODO: implement");
+    assertClean('placeholder-code', 'app.properties', "name=O'Brien");
   });
 });
 

@@ -2,6 +2,8 @@
 
 export const XML_EXTENSIONS = ['xml', 'csproj', 'props', 'targets', 'xaml', 'svg'];
 
+export const SETTINGS_EXTENSIONS = ['env', 'properties', 'ini', 'cfg', 'conf'];
+
 export const STYLE_BY_EXTENSION = {
   slash: [
     'js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'java', 'kt', 'kts', 'scala',
@@ -18,6 +20,7 @@ export const STYLE_BY_EXTENSION = {
     'pl', 'pm', 'ex', 'exs', 'jl', 'dockerfile', 'containerfile', 'mk',
     'nim', 'cr', 'gd', 'fish',
     'graphql', 'gql', 'hcl', 'cmake', 'star',
+    ...SETTINGS_EXTENSIONS,
   ],
   dash: ['sql', 'lua', 'hs'],
   text: ['md', 'mdx', 'txt'],
@@ -120,6 +123,10 @@ export function getRuleExtension(path, firstLine = '', languages) {
   if (extension === 'phtml') {
     return 'php';
   }
+  // `.env.production` has the extension `production`, so dotenv files are matched by name.
+  if (name === '.env' || name.startsWith('.env.')) {
+    return 'env';
+  }
   return extension || shebangExtension(firstLine);
 }
 
@@ -209,6 +216,10 @@ export function isExampleFile(path) {
   const parts = baseName(path).toLowerCase().split('.');
   const suffixParts = parts.slice(1);
   if (suffixParts.includes('example') || suffixParts.includes('sample')) {
+    return true;
+  }
+  // `.env.dist` and `.env.template` are committed to be copied, like `.env.example`.
+  if (parts[1] === 'env' && parts[0] === '' && (suffixParts.includes('dist') || suffixParts.includes('template'))) {
     return true;
   }
   // Runnable samples live in a folder as often as in a named file: `examples/basic/index.js`,
