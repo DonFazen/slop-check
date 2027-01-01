@@ -7,11 +7,6 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
-- Map extra extensions to a supported language with `languages` in the config, for example `.inc` to PHP
-  ([#1084](https://github.com/tisankanj/slop-check/pull/1084), [@4onv](https://github.com/4onv)).
-- Check XML, MSBuild, XAML and SVG comments without treating their text, attributes or CDATA as code
-  ([#1087](https://github.com/tisankanj/slop-check/pull/1087), [@senarais](https://github.com/senarais)).
-
 - `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings`, `maxWarnings`
   and `failOn`, with the meaning and the validation of the command line options, so a script no longer has to start
   the command for them
@@ -24,20 +19,19 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - A `slop-check-pre-push` hook checks the pushed range, including its commit messages, instead of the staging area.
   If pre-commit supplies no refs, it checks all tracked files
   ([#1077](https://github.com/tisankanj/slop-check/pull/1077), [@GodBoii](https://github.com/GodBoii)).
-- New Action input `commits`: with `false`, commit messages are skipped while file checks and
-  `pull-request-text` stay unchanged
-  ([#1081](https://github.com/tisankanj/slop-check/pull/1081), [@GodBoii](https://github.com/GodBoii)).
-- `chat-citation` also catches Gemini markers such as `[cite_start]` and `[cite: 2, 3]`, and in a code file reads
-  them in comments only, so a slice such as `data[cite: 4]` stays quiet
-  ([#1086](https://github.com/tisankanj/slop-check/pull/1086), [@cxi09l](https://github.com/cxi09l)).
+- New config key `languages` maps a file extension to a supported language, for example `.inc` to PHP
+  ([#1084](https://github.com/tisankanj/slop-check/pull/1084), [@4onv](https://github.com/4onv)).
+- XML (`.xml`), MSBuild (`.csproj`, `.props`, `.targets`), XAML and SVG files are checked. Only their comments are read,
+  so text, attributes and CDATA raise no finding ([#1087](https://github.com/tisankanj/slop-check/pull/1087), [@senarais](https://github.com/senarais)).
+- New Action input `commits`: with `false`, commit messages are not checked. Files and `pull-request-text` are checked
+  as before ([#1081](https://github.com/tisankanj/slop-check/pull/1081), [@GodBoii](https://github.com/GodBoii)).
+- `chat-citation` flags the Gemini markers `[cite_start]`, `[cite_end]` and `[cite: 2, 3]` in text and in code comments,
+  so a score can go up
+  ([#1082](https://github.com/tisankanj/slop-check/pull/1082), [@handcraftedbygod](https://github.com/handcraftedbygod),
+  [#1086](https://github.com/tisankanj/slop-check/pull/1086), [@cxi09l](https://github.com/cxi09l)).
 
 ### Fixed
 
-- `chat-citation` also flags the Gemini markers `[cite_start]`, `[cite_end]` and `[cite: 2, 3]` in text files and code
-  comments, so a score can go up ([#1082](https://github.com/tisankanj/slop-check/pull/1082), [@handcraftedbygod](https://github.com/handcraftedbygod)).
-- `placeholder-test` flags equality assertions that compare the same literal, such as `expect(1).toBe(1)`,
-  `assert.strictEqual(true, true)`, `assertEquals(true, true)` and `assert_eq!(1, 1)`
-  ([#918](https://github.com/tisankanj/slop-check/issues/918)).
 - `debug-leftover` no longer flags `console.log` examples inside strings or comments
   ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
 - `.js` files read JSX text the way `.jsx` and `.tsx` files do, so an apostrophe or a backtick in text no longer
@@ -48,13 +42,14 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `--update-baseline` with `--path` or `--ignore` keeps the entries of the files it did not select, so one team can
   refresh its folder in a shared baseline. With a baseline from before v1.12.0 such a run exits `2`
   ([#1075](https://github.com/tisankanj/slop-check/pull/1075), [@Jeanclaudech98](https://github.com/Jeanclaudech98)).
-- A plain line of JSX text with no tag, such as `src/*` or a single backtick, no longer opens a comment or a string
-  that hides the comments below it, when it sits inside an element that spans several lines (#882)
-  ([#1083](https://github.com/tisankanj/slop-check/pull/1083), [@jay23606](https://github.com/jay23606)).
 - A test keeps the notes about the baseline, markers and skipped files in shortened `--stats` Markdown reports
   ([#1070](https://github.com/tisankanj/slop-check/pull/1070), [@Murtuza-Chawala](https://github.com/Murtuza-Chawala)).
+- `placeholder-test` flags an equality assertion with the same literal on both sides, such as `expect(1).toBe(1)` and
+  `assert_eq!(1, 1)`, so a score can go up ([#1085](https://github.com/tisankanj/slop-check/pull/1085), [@shiwng](https://github.com/shiwng)).
+- A `/*` or a single backtick on its own line of JSX text no longer hides the comments below it, so a score can go up
+  ([#1083](https://github.com/tisankanj/slop-check/pull/1083), [@jay23606](https://github.com/jay23606)).
 - The Action comment and job summary show the message of a custom rule as it is written, so `<Button>` no longer
-  disappears and `@name` no longer notifies anyone. The same goes for `@` in the `Checked:` line
+  disappears and `@name` notifies nobody. The `Checked:` line no longer notifies anyone either
   ([#1080](https://github.com/tisankanj/slop-check/pull/1080), [@DonFazen](https://github.com/DonFazen)).
 
 ## [1.12.0] - 2026-12-31

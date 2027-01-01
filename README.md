@@ -392,7 +392,7 @@ needs v1.12.0 or later.
 the score, like `--max-warnings`. The Action reads it from the config too. It needs v1.13.0 or later.
 
 `languages` adds file extensions. For example, to check `cart.inc` and `cart.module` as PHP,
-put this in `.slopcheckrc.json`.
+put this in `.slopcheckrc.json`. It needs v1.13.0 or later.
 
 ```json
 { "languages": { ".inc": "php", ".module": "php" } }
