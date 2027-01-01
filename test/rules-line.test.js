@@ -2783,7 +2783,13 @@ describe('model-control-tag', () => {
       '<antArtifact>',
       '</antArtifact>',
       '</function_calls>',
+      '</think>',
+      '</invoke>',
+      '  </parameter>  ',
       '<|im_start|>',
+      '<|im_start|>system',
+      '<|im_start|>user',
+      '<|im_start|>assistant',
       '<|im_end|>',
       '<|endoftext|>',
       '<|eot_id|>',
@@ -2841,6 +2847,56 @@ describe('model-control-tag', () => {
     assert.deepEqual(findings('prompts/review.txt', ['</thinking>'], undefined, false), []);
     assert.deepEqual(findings('prompts/review.txt', ['<|im_end|>'], undefined, false), [1]);
     assert.deepEqual(findings('src/a.py', ['<|im_end|>'], undefined, false), [1]);
+  });
+
+  test('flags </think>, </invoke> and </parameter> only when nothing in the file opened them', () => {
+    const fence = '\x60\x60\x60';
+    const call = ['<invoke name="search">', '<parameter name="city">', 'Oslo', '</parameter>', '</invoke>'];
+    for (const path of ['prompts/tools.md', 'prompts/tools.txt', 'src/a.py', 'src/a.jsx']) {
+      assert.deepEqual(findings(path, call), [], path);
+      // A tool call that wrote the whole file leaves its closing tags at the end.
+      assert.deepEqual(findings(path, [...call, 'total = 1', '</parameter>', '</invoke>']), [7, 8], path);
+      assert.deepEqual(findings(path, ['</parameter>', '<parameter name="city">']), [1], path);
+      // The diff adds only the closing tag, and the file has the opening one.
+      assert.deepEqual(findings(path, call, [4]), [], path);
+      // With --stdin the rest of the file is unknown.
+      assert.deepEqual(findings(path, ['</parameter>', '</invoke>'], undefined, false), [], path);
+    }
+    assert.deepEqual(findings('src/a.jsx', ['<parameter', '  name="city"', '>', 'Oslo', '</parameter>']), []);
+    assert.deepEqual(findings('notes.md', ['<parameter name="city">Oslo</parameter>', '</parameter>']), [2]);
+    assert.deepEqual(findings('notes.md', ['<parameter name="city" />', '</parameter>']), [2]);
+    assert.deepEqual(findings('notes.md', ['<parameters>', '</parameter>']), [2]);
+    assert.deepEqual(findings('src/a.ts', ['type A = Box<invoke>;', '</invoke>']), [2]);
+    assert.deepEqual(findings('notes.md', ['Close it with \x60<parameter>\x60.', '</parameter>']), [2]);
+    assert.deepEqual(findings('notes.md', [fence, '<parameter>', fence, '</parameter>']), [4]);
+
+    for (const path of ['prompts/review.md', 'prompts/review.txt']) {
+      assert.deepEqual(findings(path, ['<think>', 'step', '</think>']), [], path);
+      assert.deepEqual(findings(path, ['<think>First I read it.', 'step', '</think>'], [3]), [], path);
+      assert.deepEqual(findings(path, ['<thinking>', 'step', '</think>']), [1, 3], path);
+      assert.deepEqual(findings(path, ['</think>'], undefined, false), [], path);
+    }
+    // Reasoning in source code is a leftover, with or without its opening tag.
+    assert.deepEqual(findings('src/a.py', ['<think>', 'total = 1', '</think>']), [3]);
+    assert.deepEqual(findings('src/a.py', ['</think>'], undefined, false), [1]);
+  });
+
+  test('does not flag the new tags in strings, inline code, fences or the page text of templates', () => {
+    const fence = '\x60\x60\x60';
+    for (const tag of ['</think>', '</invoke>', '</parameter>', '<|im_start|>assistant']) {
+      assertClean('model-control-tag', 'src/b.py', `STOP = '${tag}'`);
+      assertClean('model-control-tag', 'src/b.js', `// ${tag}`);
+      assertClean('model-control-tag', 'README.md', `End with \x60${tag}\x60.`);
+      assert.deepEqual(findings('src/a.py', ['PROMPT = """', tag, '"""']), [], tag);
+      assert.deepEqual(findings('src/a.py', ['def f():', '    """', `    ${tag}`, '    """', '    return 1']), [], tag);
+      assert.deepEqual(findings('src/a.js', ['const p = \x60', tag, '\x60;']), [], tag);
+      assert.deepEqual(findings('README.md', [fence, tag, fence]), [], tag);
+      assert.deepEqual(findings('model.yaml', ['template: |', `  ${tag}`]), [], tag);
+      assert.deepEqual(findings('src/a.html', ['<div>', tag, '</div>']), [], tag);
+      assert.deepEqual(findings('src/a.vue', ['<template>', tag, '</template>']), [], tag);
+    }
+    assertClean('model-control-tag', 'README.md', '<|im_start|>assistant says hello');
+    assertClean('model-control-tag', 'README.md', '<|im_start|>robot');
   });
 });
 

@@ -176,6 +176,10 @@ test('sandbox-path runs on commit messages', () => {
 test('model-control-tag runs on commit messages', () => {
   assert.deepEqual(ruleIds('fix: keep retries capped\n\n</thinking>', DEFAULT_RULES), ['model-control-tag']);
   assert.deepEqual(ruleIds('fix: keep retries capped\n\n<|im_end|>', DEFAULT_RULES), ['model-control-tag']);
+  for (const tag of ['</think>', '</invoke>', '</parameter>', '<|im_start|>assistant']) {
+    assert.deepEqual(ruleIds(`fix: keep retries capped\n\n${tag}`, DEFAULT_RULES), ['model-control-tag']);
+  }
+  assert.deepEqual(ruleIds('docs: show the format\n\n<parameter name="city">\nOslo\n</parameter>', DEFAULT_RULES), []);
   assert.deepEqual(ruleIds('fix: strip `<|im_end|>` token', DEFAULT_RULES), []);
 });
 

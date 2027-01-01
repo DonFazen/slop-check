@@ -29,6 +29,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   so a score can go up
   ([#1082](https://github.com/tisankanj/slop-check/pull/1082), [@handcraftedbygod](https://github.com/handcraftedbygod),
   [#1086](https://github.com/tisankanj/slop-check/pull/1086), [@cxi09l](https://github.com/cxi09l)).
+- `model-control-tag` also flags `</think>`, `</invoke>`, `</parameter>` and `<|im_start|>` with a role after it, so a
+  score can go up. A closing tag stays quiet when the same file opens it.
 
 ### Fixed
 
