@@ -37,6 +37,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `--update-baseline` with `--path` or `--ignore` keeps the entries of the files it did not select, so one team can
   refresh its folder in a shared baseline. With a baseline from before v1.12.0 such a run exits `2`
   ([#1075](https://github.com/tisankanj/slop-check/pull/1075), [@Jeanclaudech98](https://github.com/Jeanclaudech98)).
+- A plain line of JSX text with no tag, such as `src/*` or a single backtick, no longer opens a comment or a string
+  that hides the comments below it, when it sits inside an element that spans several lines (#882)
+  ([#1083](https://github.com/tisankanj/slop-check/pull/1083), [@jay23606](https://github.com/jay23606)).
 - A test keeps the notes about the baseline, markers and skipped files in shortened `--stats` Markdown reports
   ([#1070](https://github.com/tisankanj/slop-check/pull/1070), [@Murtuza-Chawala](https://github.com/Murtuza-Chawala)).
 - The Action comment and job summary show the message of a custom rule as it is written, so `<Button>` no longer

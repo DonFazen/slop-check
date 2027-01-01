@@ -566,6 +566,23 @@ test('a closed child keeps its parent text', () => {
   );
 });
 
+test('JSX text on a line with no tag opens no comment or string (#882)', () => {
+  // The text line has no `<`, but its element is still open, so `src/*` and the backtick
+  // are text. The real comment after the element must still be read and flagged.
+  const defaultRules = new Set(RULES.filter((rule) => rule.defaultOn).map((rule) => rule.id));
+  const check = (path, texts) =>
+    checkFile({ path, lines: texts.map((text, index) => ({ number: index + 1, text })) }, defaultRules);
+
+  const cases = [
+    ['a.jsx', ['const a = (', '  <p>', '    Put the files in src/* first.', '  </p>', ');', '// Let me check the total']],
+    ['b.tsx', ['const b = (', '  <p>', '    Press the ` key.', '  </p>', ');', '// Let me check the total']],
+  ];
+  for (const [path, texts] of cases) {
+    const findings = check(path, texts);
+    assert.deepEqual(findings.map((finding) => finding.line), [6], path);
+  }
+});
+
 test('a block comment with a tag example hides no real comment', () => {
   // The commented `<p>` is not an open element, so the trailing comment is real
   // (codex P2 on #184).
