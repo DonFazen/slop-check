@@ -480,3 +480,38 @@ test('page text between two template tags fills a catch block (#750)', () => {
   assert.deepEqual(ids('views/a.ejs', '<% } catch (e) { %><p>Error</p><% } %>'), []);
   assert.deepEqual(ids('views/a.ejs', '<% } catch (e) { %> <% } %>'), ['empty-catch']);
 });
+
+test('reads comments in XML-family files without interpreting XML text as code (#963)', () => {
+  for (const extension of ['xml', 'csproj', 'props', 'targets', 'xaml', 'svg']) {
+    const path = `src/Project.${extension}`;
+    const source = [
+      '<Project title="YOUR_API_KEY">',
+      '  <!-- rest of the code remains the same -->',
+      '  <script>',
+      '    console.log("debug", value);',
+      '  </script>',
+      '  <![CDATA[<!-- TODO: implement -->',
+      '  <!-- TODO: implement -->',
+      '  ]]> <!-- TODO: implement -->',
+      '  <?instruction <!-- TODO: implement --> ?>',
+      '  <title>TODO: implement</title>',
+      '  <!--',
+      '    TODO: implement',
+      '  -->',
+      '</Project>',
+    ].join('\n');
+    assert.deepEqual(getLanguage(path), { style: 'html' });
+    assert.deepEqual(checkFile(makeFile(path, source), ALL_ENABLED).map((f) => `${f.line}:${f.rule}`), [
+      '2:placeholder-code', '8:placeholder-code', '12:placeholder-code',
+    ], path);
+    const full = makeFile(path, source);
+    assert.deepEqual(checkFile({ path, lines: [full.lines[6], full.lines[7]], sourceLines: full.lines }, ALL_ENABLED).map((f) => f.line), [8]);
+  }
+});
+
+test('long SVG path data stays quiet and fast (#963)', () => {
+  const start = performance.now();
+  const path = `<path d="${'M1 2 L3 4 '.repeat(20000)}" />`;
+  assert.deepEqual(checkFile(makeFile('icon.svg', `<svg>\n${path}\n</svg>`), ALL_ENABLED), []);
+  assert.ok(performance.now() - start < 1500);
+});

@@ -1,7 +1,7 @@
 // Runs the enabled rules over one file's added lines.
 
 import { BLOCK_LINE_STAR, PHP_EXTENSIONS, consumeHeredocLine, findHtmlCommentEnd, getBlockCommentSyntax, getComment, readBladeComments, readBlockLine, readHtmlComments, readSlashComments, readTestCode, scanSlashBlock, trackAfterBlock, tracksMultilineStrings } from './comments.js';
-import { getExtension, getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
+import { XML_EXTENSIONS, getExtension, getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
 import { buildMarkdownNpmContext } from './npm-scripts.js';
 import { RULES, isMarkdownFile, needsLogColumns, withoutJsxTextLines } from './rules.js';
 import { readStringBlocks } from './string-blocks.js';
@@ -600,8 +600,9 @@ function readComments(fileLines, style, extension = '') {
     }
     if (style === 'html') {
       const startsInComment = Boolean(htmlState.inComment);
-      const { comments, markupText } = readHtmlComments(line.text, htmlState);
-      if (htmlState.inComment && !htmlCommentGoesOn(lines, index, startsInComment)) {
+      const xml = XML_EXTENSIONS.includes(extension);
+      const { comments, markupText } = readHtmlComments(line.text, htmlState, xml);
+      if (!xml && htmlState.inComment && !htmlCommentGoesOn(lines, index, startsInComment)) {
         htmlState = {};
       }
       const comment = comments[0] ?? (startsInComment ? '' : null);
@@ -1300,6 +1301,11 @@ function readTemplateLineData(lines, needsCode, extension) {
 }
 
 function readMarkupLineData(lines, needsCode, extension = '') {
+  if (XML_EXTENSIONS.includes(extension)) {
+    return readComments(lines, 'html', extension).map((entry) => ({
+      ...entry, isMarkup: true, blockExtension: extension, code: '', jsxCode: '',
+    }));
+  }
   if (Object.hasOwn(TEMPLATE_LANGS, extension)) {
     return readTemplateLineData(lines, needsCode, extension);
   }

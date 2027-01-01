@@ -1,5 +1,7 @@
 // Which comment style a file uses, decided by its extension or name.
 
+export const XML_EXTENSIONS = ['xml', 'csproj', 'props', 'targets', 'xaml', 'svg'];
+
 export const STYLE_BY_EXTENSION = {
   slash: [
     'js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'java', 'kt', 'kts', 'scala',
@@ -9,7 +11,7 @@ export const STYLE_BY_EXTENSION = {
     'proto', 'prisma', 'bicep',
   ],
   css: ['css'],
-  html: ['html', 'htm', 'erb', 'ejs'],
+  html: ['html', 'htm', 'erb', 'ejs', ...XML_EXTENSIONS],
   sfc: ['vue', 'svelte', 'astro'],
   hash: [
     'py', 'rb', 'sh', 'bash', 'zsh', 'ps1', 'psm1', 'yml', 'yaml', 'toml', 'tf', 'tfvars', 'r',
