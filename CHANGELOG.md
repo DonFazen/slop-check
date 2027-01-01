@@ -7,6 +7,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- With `pull-request-text` enabled, the Action shows the original line number and a short excerpt
+  for findings in the pull request title and description
+  ([#1094](https://github.com/tisankanj/slop-check/pull/1094), [@Enrilefty](https://github.com/Enrilefty)).
+
 - `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings`, `maxWarnings`
   and `failOn`, with the meaning and the validation of the command line options, so a script no longer has to start
   the command for them
