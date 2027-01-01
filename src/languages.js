@@ -18,6 +18,7 @@ export const STYLE_BY_EXTENSION = {
     'pl', 'pm', 'ex', 'exs', 'jl', 'dockerfile', 'containerfile', 'mk',
     'nim', 'cr', 'gd', 'fish',
     'graphql', 'gql', 'hcl', 'cmake', 'star',
+    'env', 'properties', 'ini', 'cfg', 'conf',
   ],
   dash: ['sql', 'lua', 'hs'],
   text: ['md', 'mdx', 'txt'],
@@ -119,6 +120,10 @@ export function getRuleExtension(path, firstLine = '', languages) {
   }
   if (extension === 'phtml') {
     return 'php';
+  }
+  // `.env.production` has the extension `production`, so dotenv files are matched by name.
+  if (name === '.env' || name.startsWith('.env.')) {
+    return 'env';
   }
   return extension || shebangExtension(firstLine);
 }

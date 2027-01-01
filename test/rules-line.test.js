@@ -1352,6 +1352,12 @@ describe('disclaimer-comment', () => {
 
 describe('placeholder-value', () => {
   test('flags placeholder values in code', () => {
+    assertFlags('placeholder-value', '.env.production', 'API_KEY=YOUR_API_KEY');
+    assertFlags('placeholder-value', '.env', 'API_KEY=YOUR_API_KEY');
+    assertFlags('placeholder-value', 'app.properties', 'api.key=YOUR_API_KEY');
+    assertFlags('placeholder-value', 'app.ini', 'key = YOUR_API_KEY');
+    assertFlags('placeholder-value', 'app.conf', 'key = YOUR_API_KEY');
+
     assertFlags('placeholder-value', 'a.js', 'const key = "your-api-key-here";');
     assertFlags('placeholder-value', 'a.js', "token: 'YOUR_API_KEY',");
 
@@ -1500,6 +1506,16 @@ describe('placeholder-value', () => {
     assert.equal(markdown[0].message, 'Template blank left in the docs.');
     const code = checkFile({ path: 'a.js', lines: [{ number: 1, text: "const key = 'YOUR_API_KEY';" }] }, new Set(['placeholder-value']));
     assert.equal(code[0].message, 'Placeholder value left in real code.');
+  });
+
+  test('leaves example settings files alone (#967)', () => {
+    assertClean('placeholder-value', '.env.example', 'API_KEY=YOUR_API_KEY');
+    assertClean('placeholder-value', 'config.sample.ini', 'key = YOUR_API_KEY');
+  });
+
+  test('reads a comment after an apostrophe in a settings value (#967)', () => {
+    assertFlags('placeholder-code', 'app.properties', "name=O'Brien # TODO: implement");
+    assertClean('placeholder-code', 'app.properties', "name=O'Brien");
   });
 });
 
