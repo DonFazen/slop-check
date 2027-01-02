@@ -382,3 +382,36 @@ test('a plain diff after a binary patch is read (#449)', () => {
   assert.deepEqual(files, [{ path: 'z.js', lines: [{ number: 1, text: 'run();' }] }]);
   assert.deepEqual(binaryPaths, ['a.cs']);
 });
+
+test('parseDiff still skips a deleted file, and fileChanges keeps its removed lines (#926)', () => {
+  const text = [
+    'diff --git a/cart.test.js b/cart.test.js',
+    'index 1111111..2222222 100644',
+    '--- a/cart.test.js',
+    '+++ b/cart.test.js',
+    '@@ -2 +1,0 @@',
+    "-test('removes', () => { assert.equal(remove(2), 1); });",
+    'diff --git a/gone.test.js b/gone.test.js',
+    'deleted file mode 100644',
+    '--- a/gone.test.js',
+    '+++ /dev/null',
+    '@@ -1 +0,0 @@',
+    "-test('gone', () => {});",
+  ].join('\n');
+  assert.deepEqual(parseDiff(text), []);
+  const { fileChanges } = parseDiffWithBinary(text);
+  assert.deepEqual(fileChanges, [
+    {
+      path: 'cart.test.js',
+      lines: [],
+      removedLines: ["test('removes', () => { assert.equal(remove(2), 1); });"],
+      deleted: false,
+    },
+    {
+      path: 'gone.test.js',
+      lines: [],
+      removedLines: ["test('gone', () => {});"],
+      deleted: true,
+    },
+  ]);
+});

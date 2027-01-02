@@ -7,6 +7,19 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- New rule `removed-test` (low weight, on by default) reports a test file that lost tests when the diff
+  removes more `it(`, `test(` or `def test_` lines than it adds, so a score can go up. The finding has no
+  line number. `--all` stays quiet
+  ([#1097](https://github.com/tisankanj/slop-check/pull/1097), [@thisha-me](https://github.com/thisha-me)).
+- Jinja, Twig, Nunjucks and Liquid templates are checked (`.j2`, `.jinja`, `.twig`, `.njk` and `.liquid`), with their
+  own comments, and HTML files also read `{# #}` comments, so a score can go up
+  ([#1096](https://github.com/tisankanj/slop-check/pull/1096), [@senarais](https://github.com/senarais)).
+- `placeholder-value` flags unfilled template blanks in pull request titles and descriptions, including
+  `#(issue)`, `# (issue)`, `#(issue number)` and `[Describe your changes here]`
+  ([#1095](https://github.com/tisankanj/slop-check/pull/1095), [@ui-manshi](https://github.com/ui-manshi)).
+- With `pull-request-text` enabled, the Action shows the original line number and a short excerpt
+  for findings in the pull request title and description
+  ([#1094](https://github.com/tisankanj/slop-check/pull/1094), [@Enrilefty](https://github.com/Enrilefty)).
 - `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings`, `maxWarnings`
   and `failOn`, with the meaning and the validation of the command line options, so a script no longer has to start
   the command for them
@@ -32,6 +45,12 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - Settings files are checked: `.env` and `.env.*`, `.properties`, `.ini`, `.cfg` and `.conf`. A placeholder such as
   `API_KEY=YOUR_API_KEY` or a pasted `# rest of the code remains the same` is found there, so a score can go up
   ([#1089](https://github.com/tisankanj/slop-check/pull/1089), [@cxi09l](https://github.com/cxi09l)).
+- `model-control-tag` also flags `</think>`, `</invoke>`, `</parameter>` and `<|im_start|>` with a role after it, so a
+  score can go up. A closing tag stays quiet when the same file opens it
+  ([#1091](https://github.com/tisankanj/slop-check/pull/1091), [@DonFazen](https://github.com/DonFazen)).
+- `disclaimer-comment` flags comments that announce a fake call or answer, such as `// Simulate API call` and
+  `// Mock data for now`, so a score can go up
+  ([#1092](https://github.com/tisankanj/slop-check/pull/1092), [@Jeanclaudech98](https://github.com/Jeanclaudech98)).
 
 ### Fixed
 

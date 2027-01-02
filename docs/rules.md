@@ -1,7 +1,8 @@
 # slop-check rules
 
 Every rule looks at one added line, sometimes with the line right below it, and
-answers yes or no. Weights feed the score: high = 5, medium = 3, low = 1.
+answers yes or no. `removed-test` is the exception: it counts test lines the diff
+adds and removes. Weights feed the score: high = 5, medium = 3, low = 1.
 
 Turn any rule on or off in `.slopcheckrc.json`:
 
@@ -163,6 +164,8 @@ it('empties the cart', checkEmptyCart);
 
 ## placeholder-code
 
+Jinja, Twig, Nunjucks and HTML templates include `{# #}` comments; Liquid templates include `{% comment %}` blocks. Template expressions and literal page text are not read as code.
+
 High. On by default.
 
 Catches comments such as `// ... existing code ...`, `// ... your existing code`,
@@ -317,18 +320,22 @@ See [the guide](https://nodejs.org/api/fs.html).
 High. On by default. Skips strings, docstrings, test files, fixtures and Markdown code fences.
 Reads code, Markdown, text files and commit messages; in HTML, Vue, Svelte and Astro files it reads
 script and style blocks, not the page text. With `--stdin` the rule stays quiet in Markdown files
-(and for `<thinking>` / `</thinking>` in plain text files) because surrounding fences or paired
-tags are unknown.
+(and for `<thinking>` / `</thinking>` / `</think>` in plain text files) because surrounding fences or
+paired tags are unknown. For the same reason it does not read `</invoke>` and `</parameter>` there in
+any file.
 
 Catches a line whose whole trimmed text is a model control tag or special token:
 
-- `<thinking>` and `</thinking>`;
+- `<thinking>`, `</thinking>` and `</think>`;
 - `<antArtifact ...>` and `</antArtifact>`;
-- `</function_calls>`;
-- `<|im_start|>`, `<|im_end|>`, `<|endoftext|>` and `<|eot_id|>`.
+- `</function_calls>`, `</invoke>` and `</parameter>`;
+- `<|im_start|>`, alone or with `system`, `user` or `assistant` after it, `<|im_end|>`, `<|endoftext|>` and
+  `<|eot_id|>`.
 
 In Markdown and text files, `<thinking>` and `</thinking>` are skipped when the whole file
-contains both outside code fences, so prompt files that pair them stay quiet. An indented line in
+contains both outside code fences, so prompt files that pair them stay quiet. So does a `</think>`
+that closes a `<think>` further up, and in every file an `</invoke>` or `</parameter>` that closes a
+tag further up, such as `<parameter name="city">`. An indented line in
 a YAML file stays quiet too, because chat templates of models live there. The same tokens
 inside a string literal, docstring, inline code or Markdown code fence are not flagged.
 
@@ -405,6 +412,43 @@ it('removes an item', () => {
 flagged: the first two compare a real value, and the third is Jest's own way to
 list a planned test. Dart is out of scope on purpose: `expect(true, isTrue)` is
 how many published Dart tests mark that a point was reached.
+
+## removed-test
+
+Low. On by default. Test files only. Reads the diff, not `--all`.
+
+Counts added and removed lines that start with `it(`, `test(` or `def test_` in the
+test files of the diff, also with a modifier such as `test.only(` or `it.each(`. When more were removed than added, it reports each test
+file that lost tests, including a deleted one. The finding has no line number,
+because a removed line is gone from the new file.
+
+`--format github` prints a notice on the file with no line. `--format sarif` and
+`--format gitlab` use line 1, because GitHub code scanning and GitLab need a line.
+
+Why: an agent that cannot make a test pass may delete it. The other rules only
+read added lines, so they miss that.
+
+Bad: `cart.test.js` loses a test and nothing replaces it.
+
+```js
+// Bad
+test('adds', () => { assert.equal(add(1, 1), 2); });
+```
+
+The file used to hold that test and `test('removes', ...)`.
+
+Good: the same test moves to another file, or `cart.test.js` is deleted together
+with `cart.js`.
+
+```js
+// Good
+test('adds', () => { assert.equal(add(1, 1), 2); });
+test('removes', () => { assert.equal(remove(2), 1); });
+```
+
+Not flagged: a test moved to another file in the same change, a renamed or
+re-indented test, a deleted `cart.test.js` when the same diff also deletes
+`cart.js` or `cart.ts`, a staged merge, and `--all`.
 
 ## catch-rethrow
 
@@ -877,6 +921,12 @@ words such as `TODO`, `@todo`, `For now` or `Currently`. The rule flags
 `// Note: this is a mock implementation` and allows descriptions such as
 `// Returns true if this is a mock location`.
 
+Outside test and fixture files, the rule also flags a comment that starts by announcing a fake call or
+answer: `Simulate`, `Simulating`, `Mock` or `Fake`, an optional `a` or `an`, then `API call`, `API request`, `API response`,
+`network delay`, `network latency` or `database call`, as in `// Simulate API call`. `// Mock data for now`
+and `// Replace with actual API call` count too. Other nouns do not, so
+`// Simulate the server sending a notification` is left alone.
+
 Why: this is production code. If the thing matters, do it now or open an issue.
 
 ```js
@@ -992,6 +1042,15 @@ in a `CONTRIBUTING` Markdown file (where `your-username` means the reader's own 
 any Markdown file with `template` in its path (`.github/PULL_REQUEST_TEMPLATE.md`,
 `.github/ISSUE_TEMPLATE/bug.md`, `templates/README.md`), and lines that tell the reader
 to replace the value. In Markdown the message reads "Template blank left in the docs."
+
+The same Markdown blanks are flagged in pull request titles and descriptions, which the
+GitHub Action checks with `pull-request-text: true`. There it also catches `#(issue)`,
+`# (issue)`, `#(issue number)` and `[Describe your changes here]`. Commit messages are not checked for
+them. Blanks in HTML comments, code fences, quoted lines, inline code on one line and
+lines that tell the reader to replace the value are left alone. The message reads
+"Template blank left in the pull request."
+
+For example, write `Fixes #123` in place of `Fixes #(issue number)`.
 
 ## restating-comment
 

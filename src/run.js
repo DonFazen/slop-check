@@ -12,7 +12,7 @@ import { commitSha, defaultBaseRef, findBase, findBaseFromSha, findRepoRoot, get
 import { getExtension, getLanguage, getRuleExtension, isExampleFile, isExtensionlessPath, isFixtureFile, isTestFile } from './languages.js';
 import { changedCells, readNotebook } from './notebooks.js';
 import { createNpmScriptReader, isChangelogFile } from './npm-scripts.js';
-import { isMarkdownFile } from './rules.js';
+import { RULES, fileStem, isMarkdownFile, isTestDeclaration, sourceStemOfTest } from './rules.js';
 import { scoreFindings } from './score.js';
 import { hasStringBlocks } from './string-blocks.js';
 
@@ -73,6 +73,102 @@ function countScannedLines(files) {
     }
   }
   return count;
+}
+
+function countTestDeclarations(lines) {
+  let count = 0;
+  for (const line of lines) {
+    const text = typeof line === 'string' ? line : line.text;
+    if (isTestDeclaration(text)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function fileHidesRemovedTest(root, path, revision, sparse, isStdin, knownRuleIds) {
+  if (isStdin) {
+    return false;
+  }
+  const lines = sparse.has(path) || revision
+    ? readFilesAtRevision(root, revision || ':0', [path]).get(path)
+    : readSourceLines(root, path);
+  if (!lines) {
+    return false;
+  }
+  const ignored = ignoredRulesForFile(markerContext(path, lines).lines, knownRuleIds);
+  return ignored === 'all' || ignored?.has('removed-test');
+}
+
+// A change that drops more tests than it adds. `--all` reads current files, so it
+// has no removed lines to count (#926).
+function findRemovedTestFindings({
+  mode, fileChanges, files, warned, config, languages, isSelected, root, revision, sparse, isStdin, knownRuleIds,
+}) {
+  if (mode === 'all' || mode === 'stdin-file' || mode === 'commit-msg') {
+    return [];
+  }
+  const counts = new Map();
+  // By name only, since `cart.test.js` can test `cart.ts` and can sit in another folder.
+  const deletedSources = new Set(fileChanges
+    .filter((file) => file.deleted && !isTestFile(file.path, languages) && getLanguage(file.path, '', languages) !== null)
+    .map((file) => fileStem(file.path)));
+  const addCount = (path, added, removed, deleted) => {
+    if (!isSelected(path) || !isTestFile(path, languages) || isFixtureFile(path) || isExampleFile(path)) {
+      return;
+    }
+    if (getLanguage(path, '', languages) === null) {
+      return;
+    }
+    const current = counts.get(path) || { added: 0, removed: 0, deleted: false };
+    current.added += added;
+    current.removed += removed;
+    current.deleted ||= deleted;
+    counts.set(path, current);
+  };
+  for (const file of fileChanges) {
+    addCount(file.path, countTestDeclarations(file.lines), countTestDeclarations(file.removedLines), file.deleted);
+  }
+  const inDiff = new Set(fileChanges.map((file) => file.path));
+  for (const file of files) {
+    if (!inDiff.has(file.path)) {
+      addCount(file.path, countTestDeclarations(file.lines), 0, false);
+    }
+  }
+
+  let added = 0;
+  let removed = 0;
+  const lost = [];
+  for (const [path, count] of counts) {
+    if (count.deleted && deletedSources.has(sourceStemOfTest(path))) {
+      continue;
+    }
+    added += count.added;
+    removed += count.removed;
+    if (count.removed > count.added) {
+      lost.push(path);
+    }
+  }
+  if (removed <= added) {
+    return [];
+  }
+
+  const rule = RULES.find(({ id }) => id === 'removed-test');
+  const findings = [];
+  for (const path of lost.sort()) {
+    const fileEnabled = enabledRules(config, path);
+    if (!fileEnabled.has('removed-test')) {
+      continue;
+    }
+    if (fileHidesRemovedTest(root, path, revision, sparse, isStdin, knownRuleIds)) {
+      continue;
+    }
+    const finding = { rule: rule.id, weight: rule.weight, message: rule.message, file: path };
+    findings.push(warned.has('removed-test') || warnRules(config, path).has('removed-test')
+      ? { ...finding, level: 'warn' }
+      : finding);
+  }
+  return findings;
 }
 
 function runCommitMessageCheck(options) {
@@ -223,6 +319,7 @@ export function runCheck(options) {
   let commits = [];
   const scanStats = { skippedLarge: 0 };
   let binaryPaths = [];
+  let fileChanges = [];
 
   if (isStdinFile) {
     const text = options.stdinText || '';
@@ -236,6 +333,7 @@ export function runCheck(options) {
       throw new SlopCheckError('--stdin input is not a unified diff');
     }
     const parsed = parseDiffWithBinary(diffText);
+    fileChanges = parsed.fileChanges;
     files = parsed.files
       .filter((file) => isChecked(file.path, file.lines))
       .map((file) => (isExtensionlessPath(file.path) ? { ...file, firstLine: firstLineOf(file.path, file.lines) } : file));
@@ -246,7 +344,9 @@ export function runCheck(options) {
     files = getAllFiles(root, tracked, isChecked, scanStats)
       .map((file) => (isExtensionlessPath(file.path) ? { ...file, firstLine: firstLineOf(file.path, file.lines) } : file));
   } else if (options.mode === 'staged') {
-    const { files: staged, binaryPaths: stagedBinary, merging } = parseStagedDiff(root, options.ignoreWhitespace);
+    const { files: staged, binaryPaths: stagedBinary, merging, fileChanges: stagedChanges } = parseStagedDiff(root, options.ignoreWhitespace);
+    // A merge brings in tests that the other branch removed, and nobody here deleted those.
+    fileChanges = merging ? [] : stagedChanges;
     files = staged
       .filter((file) => !isNotebook(file.path) && isChecked(file.path, file.lines))
       .map((file) => (isExtensionlessPath(file.path) ? { ...file, firstLine: firstLineOf(file.path, file.lines) } : file));
@@ -297,6 +397,7 @@ export function runCheck(options) {
       ignoreWhitespace: options.ignoreWhitespace,
     });
     const parsed = parseDiffWithBinary(diffText);
+    fileChanges = parsed.fileChanges;
     // A package.json outside a sparse checkout is only in the index, so a file with an npm command needs the list too.
     if (!revision && parsed.files.some((file) => !existsSync(join(root, file.path)) || file.lines.some((line) => line.text.includes('npm run')))) {
       sparse = trackedPaths(root).sparse;
@@ -478,6 +579,20 @@ export function runCheck(options) {
     }
     findings.push(...tagWarnings(checkCommit(commit, enabled, stats, customRules), warned));
   }
+  findings.push(...findRemovedTestFindings({
+    mode: options.mode,
+    fileChanges,
+    files: checkedFiles,
+    warned,
+    config,
+    languages,
+    isSelected,
+    root,
+    revision,
+    sparse,
+    isStdin,
+    knownRuleIds,
+  }));
 
   const addedLines = countScannedLines(checkedFiles);
   baseline?.save(checkedFiles.length, isSelected);

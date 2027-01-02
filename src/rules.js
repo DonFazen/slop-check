@@ -197,7 +197,35 @@ function chatProse(ctx, text = chatText(ctx)) {
 
 // Model control tags and special tokens left behind when an agent writes output directly to a file.
 const THINKING_TAG = /^<\/?thinking>$/;
-const MODEL_CONTROL_TAG = /^(?:<\/?thinking>|<antArtifact(?:\s[^<>]*)?>|<\/antArtifact>|<\/function_calls>|<\|(?:im_start|im_end|endoftext|eot_id)\|>)$/;
+const THINK_END = '</think>';
+const TOOL_CALL_END = /^<\/(?:invoke|parameter)>$/;
+const MODEL_CONTROL_TAG = /^(?:<\/?thinking>|<\/think>|<antArtifact(?:\s[^<>]*)?>|<\/antArtifact>|<\/(?:function_calls|invoke|parameter)>|<\|im_start\|>(?:system|user|assistant)?|<\|(?:im_end|endoftext|eot_id)\|>)$/;
+export const PAIRED_END = /^\s*<\/(?:think|invoke|parameter)>\s*$/;
+const PAIRED_TAG = /(?:<(\/)|(?<![\w$])<)(think|invoke|parameter)(?=[\s/>]|$)([^>]*)/g;
+
+// The lines with nothing but a closing tag that belongs to a tag opened further up. Such a file uses
+// the tags itself, as a prompt or an XML format does, so the closing tag is not a leftover.
+export function findPairedEnds(lines, fenced = null) {
+  const paired = new Set();
+  const open = { think: 0, invoke: 0, parameter: 0 };
+  for (const line of lines) {
+    if (fenced?.has(line.number) || !line.text.includes('<')) {
+      continue;
+    }
+    const text = line.text.replace(/`[^`]*`/g, '');
+    for (const [, slash, name, rest] of text.matchAll(PAIRED_TAG)) {
+      if (!slash) {
+        open[name] += rest.endsWith('/') ? 0 : 1;
+      } else if (open[name] > 0) {
+        open[name] -= 1;
+        if (PAIRED_END.test(text)) {
+          paired.add(line.number);
+        }
+      }
+    }
+  }
+  return paired;
+}
 
 // An indented line in YAML is text of a block value, such as the chat template of a model.
 function isYamlBlockText(ctx) {
@@ -221,10 +249,7 @@ function isModelControlTag(ctx) {
     return false;
   }
   const trimmed = ctx.text.trim();
-  if (trimmed[0] !== '<' || trimmed[trimmed.length - 1] !== '>') {
-    return false;
-  }
-  if (!MODEL_CONTROL_TAG.test(trimmed)) {
+  if (trimmed[0] !== '<' || !MODEL_CONTROL_TAG.test(trimmed)) {
     return false;
   }
   if (isYamlBlockText(ctx)) {
@@ -234,6 +259,9 @@ function isModelControlTag(ctx) {
     if (ctx.fenceKnown === false || ctx.hasPairedThinking) {
       return false;
     }
+  }
+  if (TOOL_CALL_END.test(trimmed) || (ctx.file.style === 'text' && trimmed === THINK_END)) {
+    return ctx.fenceKnown !== false && !ctx.isPairedEnd;
   }
   return true;
 }
@@ -728,6 +756,13 @@ const DISCLAIMERS = [
 // "TODO(bob):", "@todo", "For now," and the like may come first.
 const NOTE_START = String.raw`(?:(?:@?[a-z]+(?: ?[([][^)\]]*[)\]])?:|@[a-z]+|(?:todo|fixme|hack|note|for now|currently)\b)[\s,:*)\]-]*)`;
 const TEST_DISCLAIMERS = [new RegExp(String.raw`^[\s!*([-]*${NOTE_START}{0,3}this is a (?:mock|placeholder)\b`, 'i')];
+// A fake answer where a real call was asked for (#901). The nouns are a closed list, because with any
+// noun these verbs mostly describe mocking libraries. NOTE_START is left out: it also takes a tag, so
+// `@param mock API response to check` would count.
+const STAND_INS = [new RegExp(
+  String.raw`^[\s!*([-]*(?:(?:simulate|simulating|mock|fake) (?:an? )?(?:api (?:call|request|response)|network (?:delay|latency)|database call)\b|mock data for now\b|replace with actual api call\b)`,
+  'i',
+)];
 
 const PLACEHOLDER_VALUES = [
   /your[-_ ]?(?:api[-_ ]?key|secret|token|password)[-_ ]?here/gi,
@@ -763,6 +798,14 @@ const MARKDOWN_PLACEHOLDER_VALUES = [
   /<(?:repository-url|your-repo-url)>/i,
 ];
 
+// Pull request templates also ask for an issue number and a description. Not after a word or
+// a #, so "C#(issue)" and "## (issue)" stay quiet.
+export const PULL_REQUEST_PLACEHOLDER_VALUES = [
+  ...MARKDOWN_PLACEHOLDER_VALUES,
+  /(?<![\w#&])#[ \t]?\(issue(?: number)?\)/i,
+  /(?<![\w\]])\[describe your changes here\]/i,
+];
+
 // A Markdown line that tells the reader to replace a template value is an instruction,
 // not a blank left behind.
 const REPLACE_BEFORE = /\b(?:replac(?:e|ing)|substitut(?:e|ing)|instead of)\b/i;
@@ -782,8 +825,8 @@ function isContributingFile(file) {
   return /^contributing(?:\.|$)/.test(name);
 }
 
-function isMarkdownPlaceholderValue(text) {
-  for (const pattern of MARKDOWN_PLACEHOLDER_VALUES) {
+export function isMarkdownPlaceholderValue(text, patterns = MARKDOWN_PLACEHOLDER_VALUES) {
+  for (const pattern of patterns) {
     const match = pattern.exec(text);
     if (match === null) {
       continue;
@@ -2263,6 +2306,15 @@ export const RULES = [
     },
   },
   {
+    id: 'removed-test',
+    weight: LOW,
+    defaultOn: true,
+    scope: 'diff',
+    message: 'Restore the deleted test, or remove the code it covered.',
+    appliesTo: (file) => file.isTest && !file.isFixture,
+    check: () => false,
+  },
+  {
     id: 'catch-rethrow',
     weight: MEDIUM,
     defaultOn: true,
@@ -2454,7 +2506,8 @@ export const RULES = [
     message: 'If it matters in production, do it now or open an issue.',
     appliesTo: (file) => isCodeFile(file) && !file.isExample,
     check: (ctx) => ctx.comment !== null && (matchesAny(ctx.comment, DISCLAIMERS)
-      || (!ctx.file.isTest && matchesAny(ctx.comment, TEST_DISCLAIMERS))),
+      || (!ctx.file.isTest && matchesAny(ctx.comment, TEST_DISCLAIMERS))
+      || (!ctx.file.isTest && !ctx.file.isFixture && matchesAny(ctx.comment, STAND_INS))),
   },
   {
     id: 'placeholder-value',
@@ -2572,3 +2625,21 @@ export const RULES = [
     check: (ctx) => matchesAny(ctx.text.trim(), AI_ATTRIBUTION),
   },
 ];
+
+// Lines the `removed-test` rule counts in a diff (#926). Only at the start of a line, so a comment or a
+// call such as `pattern.test(value)` is not a test.
+const TEST_DECLARATION = /^\s*(?:(?:await\s+)?(?:it|test)(?:\.(?:concurrent|each|fails|failing|fixme|for|only|sequential|serial|skip|todo))*\s*[(`]|(?:async\s+)?def test_)/;
+
+export function isTestDeclaration(text) {
+  return TEST_DECLARATION.test(text);
+}
+
+// The name, without its extension, of the product file a test belongs to: `cart` for cart.test.js,
+// test_cart.py and __tests__/cart.js.
+export function sourceStemOfTest(path) {
+  return fileStem(path).replace(/[._](?:test|spec)(?:-d)?$/, '').replace(/^test_/, '');
+}
+
+export function fileStem(path) {
+  return path.split('/').pop().replace(/\.[^.]+$/, '');
+}

@@ -50,7 +50,7 @@ function byFileThenLine(a, b) {
   if (a.file !== b.file) {
     return a.file < b.file ? -1 : 1;
   }
-  return (a.cell ?? 0) - (b.cell ?? 0) || a.line - b.line;
+  return (a.cell ?? 0) - (b.cell ?? 0) || (a.line ?? 0) - (b.line ?? 0);
 }
 
 export function severityOf(finding) {
@@ -260,6 +260,13 @@ export function warningsAre(count) {
   return count === 1 ? '1 warning is' : `${count} warnings are`;
 }
 
+function messageLocation(finding, markdown = false) {
+  if (!finding.heading || !finding.line) return '';
+  if (!finding.excerpt) return ` line ${finding.line}`;
+  const quote = finding.excerpt.replaceAll('::', ': :');
+  return ` line ${finding.line}: "${markdown ? escapeText(quote) : quote}"`;
+}
+
 function appendFindings(out, findings, useColor) {
   const width = findings.reduce((size, finding) => Math.max(size, finding.rule.length + 1), RULE_COLUMN);
   const fileFindings = findings.filter((finding) => finding.file);
@@ -275,7 +282,7 @@ function appendFindings(out, findings, useColor) {
     }
     const location = finding.cell
       ? `  cell ${finding.cell}, line ${finding.line}`
-      : String(finding.line).padStart(4);
+      : Number.isInteger(finding.line) ? String(finding.line).padStart(4) : '    ';
     out.push(findingRow(location, finding, useColor, width));
   }
 
@@ -289,7 +296,7 @@ function appendFindings(out, findings, useColor) {
       out.push(paint(heading, 'bold', useColor));
       currentCommit = heading;
     }
-    out.push(findingRow('    ', finding, useColor, width));
+    out.push(findingRow('    ', finding, useColor, width) + messageLocation(finding));
   }
 }
 
@@ -322,7 +329,7 @@ function byWeightThenLocation(a, b) {
   if (a.file !== b.file) {
     return a.file < b.file ? -1 : 1;
   }
-  return a.line - b.line;
+  return (a.line ?? 0) - (b.line ?? 0);
 }
 
 let cachedDocsUrl;
@@ -342,7 +349,7 @@ function ruleDocUrl(rule) {
 // The Action and `--format github` print the same lines. Only `restHint`, the text about the findings
 // that were left out, differs, since the command line has no job summary.
 export function formatAnnotations(findings, restHint = 'See the job summary for the rest.') {
-  const fileFindings = findings.filter((finding) => finding.file && Number.isInteger(finding.line));
+  const fileFindings = findings.filter((finding) => finding.file && (Number.isInteger(finding.line) || finding.line === undefined));
   fileFindings.sort(byWeightThenLocation);
   const lines = [];
   const remaining = { ...ANNOTATION_LIMITS };
@@ -356,7 +363,9 @@ export function formatAnnotations(findings, restHint = 'See the job summary for 
     const title = escapeProperty(finding.rule);
     const doc = finding.custom ? '' : ` ${ruleDocUrl(finding.rule)}`;
     const message = escapeMessage(`${finding.message}${doc}`);
-    lines.push(`::${ANNOTATION_COMMANDS[level]} file=${file},line=${finding.line},title=${title}::${message}`);
+    // A removed line has no number in the new file, so the annotation names the file only.
+    const line = Number.isInteger(finding.line) ? `,line=${finding.line}` : '';
+    lines.push(`::${ANNOTATION_COMMANDS[level]} file=${file}${line},title=${title}::${message}`);
   }
   if (lines.length < fileFindings.length) {
     lines.push(`slop-check: Annotated ${lines.length} of ${fileFindings.length} file findings. ${restHint}`);
@@ -391,6 +400,7 @@ export function formatGitlab(result) {
         check_name: finding.rule,
         fingerprint: createHash('sha256').update(input).digest('hex'),
         severity: finding.level === 'warn' ? 'info' : gitlabSeverity(finding.weight),
+        // GitLab needs a line. A finding with none uses line 1.
         location: { path: finding.file, lines: { begin: finding.line ?? 1 } },
       };
     });
@@ -449,6 +459,7 @@ export function formatSarif(result, options = {}) {
       {
         physicalLocation: {
           artifactLocation: { uri: sarifUri(finding.file) },
+          // GitHub code scanning needs a line. A finding with none uses line 1.
           region: { startLine: finding.line ?? 1 },
         },
       },
@@ -516,7 +527,9 @@ export function formatJunit(result) {
     const warnings = [];
     for (const finding of findings) {
       const cell = finding.cell ? `:${finding.cell}` : '';
-      const where = finding.file ? `${finding.file}${cell}:${finding.line ?? 1} ` : `${name}: `;
+      const where = finding.file
+        ? `${finding.file}${cell}${Number.isInteger(finding.line) ? `:${finding.line}` : ''} `
+        : `${name}: `;
       const text = xmlEscape(`${where}${finding.rule}: ${finding.message}`);
       if (finding.level === 'warn') {
         warnings.push(text);
@@ -581,10 +594,10 @@ export function codeFence(text) {
 }
 
 function defaultFindingRow(finding) {
-  const place = finding.cell ? ` cell ${finding.cell}, line ${finding.line}` : `:${finding.line}`;
+  const place = finding.cell ? ` cell ${finding.cell}, line ${finding.line}` : (Number.isInteger(finding.line) ? `:${finding.line}` : '');
   const location = finding.file ? `${finding.file}${place}` : (finding.heading || `commit ${finding.commit}`);
   const prefix = finding.level === 'warn' ? '[warn] ' : '';
-  return `${location}  ${finding.rule}  ${prefix}${finding.message}`;
+  return `${location}  ${finding.rule}  ${prefix}${finding.message}${messageLocation(finding)}`;
 }
 
 function shortenReport(result, fullReport, {
@@ -680,7 +693,7 @@ function findingLink(linkBase, finding) {
     .map((part) => encodeURIComponent(part).replace(/[()]/g, (ch) => (ch === '(' ? '%28' : '%29')))
     .join('/');
   // A cell line is not a line of the .ipynb file, so the link has no line.
-  const anchor = finding.cell ? '' : `#L${finding.line ?? 1}`;
+  const anchor = finding.cell ? '' : `#L${finding.line}`;
   const plain = /\.(?:md|markdown|mdx)$/i.test(finding.file) ? '?plain=1' : '';
   return `${base}${path}${plain}${anchor}`;
 }
@@ -689,7 +702,11 @@ function linkedFindingRow(finding, linkBase) {
   const warn = finding.level === 'warn' ? '[warn] ' : '';
   const message = escapeText(finding.message);
   if (!finding.file) {
-    return `- ${finding.heading || `commit ${finding.commit}`}: ${finding.rule}: ${warn}${message}`;
+    return `- ${finding.heading || `commit ${finding.commit}`}: ${finding.rule}: ${warn}${message}${messageLocation(finding, true)}`;
+  }
+  // A finding without a line can name a deleted file, and a link to that file would be broken.
+  if (!Number.isInteger(finding.line)) {
+    return `- ${escapeText(finding.file)} ${finding.rule}: ${warn}${message}`;
   }
   const place = finding.cell ? ` cell ${finding.cell}, line ${finding.line}` : `:${finding.line}`;
   return `- [${escapeLinkText(`${finding.file}${place}`)}](${findingLink(linkBase, finding)}) ${finding.rule}: ${warn}${message}`;

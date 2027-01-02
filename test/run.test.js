@@ -8,7 +8,7 @@ import { loadConfig } from '../src/config.js';
 import { makePathFilter, runCheck } from '../src/run.js';
 import { changedPaths, git as runGit, readFilesAtRevision, SlopCheckError } from '../src/git.js';
 import { buildMarkdownNpmContext, createNpmScriptReader } from '../src/npm-scripts.js';
-import { formatJson, formatText } from '../src/report.js';
+import { formatAnnotations, formatGitlab, formatJson, formatMarkdown, formatSarif, formatText } from '../src/report.js';
 import { ruleSection } from '../src/rule-docs.js';
 import { initRepo, makeTempDir } from './helpers.js';
 
@@ -3490,4 +3490,111 @@ test('missing-npm-script documentation section matches --explain and SARIF requi
   assert.match(section, /\bBad[:\s]/);
   assert.match(section, /\bGood[:\s]/);
   assert.doesNotMatch(section, /\\u[0-9a-f]{4}/i);
+});
+
+function writeCartTests(dir, body) {
+  writeFileSync(join(dir, 'cart.test.js'), body);
+}
+
+test('a change that removes more tests than it adds is reported (#926)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'cart.test.js', "test('adds', () => { assert.equal(add(1, 1), 2); });\ntest('removes', () => { assert.equal(remove(2), 1); });\n");
+  writeCartTests(dir, "test('adds', () => { assert.equal(add(1, 1), 2); });\n");
+  const result = runCheck({ cwd: dir, mode: 'branch' });
+  assert.deepEqual(result.findings.map(({ rule, file, line }) => [rule, file, line]), [['removed-test', 'cart.test.js', undefined]]);
+  const text = formatText(result, { color: false });
+  assert.match(text, /cart\.test\.js/);
+  assert.match(text, /removed-test/);
+  assert.doesNotMatch(text, /Nothing to check/);
+  assert.match(formatAnnotations(result.findings)[0], /^::notice file=cart\.test\.js,title=removed-test::/);
+  const sarif = JSON.parse(formatSarif(result));
+  assert.equal(sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri, 'cart.test.js');
+  assert.deepEqual(sarif.runs[0].results[0].locations[0].physicalLocation.region, { startLine: 1 });
+  assert.equal(JSON.parse(formatGitlab(result))[0].location.lines.begin, 1);
+});
+
+test('removed-test stays quiet when a test moves, is renamed, or is re-indented (#926)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'cart.test.js', "test('adds', () => { assert.equal(add(1, 1), 2); });\ntest('removes', () => { assert.equal(remove(2), 1); });\n");
+  writeFileSync(join(dir, 'cart.test.js'), "test('adds', () => { assert.equal(add(1, 1), 2); });\n");
+  writeFileSync(join(dir, 'cart-extra.test.js'), "test('removes', () => { assert.equal(remove(2), 1); });\n");
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch', untracked: true })), []);
+
+  writeFileSync(join(dir, 'cart.test.js'), "test('adds item', () => { assert.equal(add(1, 1), 2); });\ntest('removes', () => { assert.equal(remove(2), 1); });\n");
+  git(dir, 'clean', '-fq', '--', 'cart-extra.test.js');
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), []);
+
+  writeFileSync(join(dir, 'cart.test.js'), "  test('adds', () => { assert.equal(add(1, 1), 2); });\ntest('removes', () => { assert.equal(remove(2), 1); });\n");
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), []);
+});
+
+test('removed-test stays quiet when the matching source file is deleted, and with --all (#926)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'cart.js', 'export function add(a, b) { return a + b; }\n');
+  commitFile(dir, 'cart.test.js', "test('adds', () => { assert.equal(add(1, 1), 2); });\n");
+  git(dir, 'rm', '-q', 'cart.js', 'cart.test.js');
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), []);
+
+  git(dir, 'reset', '-q', '--hard', 'HEAD');
+  git(dir, 'rm', '-q', 'cart.test.js');
+  git(dir, 'commit', '-q', '-m', 'test: drop cart tests');
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'all' })), []);
+});
+
+test('removed-test reports a deleted test file and a Python test (#926)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'cart.test.js', "test('adds', () => { assert.equal(add(1, 1), 2); });\n");
+  git(dir, 'rm', '-q', 'cart.test.js');
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), ['removed-test']);
+
+  git(dir, 'reset', '-q', '--hard', 'HEAD');
+  commitFile(dir, 'test_cart.py', 'def test_adds():\n    assert add(1, 1) == 2\n\ndef test_removes():\n    assert remove(2) == 1\n');
+  writeFileSync(join(dir, 'test_cart.py'), 'def test_adds():\n    assert add(1, 1) == 2\n');
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), ['removed-test']);
+});
+
+test('removed-test counts tests only, not comments or calls of a method named test (#926)', (t) => {
+  const dir = makeRepo(t);
+  const keep = "test('adds', () => { assert.equal(add(1, 1), 2); });\n";
+  commitFile(dir, 'cart.test.js', `// test(one) was split\nassert.ok(/^a/.test('ab'));\n${keep}`);
+  writeCartTests(dir, keep);
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), []);
+
+  writeCartTests(dir, `// test(one) was split\nassert.ok(/^a/.test('ab'));\n${keep.replace('test(', 'test.concurrent(')}`);
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), []);
+});
+
+test('removed-test stays quiet when the deleted source has another extension or sits in another folder (#926)', (t) => {
+  for (const [source, testPath] of [['src/cart.ts', 'src/cart.test.js'], ['src/cart.js', 'src/__tests__/cart.js'], ['shop/cart.py', 'tests/test_cart.py']]) {
+    const dir = makeRepo(t);
+    const body = testPath.endsWith('.py') ? 'def test_adds():\n    assert add(1, 1) == 2\n' : "test('adds', () => { assert.equal(add(1, 1), 2); });\n";
+    for (const path of [source, testPath]) mkdirSync(join(dir, path, '..'), { recursive: true });
+    commitFile(dir, source, 'x = 1\n');
+    commitFile(dir, testPath, body);
+    git(dir, 'rm', '-q', testPath);
+    assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), ['removed-test'], testPath);
+    git(dir, 'rm', '-q', source);
+    assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'branch' })), [], testPath);
+  }
+});
+
+test('removed-test does not report a staged merge for tests the other branch removed (#926)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'cart.test.js', "test('adds', () => { assert.equal(add(1, 1), 2); });\n");
+  git(dir, 'checkout', '-q', '-b', 'other');
+  git(dir, 'rm', '-q', 'cart.test.js');
+  git(dir, 'commit', '-q', '-m', 'test: drop cart tests');
+  git(dir, 'checkout', '-q', '-');
+  commitFile(dir, 'b.js', 'run();\n');
+  git(dir, 'merge', '-q', '--no-commit', '--no-ff', 'other');
+  assert.deepEqual(ruleIds(runCheck({ cwd: dir, mode: 'staged' })), []);
+});
+
+test('removed-test names a deleted file without a link, which would be broken (#926)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'cart.test.js', "test('adds', () => { assert.equal(add(1, 1), 2); });\n");
+  git(dir, 'rm', '-q', 'cart.test.js');
+  const report = formatMarkdown(runCheck({ cwd: dir, mode: 'branch' }), { linkBase: 'https://github.com/o/r/blob/abc/' });
+  assert.match(report, /- cart\.test\.js removed-test<?.*Restore the deleted test/);
+  assert.doesNotMatch(report, /blob\/abc/);
 });

@@ -1302,6 +1302,33 @@ test('pull-request-text checks the title and description and skips fences and co
   assert.equal((summary.match(/Marketing words where plain words would do\./g) || []).length, 2);
 });
 
+test('pull-request-text locates repeated findings and quotes only visible text safely (#694)', async (t) => {
+  const { repo, env, baseSha } = setup(t, { inputs: { INPUT_COMMENT: 'false', 'INPUT_PULL-REQUEST-TEXT': 'true' } });
+  const body = [
+    '~~~', 'game-changer', '~~~',
+    '<!-- hidden', 'game-changer -->',
+    '> a game-changer',
+    '<blockquote>', 'game-changer', '</blockquote>',
+    '<details>', 'game-changer', '</details>',
+    'We supercharge the cache.<!-- hidden -->',
+    '',
+    'A game-changer [link](https://example.org) <b> ::error::\x1b[31m' + 'x'.repeat(80),
+  ].join('\r\n');
+  writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({
+    pull_request: { number: 7, base: { sha: baseSha }, user: { login: 'dependabot[bot]' }, title: 'A game-changer', body },
+  }));
+  const { output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  const summary = readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8');
+  assert.equal((summary.match(/pull request description: buzzword:/g) || []).length, 2);
+  for (const report of [summary, output]) {
+    assert.match(report, /line 1: "A game-changer"/);
+    assert.match(report, /line 13: "We supercharge the cache\."/);
+    assert.match(report, /line 15: "A game-changer .*…"/);
+    assert.doesNotMatch(report, /hidden|::error::|\x1b|xxxxxx/);
+  }
+  assert.doesNotMatch(summary, /\[link\]|https:\/\/example|<b>/);
+});
+
 test('pull-request-text is off by default (#390)', async (t) => {
   const { repo, env, baseSha } = setup(t, { inputs: { INPUT_COMMENT: 'false' } });
   writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({
@@ -1410,14 +1437,15 @@ test('pull-request-text does nothing without a pull request event (#390)', async
   assert.equal(result.score, 25);
 });
 
-test('pull-request-text does not print the pull request text (#390)', async (t) => {
+test('pull-request-text never quotes workflow commands (#390, #694)', async (t) => {
   const { repo, env, baseSha } = setup(t, { inputs: { INPUT_COMMENT: 'false', 'INPUT_PULL-REQUEST-TEXT': 'true' } });
   writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({
-    pull_request: { number: 7, base: { sha: baseSha }, title: '::error::forged a game-changer', body: '::error::forged' },
+    pull_request: { number: 7, base: { sha: baseSha }, title: '::error::forged a game-changer', body: 'A game-changer ##[error]forged' },
   }));
   const { output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
   assert.doesNotMatch(output, /forged/);
-  assert.match(output, /buzzword/);
+  assert.doesNotMatch(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /forged/);
+  assert.match(output, /buzzword.*line 1/);
 });
 
 test('a broken .slopcheckrc.json fails with exit code 2 and an error annotation', async (t) => {

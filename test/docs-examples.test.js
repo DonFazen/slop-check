@@ -11,7 +11,8 @@ import { makeRepo } from './helpers.js';
 const BIN = fileURLToPath(new URL('../bin/slop-check.js', import.meta.url));
 
 // A rule listed here may have a section without a Bad and a Good example. Say why.
-const WITHOUT_EXAMPLES = new Set([]);
+// `removed-test` reads removed lines in a diff, which this test does not apply.
+const WITHOUT_EXAMPLES = new Set(['removed-test']);
 
 const COMMIT_MESSAGE = 'commit message';
 const FILE_BY_LANGUAGE = {
@@ -113,6 +114,9 @@ test('every Bad example in docs/rules.md is reported and every Good one is not (
 
   for (const rule of RULES) {
     await t.test(rule.id, () => {
+      if (WITHOUT_EXAMPLES.has(rule.id)) {
+        return;
+      }
       const examples = readExamples(rule.id);
       if (!WITHOUT_EXAMPLES.has(rule.id)) {
         for (const kind of ['Bad', 'Good']) {

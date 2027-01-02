@@ -515,3 +515,68 @@ test('long SVG path data stays quiet and fast (#963)', () => {
   assert.deepEqual(checkFile(makeFile('icon.svg', `<svg>\n${path}\n</svg>`), ALL_ENABLED), []);
   assert.ok(performance.now() - start < 1500);
 });
+
+test('reads multiline template comments in Jinja, Twig, Nunjucks, Liquid and HTML (#959)', () => {
+  for (const extension of ['j2', 'jinja', 'twig', 'njk', 'html', 'htm']) {
+    const path = `views/a.${extension}`;
+    const full = makeFile(path, [
+      '<div>{# rest of the code remains the same #}</div>',
+      '{#',
+      '  TODO: implement',
+      '  <script>',
+      '#}',
+      '{{ "{# TODO: implement #}" }}',
+      '{{#if condition}}',
+      '<script>const s = "{# TODO: implement #}";</script>',
+      '<script>',
+      'const s = "{# TODO: implement #}";',
+      '</script>',
+      '{% raw %}{# TODO: implement #}{% endraw %}',
+      '<!-- TODO: implement -->',
+    ].join('\n'));
+    assert.deepEqual(getLanguage(path), { style: 'html' });
+    assert.deepEqual(checkFile(full, ALL_ENABLED).map((f) => `${f.line}:${f.rule}`), ['1:placeholder-code', '3:placeholder-code', '13:placeholder-code'], path);
+    assert.deepEqual(checkFile({ path, lines: [full.lines[2]], sourceLines: full.lines }, ALL_ENABLED).map((f) => f.line), [3]);
+  }
+  const liquid = makeFile('views/a.liquid', [
+    '{%- comment -%}TODO: implement{%- endcomment -%}',
+    '{% comment %}',
+    '  rest of the code remains the same',
+    '{% endcomment %}',
+    '{% raw %}{% comment %}TODO: implement{% endcomment %}{% endraw %}',
+    '<script>const s = "{% comment %}TODO: implement{% endcomment %}";</script>',
+    '<!-- TODO: implement -->',
+  ].join('\n'));
+  assert.deepEqual(checkFile(liquid, ALL_ENABLED).map((f) => `${f.line}:${f.rule}`), ['1:placeholder-code', '3:placeholder-code', '7:placeholder-code']);
+  assert.deepEqual(checkFile(makeFile('a.svelte', '{#each items as item}\n{#if item}\n<p>{item}</p>\n{/if}\n{/each}'), ALL_ENABLED), []);
+  assert.deepEqual(checkFile(makeFile('a.md', '## Heading {#id}'), ALL_ENABLED), []);
+});
+
+test('template expressions containing markup do not change the language of later comments', () => {
+  const lines = [
+    '{{ "<script>" }}',
+    '{% set snippet = "<style>" %}',
+    '{# TODO: implement #}<!-- rest of the code remains the same -->',
+    '<script>const snippet = "{# TODO: implement #}";</script>',
+    '<!-- <script> -->',
+    '{# TODO: implement #}',
+  ];
+  assert.deepEqual(checkFile(makeFile('views/a.jinja', lines.join('\n')), ALL_ENABLED).map((f) => f.line), [3, 6]);
+});
+
+test('ignore markers work in Jinja and Liquid comments (#959)', () => {
+  for (const [path, open, close] of [['a.twig', '{#', '#}'], ['a.twig', '{#-', '-#}'], ['a.liquid', '{% comment %}', '{% endcomment %}'], ['a.liquid', '{%- comment -%}', '{%- endcomment -%}']]) {
+    const todo = `${open} TODO: implement ${close}`;
+    const check = (...lines) => checkFile(makeFile(path, lines.join('\n')), ALL_ENABLED).map((f) => f.line);
+    assert.deepEqual(check(todo), [1], open);
+    assert.deepEqual(check(`${open} slop-check-ignore-next-line ${close}`, todo, todo), [3], open);
+    assert.deepEqual(check(`${open} TODO: implement ${close}${open} slop-check-ignore ${close}`), [], open);
+    assert.deepEqual(check(`${open} slop-check-ignore-file ${close}`, todo), [], open);
+  }
+});
+
+test('Liquid comments that never close are read quickly (#959)', () => {
+  const start = performance.now();
+  checkFile(makeFile('a.liquid', `${'{% comment %}'.repeat(60)}\n`.repeat(500)), ALL_ENABLED);
+  assert.ok(performance.now() - start < 1500);
+});

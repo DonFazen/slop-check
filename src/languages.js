@@ -13,7 +13,7 @@ export const STYLE_BY_EXTENSION = {
     'proto', 'prisma', 'bicep',
   ],
   css: ['css'],
-  html: ['html', 'htm', 'erb', 'ejs', ...XML_EXTENSIONS],
+  html: ['html', 'htm', 'erb', 'ejs', 'j2', 'jinja', 'twig', 'njk', 'liquid', ...XML_EXTENSIONS],
   sfc: ['vue', 'svelte', 'astro'],
   hash: [
     'py', 'rb', 'sh', 'bash', 'zsh', 'ps1', 'psm1', 'yml', 'yaml', 'toml', 'tf', 'tfvars', 'r',
