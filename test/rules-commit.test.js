@@ -348,3 +348,61 @@ test('a very long line in a pull request is read quickly by buzzword (#870)', ()
   assert.equal(checkPullRequestText(text, new Set(['buzzword']), 'pull request description').length, 1);
   assert.ok(performance.now() - start < 1000);
 });
+
+const blanks = (text) => checkPullRequestText(text, DEFAULT_RULES, 'pull request description')
+  .filter((finding) => finding.rule === 'placeholder-value');
+
+const TEMPLATE_BLANKS = [
+  'Fixes #(issue)',
+  'Fixes # (issue)',
+  'Fixes #(issue number)',
+  '[Describe your changes here]',
+  'Tested by [Your Name]',
+  'See github.com/yourusername/cart',
+];
+
+test('pull request titles and descriptions flag unfilled template blanks (#966)', () => {
+  for (const heading of ['pull request title', 'pull request description']) {
+    for (const text of TEMPLATE_BLANKS) {
+      assert.deepEqual(checkPullRequestText(text, DEFAULT_RULES, heading), [
+        { rule: 'placeholder-value', weight: 3, message: 'Template blank left in the pull request.', heading },
+      ], text);
+    }
+  }
+  assert.equal(blanks(TEMPLATE_BLANKS.join('\n')).length, TEMPLATE_BLANKS.length);
+  // A code span elsewhere on the line does not hide the blank.
+  assert.equal(blanks('Run `npm test`, then ask [Your Name] about `cart`').length, 1);
+});
+
+test('pull request template blanks stay quiet where they are not left behind (#966)', () => {
+  for (const blank of TEMPLATE_BLANKS) {
+    for (const text of [
+      `<!-- ${blank} -->`,
+      `<!--\n${blank}\n-->`,
+      '```\n' + blank + '\n```',
+      `> ${blank}`,
+      `<blockquote>\n${blank}\n</blockquote>`,
+      '`' + blank + '`',
+      '``a ` ' + blank + '``',
+    ]) {
+      assert.deepEqual(blanks(text), [], text);
+    }
+  }
+  for (const text of [
+    'Fixes #123',
+    '[x] Tests added',
+    'Replace #(issue) with the issue number',
+    '[Your Name] should be replaced with the author',
+    'Port the C#(issue) sample',
+    '## (issue) tracker notes',
+  ]) {
+    assert.deepEqual(blanks(text), [], text);
+  }
+});
+
+test('pull request template blanks follow the rule settings and do not reach commits (#966)', () => {
+  assert.deepEqual(checkPullRequestText('Fixes #(issue)', new Set(['buzzword']), 'pull request description'), []);
+  for (const text of TEMPLATE_BLANKS) {
+    assert.deepEqual(ruleIds(text, ALL_RULES), [], text);
+  }
+});

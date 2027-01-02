@@ -798,6 +798,14 @@ const MARKDOWN_PLACEHOLDER_VALUES = [
   /<(?:repository-url|your-repo-url)>/i,
 ];
 
+// Pull request templates also ask for an issue number and a description. Not after a word or
+// a #, so "C#(issue)" and "## (issue)" stay quiet.
+export const PULL_REQUEST_PLACEHOLDER_VALUES = [
+  ...MARKDOWN_PLACEHOLDER_VALUES,
+  /(?<![\w#&])#[ \t]?\(issue(?: number)?\)/i,
+  /(?<![\w\]])\[describe your changes here\]/i,
+];
+
 // A Markdown line that tells the reader to replace a template value is an instruction,
 // not a blank left behind.
 const REPLACE_BEFORE = /\b(?:replac(?:e|ing)|substitut(?:e|ing)|instead of)\b/i;
@@ -817,8 +825,8 @@ function isContributingFile(file) {
   return /^contributing(?:\.|$)/.test(name);
 }
 
-function isMarkdownPlaceholderValue(text) {
-  for (const pattern of MARKDOWN_PLACEHOLDER_VALUES) {
+export function isMarkdownPlaceholderValue(text, patterns = MARKDOWN_PLACEHOLDER_VALUES) {
+  for (const pattern of patterns) {
     const match = pattern.exec(text);
     if (match === null) {
       continue;

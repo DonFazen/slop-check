@@ -3,7 +3,10 @@
 import { BLOCK_LINE_STAR, PHP_EXTENSIONS, consumeHeredocLine, findHtmlCommentEnd, getBlockCommentSyntax, getComment, readBladeComments, readBlockLine, readHtmlComments, readSlashComments, readTestCode, scanSlashBlock, trackAfterBlock, tracksMultilineStrings } from './comments.js';
 import { XML_EXTENSIONS, getExtension, getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
 import { buildMarkdownNpmContext } from './npm-scripts.js';
-import { PAIRED_END, RULES, findPairedEnds, isMarkdownFile, needsLogColumns, withoutJsxTextLines } from './rules.js';
+import {
+  PAIRED_END, PULL_REQUEST_PLACEHOLDER_VALUES, RULES, findPairedEnds, isMarkdownFile, isMarkdownPlaceholderValue,
+  needsLogColumns, withoutJsxTextLines,
+} from './rules.js';
 import { readStringBlocks } from './string-blocks.js';
 
 // Very long lines are almost always minified or generated code.
@@ -1847,8 +1850,25 @@ function messageExcerpt(text) {
   return chars.length > 60 ? chars.slice(0, 59).join('') + '…' : chars.join('');
 }
 
+// A code span opens and closes with backtick runs of the same length. A space takes its place, so
+// the words around it do not join into a blank.
+const INLINE_CODE = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
+
+// `placeholder-value` reads files, so `commitRules()` leaves it out. Pull request text gets the
+// Markdown blanks only, and commit messages stay as they were.
+function pullRequestRules(enabled, customRules) {
+  const rules = commitRules(enabled, customRules);
+  if (!enabled.has('placeholder-value')) return rules;
+  const placeholder = RULES.find((rule) => rule.id === 'placeholder-value');
+  return [...rules, {
+    ...placeholder,
+    message: 'Template blank left in the pull request.',
+    check: (ctx) => isMarkdownPlaceholderValue(ctx.text.replace(INLINE_CODE, ' '), PULL_REQUEST_PLACEHOLDER_VALUES),
+  }];
+}
+
 export function checkPullRequestText(text, enabled, heading, stats = null, customRules = [], options = {}) {
-  return checkMessageLines(readPullRequestLines(text, options), commitRules(enabled, customRules), (rule, line, text) => ({
+  return checkMessageLines(readPullRequestLines(text, options), pullRequestRules(enabled, customRules), (rule, line, text) => ({
     rule: rule.id, weight: rule.weight, message: rule.message, heading, line, excerpt: messageExcerpt(text), ...(rule.custom && { custom: true }),
   }), stats, knownIdsFor(customRules));
 }

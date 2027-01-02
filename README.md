@@ -150,7 +150,7 @@ on the [GitHub Marketplace](https://github.com/marketplace/actions/slop-check).
 | `stats` | `false` | Show the `--stats` tables by rule and file in the log, job summary and PR comment instead of individual findings. Annotations, outputs and limits do not change. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.12.0 or later. |
 | `annotations` | `true` | Show up to 8 high findings as errors, 10 medium as warnings and 10 low as notices on the diff. Notebook findings get no annotation. The log reports any truncation. Only `max-score`, `max-findings` and `fail-on` can fail the step for findings. Takes `true` or `false`, in any case; any other value fails the job. |
 | `commits` | `true` | With `scope: diff`, check commit messages. Set to `false` to skip them, like `--no-commits`. File checks and `pull-request-text` are unchanged. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.13.0 or later. |
-| `pull-request-text` | `false` | Check the pull request title and description with the commit message rules. The log and report show the line number and up to 60 characters of the flagged text. Lines inside code fences and HTML comments are skipped, and so are collapsed `<details>` blocks in a description from `renovate[bot]` or `dependabot[bot]` (since v1.12.0). `paths` does not limit it. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.11.0 or later. |
+| `pull-request-text` | `false` | Check the pull request title and description with the commit message rules. `placeholder-value` also flags unfilled template blanks there, such as `Fixes #(issue)`, but not in inline code. The log and report show the line number and up to 60 characters of the flagged text. Lines inside code fences and HTML comments are skipped, and so are collapsed `<details>` blocks in a description from `renovate[bot]` or `dependabot[bot]` (since v1.12.0). `paths` does not limit it. Takes `true` or `false`, in any case; any other value fails the job. Needs v1.11.0 or later. |
 | `github-token` | `github.token` | Token used for the comment. |
 
 To check an edited title or description, add `edited` to the workflow's `pull_request` types:
@@ -262,7 +262,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `sandbox-path` | medium | `sandbox:` and `computer:` links outside inline code, plus quoted paths such as `'/mnt/data/report.csv'` and `'/mnt/user-data/outputs/...'` outside Markdown fences <!-- slop-check-ignore sandbox-path --> |
 | `home-path` | medium | `'/home/jane/projects/shop/data.csv'`, `'/Users/jane/shop'`, `'C:\\Users\\jane\\shop'`, `file:///Users/jane/shop` |
 | `disclaimer-comment` | medium | `// In a real application you would ...`, `// This is a placeholder` and `// Simulate API call` outside tests |
-| `placeholder-value` | medium | `'your-api-key-here'`, `YOUR_API_KEY`, `REPLACE_ME`, unquoted YAML placeholders, and Markdown template blanks |
+| `placeholder-value` | medium | `'your-api-key-here'`, `YOUR_API_KEY`, `REPLACE_ME`, unquoted YAML placeholders, and template blanks in Markdown and pull request text |
 | `secret-fallback` | medium | `process.env.JWT_SECRET \|\| 'secret'`, `os.environ.get('SECRET_KEY', 'x')`, `ENV.fetch('API_TOKEN', 'x')`, `${POSTGRES_PASSWORD:-postgres}` in JS, TS, Vue, Svelte, Python, Ruby, shell, YAML and Dockerfiles |
 | `restating-comment` | low | `// get user by id` above `getUserById(id)` |
 | `commented-out-code` | low | Two or more comment lines in a row that are all code |

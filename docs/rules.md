@@ -1003,6 +1003,15 @@ any Markdown file with `template` in its path (`.github/PULL_REQUEST_TEMPLATE.md
 `.github/ISSUE_TEMPLATE/bug.md`, `templates/README.md`), and lines that tell the reader
 to replace the value. In Markdown the message reads "Template blank left in the docs."
 
+The same Markdown blanks are flagged in pull request titles and descriptions, which the
+GitHub Action checks with `pull-request-text: true`. There it also catches `#(issue)`,
+`# (issue)`, `#(issue number)` and `[Describe your changes here]`. Commit messages are not checked for
+them. Blanks in HTML comments, code fences, quoted lines, inline code on one line and
+lines that tell the reader to replace the value are left alone. The message reads
+"Template blank left in the pull request."
+
+For example, write `Fixes #123` in place of `Fixes #(issue number)`.
+
 ## restating-comment
 
 Low. On by default. In Python, Sphinx attribute documentation comments starting
