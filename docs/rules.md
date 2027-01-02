@@ -417,14 +417,13 @@ how many published Dart tests mark that a point was reached.
 
 Low. On by default. Test files only. Reads the diff, not `--all`.
 
-Counts added and removed lines that hold `it(`, `test(` or `def test_` in the
-test files of the diff. When more were removed than added, it reports each test
+Counts added and removed lines that start with `it(`, `test(` or `def test_` in the
+test files of the diff, also with a modifier such as `test.only(` or `it.each(`. When more were removed than added, it reports each test
 file that lost tests, including a deleted one. The finding has no line number,
 because a removed line is gone from the new file.
 
-`--format github` prints a notice on the file with no line. `--format sarif`
-names the file and leaves out `region`. `--format gitlab` uses line 1, because
-that format needs a line.
+`--format github` prints a notice on the file with no line. `--format sarif` and
+`--format gitlab` use line 1, because GitHub code scanning and GitLab need a line.
 
 Why: an agent that cannot make a test pass may delete it. The other rules only
 read added lines, so they miss that.
@@ -449,7 +448,7 @@ test('removes', () => { assert.equal(remove(2), 1); });
 
 Not flagged: a test moved to another file in the same change, a renamed or
 re-indented test, a deleted `cart.test.js` when the same diff also deletes
-`cart.js`, and `--all`.
+`cart.js` or `cart.ts`, a staged merge, and `--all`.
 
 ## catch-rethrow
 

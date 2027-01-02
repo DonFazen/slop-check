@@ -459,8 +459,8 @@ export function formatSarif(result, options = {}) {
       {
         physicalLocation: {
           artifactLocation: { uri: sarifUri(finding.file) },
-          // A removed line has no number in the new file.
-          ...(Number.isInteger(finding.line) ? { region: { startLine: finding.line } } : {}),
+          // GitHub code scanning needs a line. A finding with none uses line 1.
+          region: { startLine: finding.line ?? 1 },
         },
       },
     ],
@@ -693,7 +693,7 @@ function findingLink(linkBase, finding) {
     .map((part) => encodeURIComponent(part).replace(/[()]/g, (ch) => (ch === '(' ? '%28' : '%29')))
     .join('/');
   // A cell line is not a line of the .ipynb file, so the link has no line.
-  const anchor = finding.cell || !Number.isInteger(finding.line) ? '' : `#L${finding.line}`;
+  const anchor = finding.cell ? '' : `#L${finding.line}`;
   const plain = /\.(?:md|markdown|mdx)$/i.test(finding.file) ? '?plain=1' : '';
   return `${base}${path}${plain}${anchor}`;
 }
@@ -704,7 +704,11 @@ function linkedFindingRow(finding, linkBase) {
   if (!finding.file) {
     return `- ${finding.heading || `commit ${finding.commit}`}: ${finding.rule}: ${warn}${message}${messageLocation(finding, true)}`;
   }
-  const place = finding.cell ? ` cell ${finding.cell}, line ${finding.line}` : (Number.isInteger(finding.line) ? `:${finding.line}` : '');
+  // A finding without a line can name a deleted file, and a link to that file would be broken.
+  if (!Number.isInteger(finding.line)) {
+    return `- ${escapeText(finding.file)} ${finding.rule}: ${warn}${message}`;
+  }
+  const place = finding.cell ? ` cell ${finding.cell}, line ${finding.line}` : `:${finding.line}`;
   return `- [${escapeLinkText(`${finding.file}${place}`)}](${findingLink(linkBase, finding)}) ${finding.rule}: ${warn}${message}`;
 }
 

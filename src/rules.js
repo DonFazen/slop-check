@@ -2626,20 +2626,20 @@ export const RULES = [
   },
 ];
 
-// Lines the `removed-test` rule counts in a diff (#926).
+// Lines the `removed-test` rule counts in a diff (#926). Only at the start of a line, so a comment or a
+// call such as `pattern.test(value)` is not a test.
+const TEST_DECLARATION = /^\s*(?:(?:await\s+)?(?:it|test)(?:\.(?:concurrent|each|fails|failing|fixme|for|only|sequential|serial|skip|todo))*\s*[(`]|(?:async\s+)?def test_)/;
+
 export function isTestDeclaration(text) {
-  return /\b(?:it|test)\s*\(/.test(text) || /\bdef test_/.test(text);
+  return TEST_DECLARATION.test(text);
 }
 
-// The product file a name-based test belongs to, such as cart.test.js -> cart.js.
-export function sourceNameOfTest(path) {
-  const name = path.split('/').pop();
-  const mapped = name
-    .replace(/\.test-d\./, '.')
-    .replace(/\.spec-d\./, '.')
-    .replace(/\.test\./, '.')
-    .replace(/\.spec\./, '.')
-    .replace(/_test\.(go|py|dart|c|cc|cpp|cxx|ts|tsx|js|jsx|mjs|cjs|exs)$/, '.$1')
-    .replace(/^test_(.+\.py)$/, '$1');
-  return mapped === name ? null : mapped;
+// The name, without its extension, of the product file a test belongs to: `cart` for cart.test.js,
+// test_cart.py and __tests__/cart.js.
+export function sourceStemOfTest(path) {
+  return fileStem(path).replace(/[._](?:test|spec)(?:-d)?$/, '').replace(/^test_/, '');
+}
+
+export function fileStem(path) {
+  return path.split('/').pop().replace(/\.[^.]+$/, '');
 }

@@ -971,7 +971,7 @@ limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 `maxScore`, `maxFindings` and `maxWarnings` (v1.13.0 or later) are the active limits (`number` or `null`), `failOn` is the active severity
 level (`"high"`, `"medium"`, `"low"` or `null`), and `passed` is `true` when the score does
 not exceed `maxScore`, there are at most `maxFindings` findings and `maxWarnings` warnings, and no finding is at or above `failOn`. Each finding has `rule`, `weight`, `severity` (`"high"`, `"medium"` or `"low"`),
-`message`, and either `file` and `line` or `commit`. `severity` needs v1.10.0 or later.
+`message`, and either `file` and `line` or `commit`. A `removed-test` finding has `file` and no `line`. `severity` needs v1.10.0 or later.
 A finding of a rule set to `"warn"` also has `level: "warn"`.
 
 ## Use it from Node

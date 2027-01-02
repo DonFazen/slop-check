@@ -12,7 +12,7 @@ import { commitSha, defaultBaseRef, findBase, findBaseFromSha, findRepoRoot, get
 import { getExtension, getLanguage, getRuleExtension, isExampleFile, isExtensionlessPath, isFixtureFile, isTestFile } from './languages.js';
 import { changedCells, readNotebook } from './notebooks.js';
 import { createNpmScriptReader, isChangelogFile } from './npm-scripts.js';
-import { isMarkdownFile, isTestDeclaration, sourceNameOfTest } from './rules.js';
+import { RULES, fileStem, isMarkdownFile, isTestDeclaration, sourceStemOfTest } from './rules.js';
 import { scoreFindings } from './score.js';
 import { hasStringBlocks } from './string-blocks.js';
 
@@ -86,24 +86,6 @@ function countTestDeclarations(lines) {
   return count;
 }
 
-function sourceDeletedWithTest(testPath, deletedPaths) {
-  const sourceName = sourceNameOfTest(testPath);
-  if (!sourceName) {
-    return false;
-  }
-  const slash = testPath.lastIndexOf('/');
-  const beside = `${slash === -1 ? '' : testPath.slice(0, slash + 1)}${sourceName}`;
-  if (deletedPaths.has(beside)) {
-    return true;
-  }
-  for (const path of deletedPaths) {
-    if (path.split('/').pop() === sourceName) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function fileHidesRemovedTest(root, path, revision, sparse, isStdin, knownRuleIds) {
   if (isStdin) {
     return false;
@@ -127,7 +109,10 @@ function findRemovedTestFindings({
     return [];
   }
   const counts = new Map();
-  const deletedPaths = new Set(fileChanges.filter((file) => file.deleted).map((file) => file.path));
+  // By name only, since `cart.test.js` can test `cart.ts` and can sit in another folder.
+  const deletedSources = new Set(fileChanges
+    .filter((file) => file.deleted && !isTestFile(file.path, languages) && getLanguage(file.path, '', languages) !== null)
+    .map((file) => fileStem(file.path)));
   const addCount = (path, added, removed, deleted) => {
     if (!isSelected(path) || !isTestFile(path, languages) || isFixtureFile(path) || isExampleFile(path)) {
       return;
@@ -155,7 +140,7 @@ function findRemovedTestFindings({
   let removed = 0;
   const lost = [];
   for (const [path, count] of counts) {
-    if (count.deleted && sourceDeletedWithTest(path, deletedPaths)) {
+    if (count.deleted && deletedSources.has(sourceStemOfTest(path))) {
       continue;
     }
     added += count.added;
@@ -168,7 +153,7 @@ function findRemovedTestFindings({
     return [];
   }
 
-  const rule = { id: 'removed-test', weight: 1, message: 'Restore the deleted test, or remove the code it covered.' };
+  const rule = RULES.find(({ id }) => id === 'removed-test');
   const findings = [];
   for (const path of lost.sort()) {
     const fileEnabled = enabledRules(config, path);
@@ -360,7 +345,8 @@ export function runCheck(options) {
       .map((file) => (isExtensionlessPath(file.path) ? { ...file, firstLine: firstLineOf(file.path, file.lines) } : file));
   } else if (options.mode === 'staged') {
     const { files: staged, binaryPaths: stagedBinary, merging, fileChanges: stagedChanges } = parseStagedDiff(root, options.ignoreWhitespace);
-    fileChanges = stagedChanges;
+    // A merge brings in tests that the other branch removed, and nobody here deleted those.
+    fileChanges = merging ? [] : stagedChanges;
     files = staged
       .filter((file) => !isNotebook(file.path) && isChecked(file.path, file.lines))
       .map((file) => (isExtensionlessPath(file.path) ? { ...file, firstLine: firstLineOf(file.path, file.lines) } : file));
