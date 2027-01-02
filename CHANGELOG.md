@@ -13,6 +13,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 - `placeholder-value` flags unfilled template blanks in pull request titles and descriptions, including
   `#(issue)`, `# (issue)`, `#(issue number)` and `[Describe your changes here]`.
+- Jinja, Twig, Nunjucks and Liquid templates are checked, including server-side template comments. HTML files also read `{# #}` comments.
+  ([#1096](https://github.com/tisankanj/slop-check/pull/1096), [@senarais](https://github.com/senarais)).
+
 - `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings`, `maxWarnings`
   and `failOn`, with the meaning and the validation of the command line options, so a script no longer has to start
   the command for them

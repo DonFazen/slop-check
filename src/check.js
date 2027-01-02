@@ -1,3 +1,4 @@
+import { BRACE_TEMPLATE_EXTENSIONS, readBraceTemplateComments } from './brace-templates.js';
 // Runs the enabled rules over one file's added lines.
 
 import { BLOCK_LINE_STAR, PHP_EXTENSIONS, consumeHeredocLine, findHtmlCommentEnd, getBlockCommentSyntax, getComment, readBladeComments, readBlockLine, readHtmlComments, readSlashComments, readTestCode, scanSlashBlock, trackAfterBlock, tracksMultilineStrings } from './comments.js';
@@ -1304,6 +1305,21 @@ function readTemplateLineData(lines, needsCode, extension) {
 }
 
 function readMarkupLineData(lines, needsCode, extension = '') {
+  if (BRACE_TEMPLATE_EXTENSIONS.includes(extension)) {
+    const scanned = readBraceTemplateComments(lines, extension);
+    const data = readMarkupSections(scanned.map((entry) => entry.line), needsCode, extension);
+    return data.map((entry, i) => {
+      const template = scanned[i];
+      if (!template.comments.length || !entry.isMarkup) return entry;
+      const comments = [...(entry.comments ?? []), ...template.comments];
+      return { ...entry, comment: comments[0], comments, isCommentLine: !template.line.text.trim(),
+        markupText: mergeCommentText(entry.markupText, template.mask) };
+    });
+  }
+  return readMarkupSections(lines, needsCode, extension);
+}
+
+function readMarkupSections(lines, needsCode, extension = '') {
   if (XML_EXTENSIONS.includes(extension)) {
     return readComments(lines, 'html', extension).map((entry) => ({
       ...entry, isMarkup: true, blockExtension: extension, code: '', jsxCode: '',

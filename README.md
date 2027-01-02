@@ -283,7 +283,7 @@ slop-check checks these languages and file types:
 | `//` | JavaScript, TypeScript, Java, Kotlin, Scala, Go, Rust, Swift, Dart, C, C++ (also `.ipp`, `.tpp`, `.inl`, `.cppm`, `.ixx`, `.c++`, `.h++`, `.ino`), Objective-C and Objective-C++ (.m, .mm), C# (also `.csx`), PHP (also `#`, except `#[Attribute]`, and `{{-- --}}` in `.blade.php`), Groovy (including `Jenkinsfile`), Zig, Solidity, SCSS, Less, F#, GLSL, HLSL, WGSL, Metal, Protobuf, Prisma, Bicep |
 | `/* */` | CSS |
 | `<!-- -->` only | XML (`.xml`), MSBuild (`.csproj`, `.props`, `.targets`), XAML (`.xaml`), SVG (`.svg`); CDATA is skipped |
-| `<!-- -->`, plus `<script>` and `<style>` blocks | HTML, Vue, Svelte, Astro, ERB (`.erb`, plus `<%# %>` comments and Ruby `<% %>` / `<%= %>` tags), EJS (`.ejs`, plus `<%# %>` comments and JavaScript `<% %>` / `<%= %>` tags) |
+| `<!-- -->`, plus `<script>` and `<style>` blocks | HTML, Vue, Svelte, Astro, ERB (`.erb`, plus `<%# %>` comments and Ruby `<% %>` / `<%= %>` tags), EJS (`.ejs`, plus `<%# %>` comments and JavaScript `<% %>` / `<%= %>` tags), Jinja (`.j2`, `.jinja`), Twig (`.twig`), Nunjucks (`.njk`) and Liquid (`.liquid`) |
 | `#` | Python (also `.pyw` and `.pyi`), Ruby (including the build files below), Shell (sh, bash, zsh, ksh, `.bashrc`, `.zshrc`, `.zshenv`), PowerShell (`.ps1`, `.psm1`, `.psd1`), YAML, TOML, Terraform and HCL (also `//` and `/* */`), R, Perl, Elixir, Julia, Dockerfile, Containerfile, Makefile (.mk), Nim, Crystal, GDScript, fish, GraphQL, CMake, Bazel and Starlark (`BUILD`, `WORKSPACE`, `.bazel`, `.bzl`, `.star`) |
 | `--` | SQL (also `/* */`, except `/*+ */` hints), Lua (also `--[[ ]]`), Haskell (also `{- -}`) |
 | `#` and `;` | Settings files: `.env` and `.env.*` (matched by name, since `.env.production` has the extension `production`), `.properties`, `.ini`, `.cfg` and `.conf`. `;` only in `.ini` and `.cfg`. The marker must start the line or follow a space. Placeholders in `.env.example`, `.env.template`, `.env.dist` and `config.sample.ini` are left alone, because these are example files |
@@ -298,6 +298,7 @@ as TypeScript, and `<style>` blocks as CSS.
 In ERB (`.erb`) and EJS (`.ejs`) templates, `<!-- -->` and `<%# %>` comments are read, `<% %>` and
 `<%= %>` code tags are read as Ruby in ERB and JavaScript in EJS, and literal `<%%` tags stay
 page text.
+Jinja, Twig, Nunjucks and HTML (`.html`, `.htm`) also read `{# #}` comments; Liquid reads `{% comment %}` blocks. Template expressions and raw blocks are not read as code. `.j2` files are treated as markup, regardless of the format they render.
 Text and tags on the page are content, so only their comments are read.
 The block a change sits in is found from the whole file. With `--stdin` only the diff's added
 lines are seen, so a change inside a `<script>` or `<style>` block is read as script or style
