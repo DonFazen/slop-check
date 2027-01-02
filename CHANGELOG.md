@@ -16,6 +16,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - Jinja, Twig, Nunjucks and Liquid templates are checked, including server-side template comments. HTML files also read `{# #}` comments.
   ([#1096](https://github.com/tisankanj/slop-check/pull/1096), [@senarais](https://github.com/senarais)).
 
+- New rule `removed-test` (low weight, on by default) reports a test file that lost tests when the diff
+  removes more `it(`, `test(` or `def test_` lines than it adds. The finding has no line number.
+  `--all` stays quiet
+  ([#1097](https://github.com/tisankanj/slop-check/pull/1097), [@thisha-me](https://github.com/thisha-me)).
 - `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings`, `maxWarnings`
   and `failOn`, with the meaning and the validation of the command line options, so a script no longer has to start
   the command for them

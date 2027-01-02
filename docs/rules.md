@@ -1,7 +1,8 @@
 # slop-check rules
 
 Every rule looks at one added line, sometimes with the line right below it, and
-answers yes or no. Weights feed the score: high = 5, medium = 3, low = 1.
+answers yes or no. `removed-test` is the exception: it counts test lines the diff
+adds and removes. Weights feed the score: high = 5, medium = 3, low = 1.
 
 Turn any rule on or off in `.slopcheckrc.json`:
 
@@ -411,6 +412,44 @@ it('removes an item', () => {
 flagged: the first two compare a real value, and the third is Jest's own way to
 list a planned test. Dart is out of scope on purpose: `expect(true, isTrue)` is
 how many published Dart tests mark that a point was reached.
+
+## removed-test
+
+Low. On by default. Test files only. Reads the diff, not `--all`.
+
+Counts added and removed lines that hold `it(`, `test(` or `def test_` in the
+test files of the diff. When more were removed than added, it reports each test
+file that lost tests, including a deleted one. The finding has no line number,
+because a removed line is gone from the new file.
+
+`--format github` prints a notice on the file with no line. `--format sarif`
+names the file and leaves out `region`. `--format gitlab` uses line 1, because
+that format needs a line.
+
+Why: an agent that cannot make a test pass may delete it. The other rules only
+read added lines, so they miss that.
+
+Bad: `cart.test.js` loses a test and nothing replaces it.
+
+```js
+// Bad
+test('adds', () => { assert.equal(add(1, 1), 2); });
+```
+
+The file used to hold that test and `test('removes', ...)`.
+
+Good: the same test moves to another file, or `cart.test.js` is deleted together
+with `cart.js`.
+
+```js
+// Good
+test('adds', () => { assert.equal(add(1, 1), 2); });
+test('removes', () => { assert.equal(remove(2), 1); });
+```
+
+Not flagged: a test moved to another file in the same change, a renamed or
+re-indented test, a deleted `cart.test.js` when the same diff also deletes
+`cart.js`, and `--all`.
 
 ## catch-rethrow
 

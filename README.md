@@ -249,6 +249,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `chat-tracking-link` | high | Links carrying `?utm_source=chatgpt.com`, `openai`, `copilot.com` or `perplexity` outside inline code and Markdown fences |
 | `model-control-tag` | high | Standalone `<thinking>`, `</thinking>`, `<antArtifact ...>`, `</antArtifact>`, `</think>`, `</function_calls>`, `</invoke>`, `</parameter>`, `<\|im_start\|>` with or without a role, `<\|im_end\|>`, `<\|endoftext\|>`, `<\|eot_id\|>` |
 | `placeholder-test` | medium | `expect(true).toBe(true)`, `expect(1).toBe(1)`, `assert_eq!(1, 1)`, `it('...', () => {})`, `assert True`, `assertTrue(true)`, `assert!(true)`, `XCTAssertTrue(true)` |
+| `removed-test` | low | A diff that removes more `it(`, `test(` or `def test_` lines than it adds |
 | `catch-rethrow` | medium | A catch block that only rethrows |
 | `debug-leftover` | medium | `debugger`, `console.log('user:', user)`, `breakpoint()`, `ipdb.set_trace()`, `dbg!`, `binding.pry`, `binding.break`, `var_dump()`, `print(f"{x=}")` |
 | `type-escape` | medium | `as any`, `: any`, `Promise<any>`, `as unknown as T`, `@ts-ignore`, `@ts-nocheck`, bare `# type: ignore`, `# pyright: ignore` or `# ty: ignore` |

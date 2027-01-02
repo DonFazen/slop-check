@@ -96,6 +96,10 @@ function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
       notes.push('slop-check-ignore-file in the file hides it');
     } else if (value !== 'off' && rule.scope === 'commit') {
       notes.push('reads commit messages only');
+    } else if (value !== 'off' && rule.scope === 'diff' && !rulePaths.some((rulePath) => ruleRunsOn(rule, rulePath, firstLine, config.languages))) {
+      notes.push('does not run on this kind of file');
+    } else if (value !== 'off' && rule.scope === 'diff') {
+      notes.push('reads the diff');
     } else if (value !== 'off' && !rulePaths.some((rulePath) => ruleRunsOn(rule, rulePath, firstLine, config.languages))) {
       notes.push('does not run on this kind of file');
     }
