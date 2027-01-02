@@ -881,6 +881,12 @@ words such as `TODO`, `@todo`, `For now` or `Currently`. The rule flags
 `// Note: this is a mock implementation` and allows descriptions such as
 `// Returns true if this is a mock location`.
 
+Outside test and fixture files, the rule also flags a comment that starts by announcing a fake call or
+answer: `Simulate`, `Simulating`, `Mock` or `Fake`, an optional `a` or `an`, then `API call`, `API request`, `API response`,
+`network delay`, `network latency` or `database call`, as in `// Simulate API call`. `// Mock data for now`
+and `// Replace with actual API call` count too. Other nouns do not, so
+`// Simulate the server sending a notification` is left alone.
+
 Why: this is production code. If the thing matters, do it now or open an issue.
 
 ```js

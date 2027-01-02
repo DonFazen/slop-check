@@ -35,6 +35,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `model-control-tag` also flags `</think>`, `</invoke>`, `</parameter>` and `<|im_start|>` with a role after it, so a
   score can go up. A closing tag stays quiet when the same file opens it
   ([#1091](https://github.com/tisankanj/slop-check/pull/1091), [@DonFazen](https://github.com/DonFazen)).
+- `disclaimer-comment` flags comments that announce a fake call or answer, such as `// Simulate API call` and
+  `// Mock data for now`, so a score can go up
+  ([#1092](https://github.com/tisankanj/slop-check/pull/1092), [@Jeanclaudech98](https://github.com/Jeanclaudech98)).
 
 ### Fixed
 

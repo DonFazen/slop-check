@@ -756,6 +756,13 @@ const DISCLAIMERS = [
 // "TODO(bob):", "@todo", "For now," and the like may come first.
 const NOTE_START = String.raw`(?:(?:@?[a-z]+(?: ?[([][^)\]]*[)\]])?:|@[a-z]+|(?:todo|fixme|hack|note|for now|currently)\b)[\s,:*)\]-]*)`;
 const TEST_DISCLAIMERS = [new RegExp(String.raw`^[\s!*([-]*${NOTE_START}{0,3}this is a (?:mock|placeholder)\b`, 'i')];
+// A fake answer where a real call was asked for (#901). The nouns are a closed list, because with any
+// noun these verbs mostly describe mocking libraries. NOTE_START is left out: it also takes a tag, so
+// `@param mock API response to check` would count.
+const STAND_INS = [new RegExp(
+  String.raw`^[\s!*([-]*(?:(?:simulate|simulating|mock|fake) (?:an? )?(?:api (?:call|request|response)|network (?:delay|latency)|database call)\b|mock data for now\b|replace with actual api call\b)`,
+  'i',
+)];
 
 const PLACEHOLDER_VALUES = [
   /your[-_ ]?(?:api[-_ ]?key|secret|token|password)[-_ ]?here/gi,
@@ -2482,7 +2489,8 @@ export const RULES = [
     message: 'If it matters in production, do it now or open an issue.',
     appliesTo: (file) => isCodeFile(file) && !file.isExample,
     check: (ctx) => ctx.comment !== null && (matchesAny(ctx.comment, DISCLAIMERS)
-      || (!ctx.file.isTest && matchesAny(ctx.comment, TEST_DISCLAIMERS))),
+      || (!ctx.file.isTest && matchesAny(ctx.comment, TEST_DISCLAIMERS))
+      || (!ctx.file.isTest && !ctx.file.isFixture && matchesAny(ctx.comment, STAND_INS))),
   },
   {
     id: 'placeholder-value',
