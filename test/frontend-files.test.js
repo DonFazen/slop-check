@@ -563,3 +563,20 @@ test('template expressions containing markup do not change the language of later
   ];
   assert.deepEqual(checkFile(makeFile('views/a.jinja', lines.join('\n')), ALL_ENABLED).map((f) => f.line), [3, 6]);
 });
+
+test('ignore markers work in Jinja and Liquid comments (#959)', () => {
+  for (const [path, open, close] of [['a.twig', '{#', '#}'], ['a.twig', '{#-', '-#}'], ['a.liquid', '{% comment %}', '{% endcomment %}'], ['a.liquid', '{%- comment -%}', '{%- endcomment -%}']]) {
+    const todo = `${open} TODO: implement ${close}`;
+    const check = (...lines) => checkFile(makeFile(path, lines.join('\n')), ALL_ENABLED).map((f) => f.line);
+    assert.deepEqual(check(todo), [1], open);
+    assert.deepEqual(check(`${open} slop-check-ignore-next-line ${close}`, todo, todo), [3], open);
+    assert.deepEqual(check(`${open} TODO: implement ${close}${open} slop-check-ignore ${close}`), [], open);
+    assert.deepEqual(check(`${open} slop-check-ignore-file ${close}`, todo), [], open);
+  }
+});
+
+test('Liquid comments that never close are read quickly (#959)', () => {
+  const start = performance.now();
+  checkFile(makeFile('a.liquid', `${'{% comment %}'.repeat(60)}\n`.repeat(500)), ALL_ENABLED);
+  assert.ok(performance.now() - start < 1500);
+});

@@ -1,6 +1,6 @@
-import { BRACE_TEMPLATE_EXTENSIONS, readBraceTemplateComments } from './brace-templates.js';
 // Runs the enabled rules over one file's added lines.
 
+import { BRACE_TEMPLATE_EXTENSIONS, readBraceTemplateComments } from './brace-templates.js';
 import { BLOCK_LINE_STAR, PHP_EXTENSIONS, consumeHeredocLine, findHtmlCommentEnd, getBlockCommentSyntax, getComment, readBladeComments, readBlockLine, readHtmlComments, readSlashComments, readTestCode, scanSlashBlock, trackAfterBlock, tracksMultilineStrings } from './comments.js';
 import { XML_EXTENSIONS, getExtension, getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
 import { buildMarkdownNpmContext } from './npm-scripts.js';
@@ -84,7 +84,7 @@ function ignoredRulesFor(text, knownRuleIds = KNOWN_RULE_IDS) {
 // `slop-check-ignore-endpoint` are not markers. An opener right after a quote or backtick is
 // text that talks about a comment (`'// slop-check-ignore-file'`), not a comment (#49).
 const AFTER_QUOTE = String.raw`(?<!['"\`][\/*#<!{\[-]{0,4})`;
-const COMMENT_OPENER = String.raw`(?:^[ \t]*(?:;+[ \t]*)?|${AFTER_QUOTE}(?:\/\/|\/\*|#|--\[\[|--|<!--|\{-|\{\{--|\<%#)[ \t]*|${AFTER_QUOTE}\*[ \t]+)`;
+const COMMENT_OPENER = String.raw`(?:^[ \t]*(?:;+[ \t]*)?|${AFTER_QUOTE}(?:\/\/|\/\*|#|--\[\[|--|<!--|\{-|\{\{--|\<%#|\{#-|\{%-?[ \t]*comment[ \t]*-?%\})[ \t]*|${AFTER_QUOTE}\*[ \t]+)`;
 const markerPattern = (kind) => new RegExp(`${COMMENT_OPENER}${IGNORE_MARKER}-${kind}(?![\\w-])`);
 const IGNORE_FILE_PATTERN = markerPattern('file');
 const IGNORE_START_PATTERN = markerPattern('start');

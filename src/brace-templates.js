@@ -22,6 +22,8 @@ function commentSpans(text, extension) {
   const liquid = extension === 'liquid';
   const tokens = /<!--|<(script|style)\b[^<>]*>|\{\{|\{%|(?<!\{)\{#/gi;
   const spans = [];
+  // Without this, every tag that never closes would read the rest of the file again.
+  const unclosed = new Set();
   let match;
   while ((match = tokens.exec(text)) !== null) {
     const start = match.index;
@@ -53,7 +55,7 @@ function commentSpans(text, extension) {
       if (tag === 'raw' || tag === 'verbatim' || (liquid && tag === 'comment')) {
         const close = new RegExp(`\\{%-?\\s*end${tag}\\s*-?%\\}`, 'g');
         close.lastIndex = end;
-        const found = close.exec(text);
+        const found = unclosed.has(tag) ? null : close.exec(text);
         if (found) {
           if (tag === 'comment') {
             spans.push({ start, end: close.lastIndex, contentStart: end, contentEnd: found.index });
@@ -62,6 +64,7 @@ function commentSpans(text, extension) {
           }
           tokens.lastIndex = close.lastIndex;
         } else {
+          unclosed.add(tag);
           spans.push({ start, end });
         }
       } else {
