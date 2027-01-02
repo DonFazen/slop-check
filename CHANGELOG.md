@@ -7,6 +7,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- New rule `removed-test` (low weight, on by default) reports a test file that lost tests when the diff
+  removes more `it(`, `test(` or `def test_` lines than it adds. The finding has no line number.
+  `--all` stays quiet.
 - `check()` in the Node API takes `ignore`, `rules`, `skipRules`, `config`, `maxScore`, `maxFindings`, `maxWarnings`
   and `failOn`, with the meaning and the validation of the command line options, so a script no longer has to start
   the command for them

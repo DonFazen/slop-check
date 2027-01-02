@@ -82,6 +82,20 @@ function repoPath(newToken, oldToken, header) {
   return newPath.startsWith('b/') ? newPath.slice(2) : newPath;
 }
 
+// A deleted file has `+++ /dev/null`. The `diff --git` line still names it, and a
+// plain `diff -u` only has the old side.
+function deletedRepoPath(oldToken, header) {
+  const tokens = parseHeaderTokens(header);
+  if (tokens) {
+    return repoPath(tokens[1], tokens[0], header);
+  }
+  if (!oldToken || oldToken === '/dev/null') {
+    return null;
+  }
+  const oldPath = unquote(oldToken);
+  return oldPath.startsWith('a/') ? oldPath.slice(2) : oldPath;
+}
+
 function splitPair(body, separator, header = '') {
   // Match both sides when a file name itself contains the separator.
   let index = body.indexOf(separator);
@@ -144,6 +158,9 @@ function scanDiff(text) {
         newLine += 1;
         newLeft -= 1;
       } else if (marker === '-') {
+        if (current) {
+          current.removedLines.push(line.slice(1));
+        }
         oldLeft -= 1;
       } else if (marker === ' ' || line === '') {
         newLine += 1;
@@ -183,8 +200,11 @@ function scanDiff(text) {
       renamedTo = unquote(line.replace(/^\w+ to /, ''));
     } else if (line.startsWith('+++ ')) {
       const newToken = readToken(line);
-      const path = skipFile || newToken === '/dev/null' ? null : renamedTo ?? repoPath(newToken, oldToken, header);
-      current = path ? { path, lines: [] } : null;
+      const deleted = newToken === '/dev/null';
+      const path = skipFile ? null
+        : deleted ? deletedRepoPath(oldToken, header)
+          : renamedTo ?? repoPath(newToken, oldToken, header);
+      current = path ? { path, lines: [], removedLines: [], deleted } : null;
       if (current) {
         files.push(current);
       }
@@ -213,8 +233,9 @@ function scanDiff(text) {
   }
 
   return {
-    files: files.filter((file) => file.lines.length > 0),
+    files: files.filter((file) => file.lines.length > 0).map(({ path, lines }) => ({ path, lines })),
     binaryPaths: [...binaryPaths],
+    fileChanges: files.filter((file) => file.deleted || file.lines.length > 0 || file.removedLines.length > 0),
   };
 }
 
@@ -228,7 +249,7 @@ export function parseDiffWithBinary(text) {
 
 export function parseStagedDiff(root, ignoreWhitespace) {
   const parents = mergeHeads(root);
-  let { files, binaryPaths } = scanDiff(getDiffText(root, { mode: 'staged', ignoreWhitespace }));
+  let { files, binaryPaths, fileChanges } = scanDiff(getDiffText(root, { mode: 'staged', ignoreWhitespace }));
   // All diffs end at the same index. A resolution line is new only if every
   // parent diff adds it at that path and line number, even when text repeats.
   for (const base of parents) {
@@ -239,5 +260,5 @@ export function parseStagedDiff(root, ignoreWhitespace) {
       path, lines: lines.filter((line) => added.get(path)?.has(line.number)),
     })).filter((file) => file.lines.length > 0);
   }
-  return { files, binaryPaths, merging: parents.length > 0 };
+  return { files, binaryPaths, merging: parents.length > 0, fileChanges };
 }

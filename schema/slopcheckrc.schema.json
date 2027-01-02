@@ -256,6 +256,15 @@
           ],
           "description": "This test cannot fail, so it checks nothing."
         },
+        "removed-test": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off",
+            "warn"
+          ],
+          "description": "Restore the deleted test, or remove the code it covered."
+        },
         "catch-rethrow": {
           "type": "string",
           "enum": [

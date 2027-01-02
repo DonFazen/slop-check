@@ -2263,6 +2263,15 @@ export const RULES = [
     },
   },
   {
+    id: 'removed-test',
+    weight: LOW,
+    defaultOn: true,
+    scope: 'diff',
+    message: 'Restore the deleted test, or remove the code it covered.',
+    appliesTo: (file) => file.isTest && !file.isFixture,
+    check: () => false,
+  },
+  {
     id: 'catch-rethrow',
     weight: MEDIUM,
     defaultOn: true,
@@ -2572,3 +2581,21 @@ export const RULES = [
     check: (ctx) => matchesAny(ctx.text.trim(), AI_ATTRIBUTION),
   },
 ];
+
+// Lines the `removed-test` rule counts in a diff (#926).
+export function isTestDeclaration(text) {
+  return /\b(?:it|test)\s*\(/.test(text) || /\bdef test_/.test(text);
+}
+
+// The product file a name-based test belongs to, such as cart.test.js -> cart.js.
+export function sourceNameOfTest(path) {
+  const name = path.split('/').pop();
+  const mapped = name
+    .replace(/\.test-d\./, '.')
+    .replace(/\.spec-d\./, '.')
+    .replace(/\.test\./, '.')
+    .replace(/\.spec\./, '.')
+    .replace(/_test\.(go|py|dart|c|cc|cpp|cxx|ts|tsx|js|jsx|mjs|cjs|exs)$/, '.$1')
+    .replace(/^test_(.+\.py)$/, '$1');
+  return mapped === name ? null : mapped;
+}

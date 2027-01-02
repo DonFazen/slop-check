@@ -1476,7 +1476,8 @@ function fileInfo(path, firstLine = '', languages) {
 // a rule for tests can run in any Rust file.
 export function ruleRunsOn(rule, path, firstLine = '', languages) {
   const info = fileInfo(path, firstLine, languages);
-  if (rule.scope !== 'line') return false;
+  if (rule.scope === 'commit') return false;
+  if (rule.scope === 'diff') return rule.appliesTo(info);
   return rule.appliesTo(info) || (info.extension === 'rs' && rule.appliesTo({ ...info, isTest: true }));
 }
 

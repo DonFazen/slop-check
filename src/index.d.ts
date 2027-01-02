@@ -35,7 +35,7 @@ export type Finding = {
   message: string;
   level?: 'warn';
 } & (
-  | { file: string; line: number; cell?: number }
+  | { file: string; line?: number; cell?: number }
   | { commit: string }
 );
 
