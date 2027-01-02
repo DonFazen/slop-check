@@ -32,6 +32,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - Settings files are checked: `.env` and `.env.*`, `.properties`, `.ini`, `.cfg` and `.conf`. A placeholder such as
   `API_KEY=YOUR_API_KEY` or a pasted `# rest of the code remains the same` is found there, so a score can go up
   ([#1089](https://github.com/tisankanj/slop-check/pull/1089), [@cxi09l](https://github.com/cxi09l)).
+- `model-control-tag` also flags `</think>`, `</invoke>`, `</parameter>` and `<|im_start|>` with a role after it, so a
+  score can go up. A closing tag stays quiet when the same file opens it
+  ([#1091](https://github.com/tisankanj/slop-check/pull/1091), [@DonFazen](https://github.com/DonFazen)).
 
 ### Fixed
 

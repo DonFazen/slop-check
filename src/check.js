@@ -3,7 +3,7 @@
 import { BLOCK_LINE_STAR, PHP_EXTENSIONS, consumeHeredocLine, findHtmlCommentEnd, getBlockCommentSyntax, getComment, readBladeComments, readBlockLine, readHtmlComments, readSlashComments, readTestCode, scanSlashBlock, trackAfterBlock, tracksMultilineStrings } from './comments.js';
 import { XML_EXTENSIONS, getExtension, getLanguage, getRuleExtension, isBladeFile, isExampleFile, isFixtureFile, isTestFile } from './languages.js';
 import { buildMarkdownNpmContext } from './npm-scripts.js';
-import { RULES, isMarkdownFile, needsLogColumns, withoutJsxTextLines } from './rules.js';
+import { PAIRED_END, RULES, findPairedEnds, isMarkdownFile, needsLogColumns, withoutJsxTextLines } from './rules.js';
 import { readStringBlocks } from './string-blocks.js';
 
 // Very long lines are almost always minified or generated code.
@@ -1533,6 +1533,9 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
       }
     }
   }
+  const pairedEnds = allEnabled.has('model-control-tag') && file.lines.some((line) => PAIRED_END.test(line.text))
+    ? findPairedEnds(markerLines, fenced)
+    : null;
   const docInfo = { ...info, style: 'text' };
   const allRules = customRules.length > 0 ? [...RULES, ...customRules] : RULES;
   const rules = allRules.filter((rule) => rule.scope === 'line' && allEnabled.has(rule.id) && rule.appliesTo(info));
@@ -1633,7 +1636,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
     const text = isBoundaryMarkup ? line.text : (comments[i].markupText ?? line.text);
     const baseCtx = { text, ...comments[i], previousIsComment, previous: above, next, lookahead, codeAbove, codeBelow, commentBlock, file: activeInfo, debugWrappers: debugWrappers ? debugWrappers[i] : null, inFence: Boolean(fenced && fenced.has(line.number)), fenceKnown: file.fenceKnown,
       isFileBoundary: boundaryLines.has(line.number), isFirstNonBlank: line.number === firstNonBlank?.number,
-      hasPairedThinking, npmScripts: file.npmScripts ?? null, npmLine: npmContext?.get(line.number) ?? null };
+      hasPairedThinking, isPairedEnd: Boolean(pairedEnds?.has(line.number)), npmScripts: file.npmScripts ?? null, npmLine: npmContext?.get(line.number) ?? null };
     const lineComments = comments[i].comments;
     const contexts = lineComments && lineComments.length > 1
       ? lineComments.map((comment) => ({ ...baseCtx, comment }))
@@ -1755,9 +1758,10 @@ function commitRules(enabled, customRules = []) {
 
 function checkMessageLines(lines, rules, makeFinding, stats = null, knownRuleIds = KNOWN_RULE_IDS) {
   const findings = [];
-  for (const text of lines) {
+  const pairedEnds = findPairedEnds(lines.map((text, number) => ({ number, text })));
+  for (const [number, text] of lines.entries()) {
     const ignored = ignoredRulesFor(text, knownRuleIds);
-    const ctx = { text, comment: null, isCommentLine: false, previousIsComment: false, next: null, file: COMMIT_TEXT };
+    const ctx = { text, comment: null, isCommentLine: false, previousIsComment: false, next: null, file: COMMIT_TEXT, isPairedEnd: pairedEnds.has(number) };
     for (const rule of rules) {
       if (!rule.check(ctx)) {
         continue;

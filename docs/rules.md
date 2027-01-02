@@ -317,18 +317,22 @@ See [the guide](https://nodejs.org/api/fs.html).
 High. On by default. Skips strings, docstrings, test files, fixtures and Markdown code fences.
 Reads code, Markdown, text files and commit messages; in HTML, Vue, Svelte and Astro files it reads
 script and style blocks, not the page text. With `--stdin` the rule stays quiet in Markdown files
-(and for `<thinking>` / `</thinking>` in plain text files) because surrounding fences or paired
-tags are unknown.
+(and for `<thinking>` / `</thinking>` / `</think>` in plain text files) because surrounding fences or
+paired tags are unknown. For the same reason it does not read `</invoke>` and `</parameter>` there in
+any file.
 
 Catches a line whose whole trimmed text is a model control tag or special token:
 
-- `<thinking>` and `</thinking>`;
+- `<thinking>`, `</thinking>` and `</think>`;
 - `<antArtifact ...>` and `</antArtifact>`;
-- `</function_calls>`;
-- `<|im_start|>`, `<|im_end|>`, `<|endoftext|>` and `<|eot_id|>`.
+- `</function_calls>`, `</invoke>` and `</parameter>`;
+- `<|im_start|>`, alone or with `system`, `user` or `assistant` after it, `<|im_end|>`, `<|endoftext|>` and
+  `<|eot_id|>`.
 
 In Markdown and text files, `<thinking>` and `</thinking>` are skipped when the whole file
-contains both outside code fences, so prompt files that pair them stay quiet. An indented line in
+contains both outside code fences, so prompt files that pair them stay quiet. So does a `</think>`
+that closes a `<think>` further up, and in every file an `</invoke>` or `</parameter>` that closes a
+tag further up, such as `<parameter name="city">`. An indented line in
 a YAML file stays quiet too, because chat templates of models live there. The same tokens
 inside a string literal, docstring, inline code or Markdown code fence are not flagged.
 

@@ -197,7 +197,35 @@ function chatProse(ctx, text = chatText(ctx)) {
 
 // Model control tags and special tokens left behind when an agent writes output directly to a file.
 const THINKING_TAG = /^<\/?thinking>$/;
-const MODEL_CONTROL_TAG = /^(?:<\/?thinking>|<antArtifact(?:\s[^<>]*)?>|<\/antArtifact>|<\/function_calls>|<\|(?:im_start|im_end|endoftext|eot_id)\|>)$/;
+const THINK_END = '</think>';
+const TOOL_CALL_END = /^<\/(?:invoke|parameter)>$/;
+const MODEL_CONTROL_TAG = /^(?:<\/?thinking>|<\/think>|<antArtifact(?:\s[^<>]*)?>|<\/antArtifact>|<\/(?:function_calls|invoke|parameter)>|<\|im_start\|>(?:system|user|assistant)?|<\|(?:im_end|endoftext|eot_id)\|>)$/;
+export const PAIRED_END = /^\s*<\/(?:think|invoke|parameter)>\s*$/;
+const PAIRED_TAG = /(?:<(\/)|(?<![\w$])<)(think|invoke|parameter)(?=[\s/>]|$)([^>]*)/g;
+
+// The lines with nothing but a closing tag that belongs to a tag opened further up. Such a file uses
+// the tags itself, as a prompt or an XML format does, so the closing tag is not a leftover.
+export function findPairedEnds(lines, fenced = null) {
+  const paired = new Set();
+  const open = { think: 0, invoke: 0, parameter: 0 };
+  for (const line of lines) {
+    if (fenced?.has(line.number) || !line.text.includes('<')) {
+      continue;
+    }
+    const text = line.text.replace(/`[^`]*`/g, '');
+    for (const [, slash, name, rest] of text.matchAll(PAIRED_TAG)) {
+      if (!slash) {
+        open[name] += rest.endsWith('/') ? 0 : 1;
+      } else if (open[name] > 0) {
+        open[name] -= 1;
+        if (PAIRED_END.test(text)) {
+          paired.add(line.number);
+        }
+      }
+    }
+  }
+  return paired;
+}
 
 // An indented line in YAML is text of a block value, such as the chat template of a model.
 function isYamlBlockText(ctx) {
@@ -221,10 +249,7 @@ function isModelControlTag(ctx) {
     return false;
   }
   const trimmed = ctx.text.trim();
-  if (trimmed[0] !== '<' || trimmed[trimmed.length - 1] !== '>') {
-    return false;
-  }
-  if (!MODEL_CONTROL_TAG.test(trimmed)) {
+  if (trimmed[0] !== '<' || !MODEL_CONTROL_TAG.test(trimmed)) {
     return false;
   }
   if (isYamlBlockText(ctx)) {
@@ -234,6 +259,9 @@ function isModelControlTag(ctx) {
     if (ctx.fenceKnown === false || ctx.hasPairedThinking) {
       return false;
     }
+  }
+  if (TOOL_CALL_END.test(trimmed) || (ctx.file.style === 'text' && trimmed === THINK_END)) {
+    return ctx.fenceKnown !== false && !ctx.isPairedEnd;
   }
   return true;
 }
