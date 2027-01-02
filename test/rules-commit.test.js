@@ -365,7 +365,7 @@ test('pull request titles and descriptions flag unfilled template blanks (#966)'
   for (const heading of ['pull request title', 'pull request description']) {
     for (const text of TEMPLATE_BLANKS) {
       assert.deepEqual(checkPullRequestText(text, DEFAULT_RULES, heading), [
-        { rule: 'placeholder-value', weight: 3, message: 'Template blank left in the pull request.', heading },
+        { rule: 'placeholder-value', weight: 3, message: 'Template blank left in the pull request.', heading, line: 1, excerpt: text },
       ], text);
     }
   }
