@@ -260,6 +260,13 @@ export function warningsAre(count) {
   return count === 1 ? '1 warning is' : `${count} warnings are`;
 }
 
+function messageLocation(finding, markdown = false) {
+  if (!finding.heading || !finding.line) return '';
+  if (!finding.excerpt) return ` line ${finding.line}`;
+  const quote = finding.excerpt.replaceAll('::', ': :');
+  return ` line ${finding.line}: "${markdown ? escapeText(quote) : quote}"`;
+}
+
 function appendFindings(out, findings, useColor) {
   const width = findings.reduce((size, finding) => Math.max(size, finding.rule.length + 1), RULE_COLUMN);
   const fileFindings = findings.filter((finding) => finding.file);
@@ -289,7 +296,7 @@ function appendFindings(out, findings, useColor) {
       out.push(paint(heading, 'bold', useColor));
       currentCommit = heading;
     }
-    out.push(findingRow('    ', finding, useColor, width));
+    out.push(findingRow('    ', finding, useColor, width) + messageLocation(finding));
   }
 }
 
@@ -584,7 +591,7 @@ function defaultFindingRow(finding) {
   const place = finding.cell ? ` cell ${finding.cell}, line ${finding.line}` : `:${finding.line}`;
   const location = finding.file ? `${finding.file}${place}` : (finding.heading || `commit ${finding.commit}`);
   const prefix = finding.level === 'warn' ? '[warn] ' : '';
-  return `${location}  ${finding.rule}  ${prefix}${finding.message}`;
+  return `${location}  ${finding.rule}  ${prefix}${finding.message}${messageLocation(finding)}`;
 }
 
 function shortenReport(result, fullReport, {
@@ -689,7 +696,7 @@ function linkedFindingRow(finding, linkBase) {
   const warn = finding.level === 'warn' ? '[warn] ' : '';
   const message = escapeText(finding.message);
   if (!finding.file) {
-    return `- ${finding.heading || `commit ${finding.commit}`}: ${finding.rule}: ${warn}${message}`;
+    return `- ${finding.heading || `commit ${finding.commit}`}: ${finding.rule}: ${warn}${message}${messageLocation(finding, true)}`;
   }
   const place = finding.cell ? ` cell ${finding.cell}, line ${finding.line}` : `:${finding.line}`;
   return `- [${escapeLinkText(`${finding.file}${place}`)}](${findingLink(linkBase, finding)}) ${finding.rule}: ${warn}${message}`;

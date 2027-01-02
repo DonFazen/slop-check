@@ -199,7 +199,7 @@ test('pull request text findings carry their heading and skip fences and comment
     'pull request description',
   );
   assert.deepEqual(findings, [
-    { rule: 'buzzword', weight: 1, message: 'Marketing words where plain words would do.', heading: 'pull request description' },
+    { rule: 'buzzword', weight: 1, message: 'Marketing words where plain words would do.', heading: 'pull request description', line: 1, excerpt: 'a game-changer' },
   ]);
 });
 

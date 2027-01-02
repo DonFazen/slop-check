@@ -1687,9 +1687,14 @@ const COMMIT_TEXT = { path: '', style: 'text', extension: '', isTest: false, isE
 
 const BLOCKQUOTE_TAG = /<(\/?)blockquote(?:\s[^<>]*)?>/gi;
 
+// Keep source line numbers when hiding parts of a pull request.
+function lineBreaks(text) {
+  return text.replace(/[^\n]/g, '');
+}
+
 // Takes out every closed `<blockquote>`. One that never closes only names the tag, so the
 // author's words below it are still checked.
-function withoutBlockquotes(message) {
+function withoutBlockquotes(message, keepLines) {
   const open = [];
   const quotes = [];
   for (const tag of message.matchAll(BLOCKQUOTE_TAG)) {
@@ -1709,7 +1714,8 @@ function withoutBlockquotes(message) {
   let text = '';
   let at = 0;
   for (const { start, end } of quotes) {
-    text += message.slice(at, start) + '\n';
+    const gap = keepLines ? lineBreaks(message.slice(start, end)) || ' ' : '\n';
+    text += message.slice(at, start) + gap;
     at = end;
   }
   return text + message.slice(at);
@@ -1723,7 +1729,7 @@ function withoutClosedFences(lines) {
   let start = 0;
   for (const line of lines) {
     kept.push(line);
-    const match = MARKDOWN_FENCE.exec(line);
+    const match = MARKDOWN_FENCE.exec(line.text);
     if (match === null) continue;
     const [, fence, info] = match;
     if (open === null) {
@@ -1738,12 +1744,13 @@ function withoutClosedFences(lines) {
   return kept;
 }
 
-function readAuthoredLines(message) {
-  const [subject, ...body] = withoutBlockquotes(message).split(/\r?\n/);
+function readAuthoredLines(message, keepLines = false) {
+  const [subject, ...body] = withoutBlockquotes(message, keepLines).split(/\r?\n/);
   // Only the subject can be a title copied by Git.
   const ownSubject = /^(?:fixup|squash|amend)! /.test(subject) ? '' : subject.replace(/^(?:Revert|Reapply) ".*"/, '');
   // Quotes go first, so a fence that opens in a quote cannot hide the author's own words.
-  return withoutClosedFences([ownSubject, ...body].filter((line) => !line.trimStart().startsWith('>')));
+  const lines = [ownSubject, ...body].map((text, index) => ({ text, number: index + 1 }));
+  return withoutClosedFences(lines.filter((line) => !line.text.trimStart().startsWith('>')));
 }
 
 function commitRules(enabled, customRules = []) {
@@ -1758,8 +1765,8 @@ function commitRules(enabled, customRules = []) {
 
 function checkMessageLines(lines, rules, makeFinding, stats = null, knownRuleIds = KNOWN_RULE_IDS) {
   const findings = [];
-  const pairedEnds = findPairedEnds(lines.map((text, number) => ({ number, text })));
-  for (const [number, text] of lines.entries()) {
+  const pairedEnds = findPairedEnds(lines);
+  for (const { text, number } of lines) {
     const ignored = ignoredRulesFor(text, knownRuleIds);
     const ctx = { text, comment: null, isCommentLine: false, previousIsComment: false, next: null, file: COMMIT_TEXT, isPairedEnd: pairedEnds.has(number) };
     for (const rule of rules) {
@@ -1770,7 +1777,7 @@ function checkMessageLines(lines, rules, makeFinding, stats = null, knownRuleIds
         if (stats) stats.suppressed += 1;
         continue;
       }
-      findings.push(makeFinding(rule));
+      findings.push(makeFinding(rule, number, text));
     }
   }
   return findings;
@@ -1812,7 +1819,7 @@ function stripClosedDetails(text) {
       if (end > cursor) cursor = end;
       continue;
     }
-    result += text.slice(cursor, start);
+    result += text.slice(cursor, start) + lineBreaks(text.slice(start, end));
     cursor = end;
   }
   return result + text.slice(cursor);
@@ -1826,15 +1833,22 @@ function readPullRequestLines(text, { skipClosedDetails = false } = {}) {
   const fenced = markdownFenceLines(lines);
   // A `<!--` right after a backtick is a word in inline code, not a comment. One that never ends
   // hides the rest only at the start of a line, as on GitHub.
-  const written = lines.filter((line) => !fenced.has(line.number))
-    .map((line) => line.text).join('\n')
-    .replace(/(?<!`)<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*/gm, '');
+  const written = lines.map((line) => fenced.has(line.number) ? '' : line.text).join('\n')
+    .replace(/(?<!`)<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*/gm, lineBreaks);
   const body = skipClosedDetails ? stripClosedDetails(written) : written;
-  return readAuthoredLines(body);
+  return readAuthoredLines(body, true);
+}
+
+function messageExcerpt(text) {
+  const clean = text.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ' ').trim();
+  // GitHub accepts both current and legacy workflow commands.
+  if (clean.startsWith('::') || clean.includes('##[')) return '';
+  const chars = Array.from(clean);
+  return chars.length > 60 ? chars.slice(0, 59).join('') + '…' : chars.join('');
 }
 
 export function checkPullRequestText(text, enabled, heading, stats = null, customRules = [], options = {}) {
-  return checkMessageLines(readPullRequestLines(text, options), commitRules(enabled, customRules), (rule) => ({
-    rule: rule.id, weight: rule.weight, message: rule.message, heading, ...(rule.custom && { custom: true }),
+  return checkMessageLines(readPullRequestLines(text, options), commitRules(enabled, customRules), (rule, line, text) => ({
+    rule: rule.id, weight: rule.weight, message: rule.message, heading, line, excerpt: messageExcerpt(text), ...(rule.custom && { custom: true }),
   }), stats, knownIdsFor(customRules));
 }
